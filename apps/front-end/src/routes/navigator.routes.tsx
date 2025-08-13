@@ -36,12 +36,12 @@ const navigations: Route[] = [
         label: <span style={fontStyle}>Common</span>,
         icon: <FaThLarge />,
     },
-    {
-        key: "5",
-        path: "/KanbanBoard",
-        label: <span style={fontStyle}>Kanban Board</span>,
-        icon: <FaColumns />,
-    },
+    // {
+    //     key: "5",
+    //     path: "/KanbanBoard",
+    //     label: <span style={fontStyle}>Kanban Board</span>,
+    //     icon: <FaColumns />,
+    // },
     {
         key: "6",
         path: "/Calender",
@@ -54,24 +54,24 @@ const navigations: Route[] = [
         label: <span style={fontStyle}>Gantt Chart</span>,
         icon: <FaProjectDiagram />,
     },
-    {
-        key: "7",
-        path: "/FileUploadView",
-        label: <span style={fontStyle}>File Upload View</span>,
-        icon: <FaCloudUploadAlt />,
-    },
+    // {
+    //     key: "7",
+    //     path: "/FileUploadView",
+    //     label: <span style={fontStyle}>File Upload View</span>,
+    //     icon: <FaCloudUploadAlt />,
+    // },
     {
         key: "8",
         path: "/TrackingView",
         label: <span style={fontStyle}>Tracking View</span>,
         icon: <FaRoute />
     },
-    {
-        key: "9",
-        path: "/PopUpView",
-        label: <span style={fontStyle}>Popup Samples</span>,
-        icon: <FaWindowRestore />
-    },
+    // {
+    //     key: "9",
+    //     path: "/PopUpView",
+    //     label: <span style={fontStyle}>Popup Samples</span>,
+    //     icon: <FaWindowRestore />
+    // },
     {
         key: "3",
         path: "/Users",
