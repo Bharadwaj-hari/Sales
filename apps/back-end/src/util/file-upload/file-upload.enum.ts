@@ -1,0 +1,2 @@
+export const ALLOWED_FILE_TYPES = ['image/vnd.dwg', 'text/plain', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/acad', 'application/pan', 'image/png', 'image/jpeg', 'image/jpg'];
+export const ALLOWED_MAX_FILE_SIZE = 15 * 1024 * 1024; 

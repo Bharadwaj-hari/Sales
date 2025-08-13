@@ -1,0 +1,45 @@
+
+const AUTH_BASE_URL = '/auth'
+const USER_BASE_URL = '/users'
+const CONFIGURATION_BASE_URL = '/configuration'
+
+
+export const AUTH_API_ENDPOINTS = {
+
+    GET_OTP: `${AUTH_BASE_URL}/otp`,
+    VERIFY_OTP: `${AUTH_BASE_URL}/login/otp`
+
+}
+
+export const USER_API_ENDPOINTS = {
+    REGISTER_USER: `${USER_BASE_URL}/register-user`,
+    GET_USERS: `${USER_BASE_URL}/get-users`, 
+    GET_USER_BY_ID: `${USER_BASE_URL}/get-user-by-id`,
+    UPDATE_USER: `${USER_BASE_URL}/update-user`,
+    DELETE_USER: `${USER_BASE_URL}/delete-user`,
+}
+
+export const CONFIGURATION_API_ENDPOINTS = {
+    CREATE_NEW_RAW_MATERIAL: `${CONFIGURATION_BASE_URL}/create-new-raw-material`,
+    GET_RAW_MATERIALS: `${CONFIGURATION_BASE_URL}/get-raw-materials`,
+    UPDATE_RAW_MATERIAL:`${CONFIGURATION_BASE_URL}/update-raw-material`,
+    CREATE_NEW_PRODUCT: `${CONFIGURATION_BASE_URL}/create-new-product`,
+    GET_PRODUCTS: `${CONFIGURATION_BASE_URL}/get-products`,
+    UPDATE_PRODUCT:`${CONFIGURATION_BASE_URL}/update-product`,
+    CREATE_NEW_PLANT: `${CONFIGURATION_BASE_URL}/create-new-plant`,
+    GET_PLANTS: `${CONFIGURATION_BASE_URL}/get-plants`,
+    CREATE_NEW_LINE:`${CONFIGURATION_BASE_URL}/create-line`,
+    UPDATE_PLANT:`${CONFIGURATION_BASE_URL}/update-plant`,
+    CREATE_NEW_PARAMETER:`${CONFIGURATION_BASE_URL}/create-parameter`,
+    CREATE_NEW_UNIT:`${CONFIGURATION_BASE_URL}/create-parameter-unit`,
+    GET_ALL_PARAMETERS:`${CONFIGURATION_BASE_URL}/get-parameters`,
+    UPDATE_LINE:`${CONFIGURATION_BASE_URL}/update-line`,
+    UPDATE_LINE_STATUS:`${CONFIGURATION_BASE_URL}/update-line-status`,
+    CHANGE_ACTIVE_UNIT:`${CONFIGURATION_BASE_URL}/change-active-unit`
+}   
+export const KANBAN_API_ENDPOINTS = {
+    CREATE_TASK:'/kanban/create-task',
+    CREATE_COLUMN:'/kanban/create-column'
+
+
+}

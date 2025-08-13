@@ -1,0 +1,1 @@
+export { VikiTable } from './Table';

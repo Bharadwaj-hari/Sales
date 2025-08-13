@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #FFFFFF;
+  --color-headingText: #3D475C;
+  --color-background: #1C61AD;
+  --color-background2: #065a94;
+  --color-secondaryBackground: #FAFAFA;
+  --color-card: #141414;
+  --color-danger: #CB2B2B;
+  --color-info: orange;
+  --color-text: #1F2026;
+  --color-text2: #FFFFFF;
+  --color-border: #9499A1;
+  --color-lightBorder: #E6E6E6;
+  --color-headerText: #3D475C;
+  --color-mainBackground: #FAFAFA;
+  --color-line-active-bg: #D1FAE5;
+  --color-line-active-text: #065F46;
+  --color-line-idle-bg: #FEF9C3;
+  --color-line-idle-text: #854D0E;
+  --color-line-maintenance-bg: #DBEAFE;
+  --color-line-maintenance-text: #1E3A8A;
+  --color-line-down-bg: #FECACA;
+  --color-line-down-text: #991B1B;
+  --color-line-setup-bg: #EDE9FE;
+  --color-line-setup-text: #5B21B6;
+  --color-line-testing-bg: #E0E7FF;
+  --color-line-testing-text: #3730A3;
+  --color-line-stopped-bg: #F3F4F6;
+  --color-line-stopped-text: #374151;
+  --color-line-decommissioned-bg: #111827;
+  --color-line-decommissioned-text: #FFFFFF;
+  --color-line-planned-shutdown-bg: #FFEDD5;
+  --color-line-planned-shutdown-text: #9A3412;
+  
+
+  --color-cardBackgroundPrimary: #1E40AF;
+  --color-cardBackgroundPrimary-20: rgba(69, 134, 255, 0.1);
+  --color-cardBackgroundPrimary-05: rgba(69, 134, 255, 0.2);
+  --color-line-active-bg: #D1FAE5;
+  --color-line-active-text: #065F46;
+
+  --color-line-idle-bg: #FEF9C3;
+  --color-line-idle-text: #854D0E;
+
+  --color-line-maintenance-bg: #DBEAFE;
+  --color-line-maintenance-text: #1E3A8A;
+
+  --color-line-down-bg: #FECACA;
+  --color-line-down-text: #991B1B;
+
+  --color-line-setup-bg: #EDE9FE;
+  --color-line-setup-text: #5B21B6;
+
+  --color-line-testing-bg: #E0E7FF;
+  --color-line-testing-text: #3730A3;
+
+  --color-line-stopped-bg: #F3F4F6;
+  --color-line-stopped-text: #374151;
+
+  --color-line-decommissioned-bg: #111827;
+  --color-line-decommissioned-text: #FFFFFF;
+
+  --color-line-planned-shutdown-bg: #FFEDD5;
+  --color-line-planned-shutdown-text: #9A3412;
+
+  --color-coreColorOne:#0973BA;
+  --color-coreColorTwo:#2B9DEA;
+  --color-coreColorThree:#71C4DF;
+  --color-coreColorFour:#A9DCFF;
+  --color-coreColorFive:#6EC6E2;
+  --color-coreColorSix:#ABCBFF;
+  --color-coreColorSeven:#86CEFF;
+}
+
+:root {
+  --font-family: 'Roboto', sans-serif;
+  --location-color-0: #83D890;
+  --location-color-1: #71C4DF;
+  --location-color-2: #FFDB73;
+  --location-color-3: #FACA3F;
+
+  --tag-bg-0: #BC8A03;
+  --tag-bg-1: #5D7BA9;
+  --tag-bg-2: #429EA0;
+  --tag-bg-3: #92B643;
+}
+
+body {
+  font-family: var(--font-family);
+}
+
+.tooltip-bubble {
+  box-shadow:
+    0px 5px 15px 0px #00000014,
+    0px 15px 35px 0px #00000026,
+    0px 0px 1px 0px #00000033;
+  position: relative;
+  background: #E1E1E1;
+  border-radius: 8px;
+}
+
+.tooltip-arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 1;
+  left: 50%;
+  top: -8px;
+
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid #E1E1E1;
+
+  filter: drop-shadow(0px 5px 15px #00000014) drop-shadow(0px 15px 35px #00000026) drop-shadow(0px 0px 1px #00000033);
+}
+
+
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox */
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.bg-card-primary-gradient {
+  background: linear-gradient(135deg,
+      var(--color-cardBackgroundPrimary-20),
+      var(--color-cardBackgroundPrimary-05));
+}
+.bg-dotted {
+  background-image: radial-gradient(#e0e2e6 1px, transparent 1px); /* gray-300 */
+  background-size: 25px 25px;
+}

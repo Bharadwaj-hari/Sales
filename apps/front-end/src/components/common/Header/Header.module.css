@@ -1,0 +1,29 @@
+.userContainer {
+  margin: 10px;
+  margin-right: 20px;
+  font-weight: bold;
+  cursor: pointer;
+  opacity: 0.9;
+  color: white;
+}
+
+.icon {
+  margin: 16px;
+  font-size: 24px;
+  cursor: pointer;
+  color: white;
+}
+
+.avatar {
+  margin: 16px;
+  cursor: pointer;
+}
+
+.header {
+  padding: 0;
+  background: linear-gradient(to right, rgb(255, 0, 0), rgb(139, 0, 0)); /* Adjusted for dark theme */
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  border-top-right-radius: 5px;
+}

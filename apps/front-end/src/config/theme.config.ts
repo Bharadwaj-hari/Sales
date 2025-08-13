@@ -1,0 +1,1 @@
+export const CURRENT_THEME :string = import.meta.env.VITE_APP_THEME as string ;
