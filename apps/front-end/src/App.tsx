@@ -39,7 +39,7 @@ function App() {
         pauseOnHover
       />
       <DynamicHeadElements
-        title="Boilerplate"
+        title="SalesPortal"
         description="Monitor and manage your supply chain in real time"
         author="Christy CJ"
         keywords="supply chain, dashboard, analytics"
