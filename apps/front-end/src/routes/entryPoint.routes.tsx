@@ -11,7 +11,8 @@ const AppRoutes = () => {
   const accessInfo = userInfo?.accessInfo || [];
 
   const paths = accessInfo.map((action) => action.modulePageUrl);
-  const accessAbleRoutes = privateRoutes.filter(route => paths.includes(route.path));
+  const accessAbleRoutes = privateRoutes
+  // .filter(route => paths.includes(route.path));
 
   return (
     <Routes>

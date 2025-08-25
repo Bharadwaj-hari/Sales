@@ -24,6 +24,7 @@ import { ModuleEntity } from './access/entity/module.entity';
 import { RoleEntity } from './access/entity/role.entity';
 import { GlobalRolesService } from 'src/global.store.service';
 import { SamlStrategy } from './sso/sso.strategy';
+import { RbacService } from './access/rabc.service';
 
 
 @Module({
@@ -54,7 +55,8 @@ import { SamlStrategy } from './sso/sso.strategy';
     UserService, OtpService,
     AccessService,
     GlobalRolesService,
-    SamlStrategy
+    SamlStrategy,
+    RbacService
     // RoleGuard
   ],
   exports: [AuthService, AccessService],
