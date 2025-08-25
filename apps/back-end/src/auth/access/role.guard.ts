@@ -33,6 +33,7 @@ export class RoleGuard implements CanActivate {
     if (!actions) {
       throw new UnauthorizedException()
     }
+    request.user.permission=this.accessService.getRole(request.user.role)
     return actions
 
   }

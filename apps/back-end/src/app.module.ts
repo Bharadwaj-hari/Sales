@@ -19,7 +19,7 @@ import { RoleGuard } from './auth/access/role.guard';
 import { userModule } from './modules/user/user.module';
 import { FileUploadModule } from './util/file-upload/file-upload.module';
 import { ConfigurationModule } from './modules/configuration/configuration.module';
-import { SeedModule } from './modules/seed/seed.module';
+import { RbacService } from './auth/access/rabc.service';
 
 
 
@@ -30,7 +30,7 @@ import { SeedModule } from './modules/seed/seed.module';
     MailModule,
     FileUploadModule,
     ConfigurationModule,
-    SeedModule,
+    // SeedModule,
     /* 
      //TBD - Whether to use Static content delivery
      ServeStaticModule.forRoot({
@@ -64,7 +64,7 @@ import { SeedModule } from './modules/seed/seed.module';
 
   ],
   controllers: [AppController],
-  providers: [AppService,
+  providers: [AppService,RbacService,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,  // Register the JWT Guard globally

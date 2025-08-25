@@ -15,14 +15,10 @@ import { JwtStrategy } from './jwt/jwt.strategy';
 import { UserService } from 'src/modules/user/user.service';
 import { UserEntity } from 'src/modules/user/user.entity';
 
-import { ModulePage } from './access/entity/module.page.entity';
-import { Action } from './access/entity/actions.entity';
-import { AccessService } from './access/access.service';
-import { AccessController } from './access/access.controller';
-import { ModuleEntity } from './access/entity/module.entity';
+
 // import { RoleGuard } from './access/role.guard';
-import { RoleEntity } from './access/entity/role.entity';
-import { GlobalRolesService } from 'src/global.store.service';
+
+// import { GlobalRolesService } from 'src/global.store.service';
 import { SamlStrategy } from './sso/sso.strategy';
 import { RbacService } from './access/rabc.service';
 
@@ -44,8 +40,7 @@ import { RbacService } from './access/rabc.service';
     TypeOrmModule.forFeature(
       [
         OtpEntity,
-        UserEntity, UserEntity,
-        ModulePage, Action, ModuleEntity, RoleEntity
+        UserEntity, UserEntity
       ])
   ],
 
@@ -53,14 +48,12 @@ import { RbacService } from './access/rabc.service';
     AuthService,
     JwtStrategy, ConfigService,
     UserService, OtpService,
-    AccessService,
-    GlobalRolesService,
     SamlStrategy,
     RbacService
     // RoleGuard
   ],
-  exports: [AuthService, AccessService],
+  exports: [AuthService],
 
-  controllers: [AuthController, AccessController]
+  controllers: [AuthController]
 })
 export class AuthModule { }

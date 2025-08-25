@@ -1,26 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-
-import { RoleEntity } from 'src/auth/access/entity/role.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserEntity } from './user.entity';
-import { Role } from 'src/config/enum/role.enum';
 import { NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { RbacService } from 'src/auth/access/rabc.service';
 
 
 @Injectable()
 export class UserService {
   constructor(
     private readonly dataSource: DataSource,
-
+    private readonly roleService:RbacService,
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
 
-    @InjectRepository(RoleEntity)
-    private readonly roleRepository: Repository<RoleEntity>,
 
   ) { }
 
@@ -42,12 +38,12 @@ export class UserService {
     user.lastLoggedIn = createUserDto.lastLoggedIn;
     user.createdBy = createUserDto.createdBy;
 
-    const roleEntity = await this.roleRepository.findOne({ where: { id: createUserDto.roleId as Role } });
-    if (!roleEntity) {
-      throw new Error(`Role '${createUserDto.roleId}' not found in database`);
-    }
+    // const roleEntity = await this.roleRepository.findOne({ where: { id: createUserDto.roleId as Role } });
+    // if (!roleEntity) {
+    //   throw new Error(`Role '${createUserDto.roleId}' not found in database`);
+    // }
 
-    user.role = roleEntity;
+    // user.role = roleEntity;
 
     return await this.userRepository.save(user);
   }
@@ -62,9 +58,7 @@ export class UserService {
   async findOne(roleName: string): Promise<UserEntity> {
     return this.userRepository.findOne({
       where: {
-        role: {
-          name: roleName as Role,
-        },
+        role:roleName
       },
       relations: ['role'],
     });
@@ -84,14 +78,9 @@ export class UserService {
     user.active = updateUserDto.active ?? user.active;
     user.modifiedBy = updateUserDto.modifiedBy ?? user.modifiedBy;
 
-    if (updateUserDto.roleId) {
+    if (updateUserDto.roleName) {
       // Fetch roles from external API to validate roleId
-      const roleEntity = await this.roleRepository.findOne({ where: { id: updateUserDto.roleId } });
-      if (!roleEntity) {
-        throw new Error(`Role with ID '${updateUserDto.roleId}' not found in database`);
-      }
-
-      user.role = roleEntity;
+      user.role = updateUserDto.roleName;
     }
 
     return await this.userRepository.save(user);
@@ -111,9 +100,9 @@ export class UserService {
   }
 
 
-  private async fetchAllRoles(): Promise<{ id: string; name: string }[]> {
-    const roles = await this.roleRepository.find();
-    return roles.map(role => ({ id: role.id, name: role.name }));
+  private async fetchAllRoles() {
+    const roles =  this.roleService.getAllRoles();
+    return roles;
   }
 
 
