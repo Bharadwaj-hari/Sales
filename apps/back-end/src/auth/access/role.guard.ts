@@ -1,12 +1,13 @@
 import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
-import { AccessService } from './access.service';
+
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from 'metadata.decorator';
 import { ActionEnum } from './enum/action.enum';
+import { RbacService } from './rabc.service';
 @Injectable()
 export class RoleGuard implements CanActivate {
   constructor(
-    private accessService: AccessService,
+    private accessService: RbacService,
     private reflector: Reflector
   ) { }
 
@@ -27,16 +28,13 @@ export class RoleGuard implements CanActivate {
       throw new UnauthorizedException()
     }
 
-    let actions = await this.accessService.getActionsAndPermissions(request.user.role, request.route.path)
+    let actions = this.accessService.canAccessPage(request.user.role, request.route.path)
 
     if (!actions) {
       throw new UnauthorizedException()
     }
-
-    if (Object.values(ActionEnum).some(action => request.method == action)) {
-      return true
-    }
-    return false
+    request.user.permission=this.accessService.getRole(request.user.role)
+    return actions
 
   }
 }

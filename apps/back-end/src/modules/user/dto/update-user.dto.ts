@@ -28,7 +28,7 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsString()
-  roleId?: string;  // If you want to update the role
+  roleName?: string;  // If you want to update the role
 
   
 }

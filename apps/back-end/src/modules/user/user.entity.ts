@@ -1,13 +1,10 @@
 
-import { RoleEntity } from 'src/auth/access/entity/role.entity';
 import { BeforeInsert, Column, CreateDateColumn, Entity, ManyToOne, PrimaryColumn, UpdateDateColumn } from 'typeorm';
-
 //its base class for both ops and distributor
 @Entity('UserEntity')
 export class UserEntity {
   constructor() {
     this.active = this.active ?? true;
-
   }
 
   @PrimaryColumn()
@@ -41,8 +38,8 @@ export class UserEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   modifiedBy: string;
 
-  @ManyToOne(() => RoleEntity, (role) => role.users, { cascade: true })  // Many-to-one relationship with RoleEntity
-  role: RoleEntity;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  role: string;
 
   @BeforeInsert()
   setId() {
