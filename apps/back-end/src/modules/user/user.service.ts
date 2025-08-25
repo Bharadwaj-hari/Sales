@@ -51,7 +51,7 @@ export class UserService {
 
   // Get all users
   async findAll(): Promise<UserEntity[]> {
-    return this.userRepository.find({ relations: ['role'] });
+    return this.userRepository.find();
   }
 
   // Get a user by ID
@@ -60,7 +60,6 @@ export class UserService {
       where: {
         role:roleName
       },
-      relations: ['role'],
     });
 
   }

@@ -64,7 +64,9 @@ import { RbacService } from './auth/access/rabc.service';
 
   ],
   controllers: [AppController],
-  providers: [AppService,RbacService,
+  providers: [
+    AppService,
+    RbacService,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,  // Register the JWT Guard globally
