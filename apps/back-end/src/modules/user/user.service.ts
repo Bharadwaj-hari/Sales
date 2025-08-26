@@ -38,6 +38,10 @@ export class UserService {
     user.lastLoggedIn = createUserDto.lastLoggedIn;
     user.createdBy = createUserDto.createdBy;
 
+      if (createUserDto.role) {
+    user.role = createUserDto.role;
+  }
+
     // const roleEntity = await this.roleRepository.findOne({ where: { id: createUserDto.roleId as Role } });
     // if (!roleEntity) {
     //   throw new Error(`Role '${createUserDto.roleId}' not found in database`);
@@ -55,10 +59,10 @@ export class UserService {
   }
 
   // Get a user by ID
-  async findOne(roleName: string): Promise<UserEntity> {
+  async findOne(role: string): Promise<UserEntity> {
     return this.userRepository.findOne({
       where: {
-        role:roleName
+        role:role
       },
     });
 
@@ -66,7 +70,7 @@ export class UserService {
 
   // Update a user by ID
   async update(id: string, updateUserDto: UpdateUserDto): Promise<UserEntity> {
-    const user = await this.userRepository.findOne({ where: { id }, relations: ['role'] });
+    const user = await this.userRepository.findOne({ where: { id } });
     if (!user) {
       throw new Error('User not found');
     }
@@ -77,9 +81,9 @@ export class UserService {
     user.active = updateUserDto.active ?? user.active;
     user.modifiedBy = updateUserDto.modifiedBy ?? user.modifiedBy;
 
-    if (updateUserDto.roleName) {
+    if (updateUserDto.role) {
       // Fetch roles from external API to validate roleId
-      user.role = updateUserDto.roleName;
+      user.role = updateUserDto.role;
     }
 
     return await this.userRepository.save(user);

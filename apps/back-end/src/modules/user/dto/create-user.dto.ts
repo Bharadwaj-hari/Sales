@@ -1,13 +1,13 @@
-import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString , IsDateString } from 'class-validator';
 
 export class CreateUserDto {
   @IsEmail()
   @IsNotEmpty()
   email: string;
 
+  @IsOptional() 
   @IsString()
-  @IsNotEmpty()
-  firstName: string;
+  firstName?: string;
 
   @IsOptional()
   @IsString()
@@ -18,7 +18,7 @@ export class CreateUserDto {
   active?: boolean;
 
   @IsOptional()
-  @IsString()
+   @IsDateString()   
   lastLoggedIn?: Date;
 
   @IsOptional()
@@ -27,5 +27,5 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsString()
-  roleId: string;  // If you want to assign a role to the user
+  role: string;  // If you want to assign a role to the user
 }

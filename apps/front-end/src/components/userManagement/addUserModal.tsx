@@ -1,41 +1,27 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { validateForm, ValidationRules } from "../../util/validation.helper";
+import { validateForm } from "../../util/validation.helper";
 import { CreateUserData } from "../../store/store.interface";
-import Modal from "../../components/common/Modal/Modal";
 import MultiSelectDropdown, { MultiSelectOption } from "../../components/common/Select/Select";
 
-interface AddUserProps {
+interface AddUserBarProps {
   onClose: () => void;
-  onSave?: (user: CreateUserData) => void;
+  onSave?: (user: CreateUserData | CreateUserData[]) => void; // allow bulk
   initialData?: CreateUserData;
   isEdit?: boolean;
 }
 
-const AddUserModal: React.FC<AddUserProps> = ({ onClose, onSave, initialData, isEdit }) => {
-  const [form, setForm] = useState<CreateUserData>({
-    email: "",
-    firstName: "",
-    lastName: "",
-    roleId: "",
-    roleName: "",
-    createdBy: "admin",
-    active: true,
-  });
-
+const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, isEdit }) => {
+  const [emails, setEmails] = useState<string>(""); // bulk emails input
+  const [role, setRole] = useState<{ role: string; roleName: string }>({ role: "", roleName: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (initialData) {
-      setForm(initialData);
+      setEmails(initialData.email);
+      setRole({ role: initialData.roleId, roleName: initialData.roleName });
     }
   }, [initialData]);
-
-  const rules: ValidationRules<typeof form> = {
-    email: { label: "Email", required: true },
-    firstName: { label: "First Name", required: true },
-    roleId: { label: "Role", required: true },
-  };
 
   const roleOptions: MultiSelectOption<string>[] = [
     { label: "Admin", value: "admin" },
@@ -43,71 +29,112 @@ const AddUserModal: React.FC<AddUserProps> = ({ onClose, onSave, initialData, is
     { label: "Staff", value: "staff" },
   ];
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    setErrors((prev) => ({ ...prev, [name]: undefined }));
-  };
-
   const handleRoleChange = (selected: MultiSelectOption<string>[]) => {
-    const role = selected[0];
-    setForm((prev) => ({
-      ...prev,
-      roleId: role?.value || "",
-      roleName: role?.label || "",
-    }));
+    const r = selected[0];
+    setRole({ role: r?.value || "", roleName: r?.label || "" });
     setErrors((prev) => ({ ...prev, roleId: undefined }));
   };
 
-  const handleSubmit = async () => {
-    const validationErrors = validateForm(form, rules);
-    setErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) return;
+  const parseEmails = () => {
+    return emails
+      .split(/[\s,;]+/) // split by spaces, commas, semicolons, new lines
+      .map((e) => e.trim())
+      .filter((e) => e.length > 0);
+  };
 
-    onSave?.(form);
-    toast.success(isEdit ? "User updated" : "User added");
+  const validateEmails = (emailList: string[]) => {
+    const invalidEmails = emailList.filter((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+    return invalidEmails;
+  };
+
+  const handleSubmit = () => {
+    const emailList = parseEmails();
+
+    if (emailList.length === 0) {
+      setErrors({ email: "At least one valid email is required" });
+      return;
+    }
+    if (!role.role) {
+      setErrors({ role: "Role is required" });
+      return;
+    }
+
+    const invalids = validateEmails(emailList);
+    if (invalids.length > 0) {
+      setErrors({ email: `Invalid emails: ${invalids.join(", ")}` });
+      return;
+    }
+
+    const users: CreateUserData[] = emailList.map((email) => ({
+      email,
+      roleId: role.role,
+      roleName: role.roleName,
+      createdBy: "admin",
+      active: true,
+    }));
+
+    // if editing, single; if adding, bulk
+    if (isEdit) {
+      onSave?.(users[0]);
+      toast.success("User updated");
+    } else {
+      onSave?.(users);
+      toast.success(`${users.length} user(s) added`);
+    }
+
+    onClose();
   };
 
   return (
-    <Modal
-      isOpen={true}
-      onRequestClose={onClose}
-      onConfirm={handleSubmit}
-      title={isEdit ? "Edit User" : "Add New User"}
-      confirmLabel={isEdit ? "Update" : "Save"}
-      cancelLabel="Cancel"
-      position="right"
-      size="lg"
-    >
-      <div className="font-poppins space-y-4">
-        {["email", "firstName", "lastName"].map((name) => (
-          <div key={name}>
-            <label className="block mb-1 font-medium capitalize">{name}</label>
-            <input
-              className={`w-full border ${errors[name] ? "border-red-500" : "border-gray-300"} rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400`}
-              type={name === "email" ? "email" : "text"}
-              name={name}
-              value={(form as any)[name]}
-              onChange={handleChange}
-            />
-            {errors[name] && <span className="text-red-500 text-xs mt-1 block">{errors[name]}</span>}
-          </div>
-        ))}
-
-        <div className="h-11">
-          <label className="block mb-1 font-medium">Role</label>
-          <MultiSelectDropdown
-            options={roleOptions}
-            selectedOptions={form.roleId ? [{ label: form.roleName, value: form.roleId }] : []}
-            onChange={handleRoleChange}
-            multiple={false}
-            placeholder="Select role"
-          />
-          {errors.roleId && <span className="text-red-500 text-xs mt-1 block">{errors.roleId}</span>}
-        </div>
+    <div className="w-full bg-gray-50 border-b border-gray-200 p-4 flex flex-wrap items-start gap-4 rounded-t-lg shadow">
+      <div className="flex-1">
+        <label className="block mb-1 font-medium">Emails (comma, space, or new line separated)</label>
+        <textarea
+          name="emails"
+          value={emails}
+          onChange={(e) => {
+            setEmails(e.target.value);
+            setErrors((prev) => ({ ...prev, email: undefined }));
+          }}
+          placeholder="Enter one or more emails..."
+          rows={3}
+          className={`w-full px-3 py-2 border rounded-md text-sm font-poppins resize-none ${
+            errors.email ? "border-red-500" : "border-gray-300"
+          } focus:outline-none focus:ring-1 focus:ring-blue-400`}
+        />
+        {errors.email && <span className="text-red-500 text-xs">{errors.email}</span>}
       </div>
-    </Modal>
+
+      <div className="w-48">
+        <label className="block mb-1 font-medium">Role</label>
+        <MultiSelectDropdown
+          options={roleOptions}
+          selectedOptions={role.role ? [{ label: role.roleName, value: role.role }] : []}
+          onChange={handleRoleChange}
+          multiple={false}
+          placeholder="Select role*"
+        />
+        {errors.role && <span className="text-red-500 text-xs">{errors.role}</span>}
+      </div>
+
+      <div className="flex gap-2 self-end ml-auto">
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-4 py-2 bg-gray-300 text-gray-800 font-medium rounded-lg hover:bg-gray-400"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleSubmit}
+          className="px-4 py-2 bg-[#0973BA] text-white font-medium rounded-lg hover:bg-[#0869a8]"
+        >
+          {isEdit ? "Update" : "Save"}
+        </button>
+      </div>
+    </div>
   );
 };
 
-export default AddUserModal;
+export default AddUserBar;

@@ -12,12 +12,13 @@ export const AUTH_API_ENDPOINTS = {
 }
 
 export const USER_API_ENDPOINTS = {
-    REGISTER_USER: `${USER_BASE_URL}/register-user`,
-    GET_USERS: `${USER_BASE_URL}/get-users`, 
-    GET_USER_BY_ID: `${USER_BASE_URL}/get-user-by-id`,
-    UPDATE_USER: `${USER_BASE_URL}/update-user`,
-    DELETE_USER: `${USER_BASE_URL}/delete-user`,
+    REGISTER_USER: `${USER_BASE_URL}/register`,
+    GET_USERS: `${USER_BASE_URL}`,
+    GET_USER_BY_ID: (id: string) => `${USER_BASE_URL}/${id}`,
+    UPDATE_USER: (id: string) => `${USER_BASE_URL}/${id}`,
+    DELETE_USER: (id: string) => `${USER_BASE_URL}/${id}`,
 }
+
 
 export const CONFIGURATION_API_ENDPOINTS = {
     CREATE_NEW_RAW_MATERIAL: `${CONFIGURATION_BASE_URL}/create-new-raw-material`,
