@@ -7,12 +7,8 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { config } from 'src/config/config';
-
 import { AuthModule } from './auth/auth.module';
-
-
 import { MailModule } from './util/mail/mail.module';
-
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/jwt/jwt-auth.guard';
 import { RoleGuard } from './auth/access/role.guard';
@@ -20,16 +16,16 @@ import { userModule } from './modules/user/user.module';
 import { FileUploadModule } from './util/file-upload/file-upload.module';
 import { ConfigurationModule } from './modules/configuration/configuration.module';
 import { RbacService } from './auth/access/rabc.service';
-
-
+import { SalesModule } from './modules/order/order.module';
 
 @Module({
   imports: [
     userModule,
+    SalesModule,
     AuthModule,
     MailModule,
-    FileUploadModule,
-    ConfigurationModule,
+    // FileUploadModule,
+    // ConfigurationModule,
     // SeedModule,
     /* 
      //TBD - Whether to use Static content delivery
