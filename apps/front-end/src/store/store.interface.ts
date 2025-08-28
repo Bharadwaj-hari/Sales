@@ -2,8 +2,6 @@ import { Priority } from "constants/kanbanView.config";
 
 export interface CreateUserData {
   email: string;
-  firstName: string;
-  lastName: string;
   roleId: string;
   roleName: string; 
   createdBy: string;
@@ -11,12 +9,10 @@ export interface CreateUserData {
 }
 export interface UpdateUserData {
   email?: string;
-  firstName?: string;
-  lastName?: string;
   active?: boolean;
   modifiedBy?: string;
   createdBy?: string;
-  roleId?: string;
+  role?: string;
 }
 export interface UpdateUserPayload {
   id: string;
@@ -26,8 +22,6 @@ export interface UpdateUserPayload {
 export interface User {
   id: string;
   email: string;
-  firstName: string;
-  lastName?: string;
   active?: boolean;
   lastLoggedIn?: Date;
   createdAt: Date;

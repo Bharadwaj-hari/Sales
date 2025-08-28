@@ -2,82 +2,72 @@ import { useEffect, useState } from "react";
 import { User, CreateUserData } from '../store/store.interface';
 import UserManagement from "../components/userManagement/Usermanagement";
 import AddUserModal from "../components/userManagement/addUserModal";
-
-const generateDummyUser = (id: number): User => ({
-  id: `user-${id}`,
-  email: `user${id}@example.in`,
-  firstName: ['Rahul', 'Priya', 'Amit', 'Neha', 'Arjun', 'Sneha'][id % 6],
-  lastName: ['Kumar', 'Sharma', 'Verma', 'Patel', 'Reddy', 'Gupta'][id % 6],
-  active: Math.random() > 0.5,
-  lastLoggedIn: new Date(),
-  createdAt: new Date(),
-  createdBy: "system",
-  modifiedAt: new Date(),
-  modifiedBy: "system",
-  role: {
-    id: ['admin', 'manager', 'staff'][id % 3],
-    name: ['Admin', 'Manager', 'Staff'][id % 3],
-  },
-});
+import { useUsers, useUserActions } from "../store/user.store";
+import { toast } from "react-toastify";
 
 const UserManagementPage = () => {
-  const [users, setUsers] = useState<User[]>([]);
+  const users = useUsers();
+  const { getAllUsers, registerUser, updateUser  } = useUserActions();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [addUserModal, setAddUserModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [tableKey, setTableKey] = useState(0);
 
-  const getAllUsers = () => {
-    setLoading(true);
-    setTimeout(() => {
-      const dummy = Array.from({ length: 10 }, (_, i) => generateDummyUser(i + 1));
-      setUsers(dummy);
-      setLoading(false);
-    }, 500);
-  };
-
   useEffect(() => {
-    getAllUsers();
-  }, []);
+    const fetchUsers = async () => {
+      try {
+        setLoading(true);
+        await getAllUsers();
+      } catch (err: any) {
+        setError(err.message || "Failed to fetch users");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchUsers();
+  }, [getAllUsers]);
 
-  const handleToggleStatus = (id: string, newStatus: boolean) => {
-    const updated = users.map(user =>
-      user.id === id ? { ...user, active: newStatus, modifiedAt: new Date() } : user
-    );
-    setUsers(updated);
-  };
+const handleToggleStatus = async (id: string, newStatus: boolean) => {
+  try {
+    await updateUser(id, { active: newStatus });  // ✅ no error
+    toast.success(`User status updated to ${newStatus ? "Active" : "Inactive"}`);
+    await getAllUsers();
+  } catch (err) {
+    console.error("Failed to update status", err);
+    toast.error("Failed to update status");
+  }
+};
 
-  const handleAddUser = (data: CreateUserData) => {
-    const isEdit = !!selectedUser;
-    if (isEdit) {
-      setUsers(prev =>
-        prev.map(u => u.id === selectedUser!.id
-          ? { ...u, ...data, role: { id: data.roleId, name: data.roleName }, modifiedAt: new Date() }
-          : u
-        )
-      );
-    } else {
-      const newUser: User = {
-        ...data,
-        id: `user-${Date.now()}`,
-        lastLoggedIn: new Date(),
-        createdAt: new Date(),
-        modifiedAt: new Date(),
-        modifiedBy: "system",
-        createdBy: "system",
-        role: {
-          id: data.roleId,
-          name: data.roleName,
-        },
-      };
-      setUsers(prev => [...prev, newUser]);
-    }
 
+
+const handleAddUser = async (data: CreateUserData) => {
+  try {
+    console.log("Adding user (raw):", data);
+
+    // ✅ Transform payload for backend
+    const payload = {
+      ...data,
+      role: data.roleId || data.roleName, // backend only needs one field
+    };
+    delete (payload as any).roleId;
+    delete (payload as any).roleName;
+
+    console.log("Payload sent to backend:", payload);
+
+    await registerUser(payload);
+    await getAllUsers();
+    toast.success("User created successfully");
+  } catch (err) {
+    console.error(err);
+    toast.error("Failed to create user");
+  } finally {
     setSelectedUser(null);
     setTableKey(prev => prev + 1);
     setAddUserModal(false);
-  };
+  }
+};
+
 
   const openAddModal = () => {
     setSelectedUser(null);
@@ -92,6 +82,7 @@ const UserManagementPage = () => {
     }
   };
 
+
   return (
     <div>
       <UserManagement
@@ -99,9 +90,10 @@ const UserManagementPage = () => {
         loading={loading}
         error={error}
         onFetchUsers={getAllUsers}
-        onAddUser={openAddModal}
+        onAddUser={handleAddUser}
         onViewDetails={openEditModal}
         onToggleStatus={handleToggleStatus}
+         onUpdateUser={({ id, data }) => updateUser(id, data)}  
         tableKey={tableKey}
       />
       {addUserModal && (
@@ -115,8 +107,6 @@ const UserManagementPage = () => {
             selectedUser
               ? {
                   email: selectedUser.email,
-                  firstName: selectedUser.firstName,
-                  lastName: selectedUser.lastName,
                   roleId: selectedUser.role.id,
                   roleName: selectedUser.role.name,
                   createdBy: selectedUser.createdBy,

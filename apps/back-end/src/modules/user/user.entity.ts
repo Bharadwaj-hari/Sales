@@ -14,8 +14,9 @@ export class UserEntity {
   email: string; // User email
 
 
-  @Column({ type: 'varchar', length: 100 })
-  firstName: string;
+  @Column({ type: 'varchar', length: 100, nullable: true })
+firstName?: string;
+
 
   @Column({ type: 'varchar', length: 100, nullable: true })
   lastName?: string;
@@ -45,7 +46,7 @@ export class UserEntity {
   setId() {
     const randomNum = Math.floor(Math.random() * 1000000); // Generates a random whole number
     const timestamp = Date.now();
-    
-    this.id = this.firstName + '-' + randomNum + '-' + timestamp;
+    const prefix = this.firstName ?? 'user';
+    this.id = `${prefix}-${randomNum}-${timestamp}`;
   }
 }
