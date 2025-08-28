@@ -16,14 +16,16 @@ import { userModule } from './modules/user/user.module';
 import { FileUploadModule } from './util/file-upload/file-upload.module';
 import { ConfigurationModule } from './modules/configuration/configuration.module';
 import { RbacService } from './auth/access/rabc.service';
+import { SalesModule } from './modules/order/order.module';
 
 @Module({
   imports: [
     userModule,
+    SalesModule,
     AuthModule,
     MailModule,
-    FileUploadModule,
-    ConfigurationModule,
+    // FileUploadModule,
+    // ConfigurationModule,
     // SeedModule,
     /* 
      //TBD - Whether to use Static content delivery
