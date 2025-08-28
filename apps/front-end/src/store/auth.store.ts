@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { getOtp, verifyOtp } from "../service/auth.service";
+import { getOtp, verifyOtp } from "../Service/auth.service";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { notification } from "antd";
 import { listActionsAndUrls } from "../util/role.helper";
