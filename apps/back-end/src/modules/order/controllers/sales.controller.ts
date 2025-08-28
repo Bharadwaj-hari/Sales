@@ -18,9 +18,9 @@ export class SalesController {
        return {success:false,message:ex}
     }
   }
-
-  @Get('/account/:accountName')
-  async getAccountDetails(@Param('accountName') accountName: string) {
-    return await this.salesService.getCompleteSalesData(accountName);
+  @Public()
+  @Get('')
+  async getSalesOrderDetails() {
+    return await this.salesService.getCompleteSalesData();
   }
 }

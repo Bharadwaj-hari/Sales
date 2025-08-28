@@ -84,16 +84,34 @@ export class SalesService {
     }
   }
 
-  async getCompleteSalesData(accountName: string) {
-    return await this.accountRepository.findOne({
-      where: { account_name: accountName },
-      relations: [
-        'opportunities', 
-        'opportunities.quotes', 
-        'opportunities.quotes.lineItems'
-      ]
-    });
-  }
+ // sales.service.ts
+async getCompleteSalesData() {
+  return await this.accountRepository
+    .createQueryBuilder('account')
+    .leftJoinAndSelect('account.opportunities', 'opportunity')
+    .leftJoinAndSelect('opportunity.quotes', 'quote')
+    .leftJoinAndSelect('quote.lineItems', 'lineItem')
+    .select([
+      'account.id',
+      'account.account_name',
+      'account.bill_to_name',
+      'account.ship_to_name',
+      'opportunity.id',
+      'opportunity.opportunity_name',
+      'opportunity.close_date',
+      'opportunity.amount',
+      'quote.quote_Id',
+      'quote.quote_name',
+      'quote.status',
+      'quote.total_price',
+      'lineItem.id',
+      'lineItem.material_code',
+      'lineItem.quantity',
+      'lineItem.sales_price_per_wp',
+      'lineItem.approval_status'
+    ])
+    .getMany();
+}
 
-  
+
 }

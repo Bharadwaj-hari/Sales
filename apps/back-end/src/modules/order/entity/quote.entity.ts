@@ -8,6 +8,10 @@ export class Quote {
   @PrimaryGeneratedColumn()
   id: number;
 
+
+  @Column({default:"0"})
+  quote_Id: string;
+  
   @Column()
   quote_name: string;
 

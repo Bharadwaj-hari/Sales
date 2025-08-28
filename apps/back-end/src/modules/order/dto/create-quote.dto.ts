@@ -2,6 +2,10 @@
 import { IsString, IsNumber, IsDateString, IsOptional, IsDecimal } from 'class-validator';
 
 export class CreateQuoteDto {
+
+  @IsString()
+  quote_Id: string;
+  
   @IsString()
   quote_name: string;
 
