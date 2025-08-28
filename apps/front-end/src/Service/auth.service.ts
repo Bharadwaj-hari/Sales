@@ -1,5 +1,5 @@
 import { AUTH_API_ENDPOINTS } from "../../src/config/api.config"
-import { api } from "../service/api.service"
+import { api } from "../Service/api.service"
 
 
 export const getOtp = async (email: string) => {
