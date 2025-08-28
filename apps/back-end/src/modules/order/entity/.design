@@ -1,0 +1,21 @@
+Accounts
+└── Opportunities
+    └── Quotes
+        └── QuoteLineItems (Order Items)
+
+1. CREATE ACCOUNT
+   → Basic company information and addresses
+
+2. CREATE OPPORTUNITY 
+   → Sales pipeline tracking
+   → Links to Account
+
+3. CREATE QUOTE (Main Dashboard)
+   → Essential commercial data only
+   → Pricing, shipping, and product info
+   → Links to Opportunity
+
+4. CREATE QUOTE LINE ITEMS
+   → Individual products/materials
+   → Quantity and pricing details
+   → Order splitting begins here
