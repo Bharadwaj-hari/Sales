@@ -24,7 +24,7 @@ const fontStyle = { fontFamily: 'Poppins, sans-serif' };
 
 
 const navigations: Route[] = [
-    {
+   /* {
         key: "1",
         path: "/",
         label: <span style={fontStyle}>Dashboard</span>,
@@ -72,12 +72,8 @@ const navigations: Route[] = [
     //     label: <span style={fontStyle}>Popup Samples</span>,
     //     icon: <FaWindowRestore />
     // },
-    {
-        key: "3",
-        path: "/Users",
-        label: <span style={fontStyle}>User Management</span>,
-        icon: <FaUser />,
-    },
+    // 
+    
     {
         key: "4",
         path: "/RawMaterials",
@@ -110,6 +106,15 @@ const navigations: Route[] = [
             }
         ],
     },
+    
+    */
+    {
+        key: "3",
+        path: "/Users",
+        label: <span style={fontStyle}>User Management</span>,
+        icon: <FaUser />,
+    },
+    
 ]
 
 export const Navigator = {
