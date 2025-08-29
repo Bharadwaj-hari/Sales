@@ -14,6 +14,10 @@ export const privateRoutes: RouteConfig[] = [
     component: lazy(() => import("../pages/dashboard")),
   },
   {
+    path: "/Bom/:materialCode",
+    component: lazy(() => import("../pages/BomView")),
+  },
+  {
     path: "/RawMaterials",
     component: lazy(() => import("../components/rawMaterials/rawMaterials")),
   },

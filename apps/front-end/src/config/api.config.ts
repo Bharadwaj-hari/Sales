@@ -2,7 +2,7 @@
 const AUTH_BASE_URL = '/auth'
 const USER_BASE_URL = '/users'
 const CONFIGURATION_BASE_URL = '/configuration'
-
+const SALES_BASE_URL="/sales"
 
 export const AUTH_API_ENDPOINTS = {
 
@@ -43,4 +43,9 @@ export const KANBAN_API_ENDPOINTS = {
     CREATE_COLUMN:'/kanban/create-column'
 
 
+}
+
+
+export const  SALES_API={
+      GET_BOM_DETAILS: SALES_BASE_URL+'/bom/'
 }

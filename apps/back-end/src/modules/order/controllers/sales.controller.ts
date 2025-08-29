@@ -30,12 +30,12 @@ export class SalesController {
     };
     }
 
-
+    @Public()
      @Get('/bom/:material_code')
   async getMaterialBomDetails(@Param('material_code') material_code: string) {
     try {
       const data = await this.salesService.getMaterialBomDetails(material_code);
-      return { success: true, data };
+      return { success: true, data:data.data };
     } catch (error) {
       return { success: false, message: error.message || 'Something went wrong' };
     }
