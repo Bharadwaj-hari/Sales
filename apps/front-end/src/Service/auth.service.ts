@@ -1,12 +1,16 @@
 import { AUTH_API_ENDPOINTS } from "../../src/config/api.config"
-import { api } from "../service/api.service"
-
+import { api } from "../Service/api.service"
 
 export const getOtp = async (email: string) => {
-    return await api.post(AUTH_API_ENDPOINTS.GET_OTP, { email })
+  const response = await api.post(AUTH_API_ENDPOINTS.GET_OTP, { email });
+  return response; // return only data
 }
+
 export const verifyOtp = async (email: string, otp: number) => {
-    return await api.post(AUTH_API_ENDPOINTS.VERIFY_OTP, { email, otp })
+  const response = await api.post(AUTH_API_ENDPOINTS.VERIFY_OTP, { email, otp });
+  console.log('response service',response)
+  return response; // return only data
 }
+
 
 

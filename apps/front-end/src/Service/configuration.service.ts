@@ -1,5 +1,5 @@
 import { CONFIGURATION_API_ENDPOINTS } from "../config/api.config"
-import { api } from "../service/api.service"
+import { api } from "../Service/api.service";
 
 
 export const createNewRawMaterial = async (data) => {

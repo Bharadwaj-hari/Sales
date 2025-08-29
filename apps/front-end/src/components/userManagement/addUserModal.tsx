@@ -3,6 +3,9 @@ import { toast } from "react-toastify";
 import { validateForm } from "../../util/validation.helper";
 import { CreateUserData } from "../../store/store.interface";
 import MultiSelectDropdown, { MultiSelectOption } from "../../components/common/Select/Select";
+import { Tooltip } from "@mui/material";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { useUserActions } from "store/user.store";
 
 interface AddUserBarProps {
   onClose: () => void;
@@ -47,48 +50,67 @@ const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, i
     return invalidEmails;
   };
 
-  const handleSubmit = () => {
-    const emailList = parseEmails();
+ const handleSubmit = async () => {
+  const emailList = parseEmails();
+  const newErrors: Record<string, string> = {};
 
-    if (emailList.length === 0) {
-      setErrors({ email: "At least one valid email is required" });
-      return;
-    }
-    if (!role.role) {
-      setErrors({ role: "Role is required" });
-      return;
-    }
-
+  // Validate emails
+  if (emailList.length === 0) {
+    newErrors.email = "At least one valid email is required";
+  } else {
     const invalids = validateEmails(emailList);
     if (invalids.length > 0) {
-      setErrors({ email: `Invalid emails: ${invalids.join(", ")}` });
-      return;
+      newErrors.email = `Invalid emails: ${invalids.join(", ")}`;
     }
+  }
 
-    const users: CreateUserData[] = emailList.map((email) => ({
-      email,
-      roleId: role.role,
-      roleName: role.roleName,
-      createdBy: "admin",
-      active: true,
-    }));
+  // Validate role
+  if (!role.role) {
+    newErrors.role = "Role is required";
+  }
 
-    // if editing, single; if adding, bulk
+  if (Object.keys(newErrors).length > 0) {
+    setErrors(newErrors);
+    return;
+  }
+
+  const users: CreateUserData[] = emailList.map((email) => ({
+    email,
+    roleId: role.role,
+    roleName: role.roleName,
+    createdBy: "admin",
+    active: true,
+  }));
+
+  try {
     if (isEdit) {
-      onSave?.(users[0]);
+      await onSave?.(users[0]);
       toast.success("User updated");
     } else {
-      onSave?.(users);
+      await onSave?.(users);
       toast.success(`${users.length} user(s) added`);
     }
-
     onClose();
-  };
+  } catch (err: any) {
+    // Show backend error in email field
+    if (err?.response?.data?.message?.includes("Email already in use")) {
+      setErrors({ email: "Email already exists" });
+    } else {
+      toast.error("Something went wrong");
+      console.error(err);
+    }
+  }
+};
 
   return (
     <div className="w-full bg-gray-50 border-b border-gray-200 p-4 flex flex-wrap items-start gap-4 rounded-t-lg shadow">
       <div className="flex-1">
-        <label className="block mb-1 font-medium">Emails (comma, space, or new line separated)</label>
+       <label className="block mb-1 font-medium flex items-center gap-1">
+    Emails
+    <Tooltip title="Enter emails separated by commas" arrow>
+      <InfoOutlinedIcon className="text-gray-400 cursor-pointer" fontSize="small" />
+    </Tooltip>
+  </label>
         <textarea
           name="emails"
           value={emails}

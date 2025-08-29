@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, ReactNode } from 'react';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import "../../../index.css";
@@ -31,6 +31,7 @@ export interface TableProps {
   hoverColor?: string;
   title: string;
   renderDrawerContent?: (row: Record<string, any>, toggleDrawer: () => void, isOpen: boolean) => React.ReactNode;
+  actionButton?: ReactNode; // New prop for action button
 }
 
 export const VikiTable: React.FC<TableProps> = ({
@@ -41,7 +42,8 @@ export const VikiTable: React.FC<TableProps> = ({
   striped = false,
   hoverEffect = true,
   title = '',
-  renderDrawerContent
+  renderDrawerContent,
+  actionButton // New prop
 }) => {
   const [currentPage, setCurrentPage] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
@@ -190,20 +192,9 @@ export const VikiTable: React.FC<TableProps> = ({
   return (
     <div className={`flex flex-col ${className} font-poppins border-2 border-gray-200 pt-4 rounded-2xl`}>
       <div className='flex flex-col'>
-        <button
-          onClick={() => {
-            setFilterValues({});
-            setSearchTerm('');
-            setSortConfig(null);
-            setCurrentPage(0);
-          }}
-          className="text-xs mr-5 px-6 mb-2 bg-white border-2 hover:bg-coreColorOne hover:text-white border-coreColorOne text-coreColorOne justify-end ml-auto py-2 h-5 flex justify-center items-center  rounded  whitespace-nowrap"
-        >
-          Reset
-        </button>
-        <div className="mb-4 flex items-center justify-between pl-4 pr-4 ">
+        <div className="mb-3 flex items-center justify-between pl-4 pr-4">
           {title && <div className="text-lg font-semibold text-gray-600 whitespace-nowrap">{title}</div>}
-          <div className="flex  gap-1 h-8 w-full max-w-full justify-end ml-auto">
+          <div className="flex gap-1 h-7 w-full max-w-full justify-end ml-auto items-center">
             {columns.filter(col => col.filterable).map(col => {
               const isDate = col.type === 'date';
               const isRange = col.dateFilterType === 'range';
@@ -273,6 +264,7 @@ export const VikiTable: React.FC<TableProps> = ({
                       mode={isRange ? 'range' : 'single'}
                       isClearable
                       placeholder={col.label}
+                      size="small"
                     />
                   ) : (
                     <MultiSelectDropdown
@@ -287,17 +279,16 @@ export const VikiTable: React.FC<TableProps> = ({
                       }}
                       multiple={!!col.selectMultiple}
                       placeholder={col.label}
+                      size="small"
                     />
                   )}
                 </div>
               );
             })}
 
-
-
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg className="h-4 w-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+            <div className="relative mr-2">
+              <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
+                <svg className="h-3 w-3 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
                   <path
                     fillRule="evenodd"
                     d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
@@ -313,14 +304,19 @@ export const VikiTable: React.FC<TableProps> = ({
                   setSearchTerm(e.target.value);
                   setCurrentPage(0);
                 }}
-                className="pl-9 pr-3 py-1.5 border border-gray-300 rounded-md bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                className="pl-7 pr-2 py-1 border border-gray-300 rounded-md bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs h-7"
               />
             </div>
+            
+            {/* Add action button next to search */}
+            {actionButton && (
+              <div className="ml-2">
+                {actionButton}
+              </div>
+            )}
           </div>
         </div>
-
       </div>
-
 
       <div className="overflow-x-auto shadow-md rounded-lg">
         <table className="min-w-full border-0" ref={tableRef}>
@@ -331,13 +327,13 @@ export const VikiTable: React.FC<TableProps> = ({
                   key={column.key}
                   scope="col"
                   style={{ width: columnWidths[column.key] || 150 }}
-                  className={`px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider relative ${column.sortable ? 'cursor-pointer hover:bg-gray-100' : ''}`}
+                  className={`px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider relative ${column.sortable ? 'cursor-pointer hover:bg-gray-100' : ''}`}
                   onClick={() => column.sortable && requestSort(column.key)}
                 >
                   <div className="flex items-center justify-between">
                     {column.label}
                     {column.sortable && (
-                      <span className="ml-2">
+                      <span className="ml-1 text-xs">
                         {sortConfig?.key === column.key ? (
                           sortConfig.direction === 'ascending' ? '▲' : '▼'
                         ) : '⇅'}
@@ -364,7 +360,7 @@ export const VikiTable: React.FC<TableProps> = ({
                       return (
                         <td
                           key={`${rowIndex}-${column.key}`}
-                          className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 relative"
+                          className="px-4 py-2 whitespace-nowrap text-sm text-gray-900 relative"
                           style={{ width: columnWidths[column.key] || 150 }}
                         >
                           {column.render
@@ -374,11 +370,11 @@ export const VikiTable: React.FC<TableProps> = ({
                               : row[column.key]}
                           {isLastColumn && renderDrawerContent && (
                             <button
-                              className={`absolute right-4 top-1/2 transform -translate-y-1/2 bg-gray-400 text-white rounded-md w-5 h-5 flex items-center justify-center hover:bg-background transition-transform duration-300 ${isDrawerOpen(row.id) ? 'rotate-180' : ''
+                              className={`absolute right-2 top-1/2 transform -translate-y-1/2 bg-gray-400 text-white rounded-md w-4 h-4 flex items-center justify-center hover:bg-background transition-transform duration-300 ${isDrawerOpen(row.id) ? 'rotate-180' : ''
                                 }`}
                               onClick={() => toggleDrawer(row.id)}
                             >
-                              <KeyboardArrowDownIcon fontSize="small" />
+                              <KeyboardArrowDownIcon fontSize="inherit" style={{ fontSize: '16px' }} />
                             </button>
                           )}
                         </td>
@@ -389,7 +385,7 @@ export const VikiTable: React.FC<TableProps> = ({
                     <tr style={{ height: isDrawerOpen(row.id) ? 'auto' : '0', overflow: 'hidden' }}>
                       <td
                         colSpan={columns.length}
-                        className={`transition-all duration-500 ease-in-out ${isDrawerOpen(row.id) ? 'opacity-100 ' : 'opacity-0'}`}
+                        className={`transition-all duration-500 ease-in-out ${isDrawerOpen(row.id) ? 'opacity-100' : 'opacity-0'}`}
                         style={{ paddingTop: isDrawerOpen(row.id) ? '' : '', paddingBottom: isDrawerOpen(row.id) ? '' : '0' }}
                       >
                         <div className={`transition-all duration-500 ease-in-out ${isDrawerOpen(row.id) ? 'max-h-[500px]' : 'max-h-0 overflow-hidden'}`}>
@@ -402,7 +398,7 @@ export const VikiTable: React.FC<TableProps> = ({
               ))
             ) : (
               <tr>
-                <td colSpan={columns.length} className="px-6 py-4 text-center text-sm text-gray-500">
+                <td colSpan={columns.length} className="px-4 py-3 text-center text-sm text-gray-500">
                   No data found
                 </td>
               </tr>

@@ -96,7 +96,6 @@ const UserManagement: React.FC<UserManagementProps> = ({
     [onToggleStatus]
   );
 
-
   const columns = useMemo(
     () => [
       {
@@ -209,6 +208,20 @@ const UserManagement: React.FC<UserManagementProps> = ({
     [editingUserId, editedData, handleEdit, handleSave, handleCancel, handleToggleStatus, roles]
   );
 
+  // Create the Add User button for the table header
+  const addUserButton = (
+    <Button
+      variant="contained"
+      color="primary"
+      size="small"
+      onClick={() => setShowAddBar(true)}
+      sx={{ height: '28px', fontSize: '0.75rem' }}
+      disabled={showAddBar}
+    >
+      + Add User
+    </Button>
+  );
+
   return (
     <div className="p-4 bg-white rounded-2xl shadow">
       {showAddBar && (
@@ -236,25 +249,12 @@ const UserManagement: React.FC<UserManagementProps> = ({
         />
       )}
 
-    
-      <div className="flex justify-end items-center mb-5">
-        <Button
-          variant="contained"
-          color="primary"
-          onClick={() => setShowAddBar(true)}
-        >
-          + Add User
-        </Button>
-      </div>
-
-
       {loading && (
         <div className="flex justify-center items-center py-10">
           <CircularProgress />
         </div>
       )}
       {error && <p className="text-red-500">{error}</p>}
-
 
       {!loading && !error && (
         <div className="bg-white rounded-xl">
@@ -267,6 +267,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
               pageSize={10}
               striped
               hoverEffect
+              actionButton={addUserButton} // Pass the button as actionButton prop
             />
           ) : (
             <div className="flex flex-col items-center justify-center py-10 text-gray-500">

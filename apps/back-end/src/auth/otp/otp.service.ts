@@ -31,8 +31,7 @@ export class OtpService {
     async validate(email: string, otp: number): Promise<Object | null> {
         const otps = await this.otpRepo.find({ where: { email } });
         let dist = await this.userRepo.findOne({
-            where: { email, active: true },
-            relations: ['role', 'role.module.modulePageConnection.action']
+            where: { email, active: true }
         })
 
         if (otps.length > 0 && dist) {

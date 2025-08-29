@@ -17,6 +17,25 @@ export class AuthService {
   }
 
 
+  async loginWithSSO(user: any) {
+  if (!user || !user.email) {
+    return { success: false, message: 'Invalid SSO user' };
+  }
+
+  const payload = {
+    email: user.email,
+    sub: user.id || user.email, // fallback to email if no DB id
+    roles: user.roles || [],    // 🔹 array of roles
+  };
+
+  return {
+    user,
+    access_token: this.jwtService.sign(payload, { expiresIn: process.env.EXPIRE_TIME }),
+    refresh_token: this.jwtService.sign(payload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
+  };
+}
+
+
   async validateUserOTP(email: string, otp: number): Promise<any> {
     const user = await this.otpService.validate(email, otp)
 
@@ -27,21 +46,26 @@ export class AuthService {
     return null;
   }
 
-  async loginWithOtp(email: string, otp: number) {
-    const user = await this.validateUserOTP(email, otp);
+ async loginWithOtp(email: string, otp: number) {
+  const user = await this.validateUserOTP(email, otp);
 
-    if (!user) {
-      return { success: false, message: "Error Logging in. Please check the credentials or get in touch with the administrator" }
-    }
-
-    const payload = { email: user.email, sub: user.id, role: user.role.name };
-
-    return {
-      user: user,
-      access_token: this.jwtService.sign(payload, { expiresIn: process.env.EXPIRE_TIME }),
-      refresh_token: this.jwtService.sign(payload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
-    };
+  if (!user) {
+    return { success: false, message: "Error Logging in. Please check the credentials or get in touch with the administrator" }
   }
+
+  const payload = { 
+    email: user.email, 
+    sub: user.id, 
+    roles: [user.role] // 🔹 wrap in array
+  };
+
+  return {
+    user,
+    access_token: this.jwtService.sign(payload, { expiresIn: process.env.EXPIRE_TIME }),
+    refresh_token: this.jwtService.sign(payload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
+  };
+}
+
 
 
 
@@ -60,21 +84,21 @@ export class AuthService {
   }
 
 
-  async refreshToken(refresh_token: string) {
-    // Validate the refresh token
-    const userPayload = this.validateRefreshToken(refresh_token);
-    if (!userPayload) {
-      return { message: 'Invalid refresh token' };
-    }
-
-    delete userPayload?.exp
-    delete userPayload?.iat
-
-    let access_token = this.jwtService.sign(userPayload, { expiresIn: process.env.EXPIRE_TIME })
-    let refresh_token_generated = this.jwtService.sign(userPayload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
-
-    return { access_token, refresh_token: refresh_token_generated }
+ async refreshToken(refresh_token: string) {
+  const userPayload = this.validateRefreshToken(refresh_token);
+  if (!userPayload) {
+    return { message: 'Invalid refresh token' };
   }
+
+  delete userPayload?.exp;
+  delete userPayload?.iat;
+
+  const access_token = this.jwtService.sign(userPayload, { expiresIn: process.env.EXPIRE_TIME });
+  const refresh_token_generated = this.jwtService.sign(userPayload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE });
+
+  return { access_token, refresh_token: refresh_token_generated };
+}
+
 
 
 
