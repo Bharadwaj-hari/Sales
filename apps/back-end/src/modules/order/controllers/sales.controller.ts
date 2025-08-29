@@ -1,8 +1,9 @@
 // sales.controller.ts
-import { Controller, Post, Body, Get, Param, UsePipes, ValidationPipe } from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, UsePipes, ValidationPipe, Query } from '@nestjs/common';
 import { Public } from 'metadata.decorator';
 import { SalesService } from '../services/sales.service';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
+import { SalesQueryDto } from '../dto/sales-query.dto';
 
 @Controller('sales')
 @UsePipes(new ValidationPipe({ transform: true }))
@@ -22,20 +23,20 @@ export class SalesController {
 
   @Public()
   @Get('')
-  async getSalesOrderDetails() {
-    try{
-        return {success:true,data:await this.salesService.getSalesTableData()}
-    }catch(ex){
-        return {success:false,message:ex.message}
-    };
+  async getSalesTableData(@Query() queryDto: SalesQueryDto) {
+    try {
+      return { success: true, data: await this.salesService.getSalesTableData(queryDto) };
+    } catch (error) {
+      return { success: false, message: error.message || 'Something went wrong' };
     }
+  }
 
-
+    @Public()
      @Get('/bom/:material_code')
   async getMaterialBomDetails(@Param('material_code') material_code: string) {
     try {
       const data = await this.salesService.getMaterialBomDetails(material_code);
-      return { success: true, data };
+      return { success: true, data:data.data };
     } catch (error) {
       return { success: false, message: error.message || 'Something went wrong' };
     }
