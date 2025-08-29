@@ -31,7 +31,7 @@ export interface TableProps {
   hoverColor?: string;
   title: string;
   renderDrawerContent?: (row: Record<string, any>, toggleDrawer: () => void, isOpen: boolean) => React.ReactNode;
-  actionButton?: ReactNode; // New prop for action button
+  actionButton?: ReactNode;
 }
 
 export const VikiTable: React.FC<TableProps> = ({
@@ -43,7 +43,7 @@ export const VikiTable: React.FC<TableProps> = ({
   hoverEffect = true,
   title = '',
   renderDrawerContent,
-  actionButton // New prop
+  actionButton
 }) => {
   const [currentPage, setCurrentPage] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
@@ -95,7 +95,7 @@ export const VikiTable: React.FC<TableProps> = ({
         const end = filterValues[`${baseKey}_end`] as string;
 
         filtered = filtered.filter(row => {
-          const rowDate = new Date(row[baseKey]).toISOString().slice(0, 10); // YYYY-MM-DD
+          const rowDate = new Date(row[baseKey]).toISOString().slice(0, 10);
           return (!start || rowDate >= start) && (!end || rowDate <= end);
         });
       } else if (column.type === 'date') {
@@ -121,6 +121,7 @@ export const VikiTable: React.FC<TableProps> = ({
 
     return filtered;
   }, [data, searchTerm, columns, filterValues]);
+  
   const sortedData = useMemo(() => {
     if (!sortConfig) return filteredData;
     return [...filteredData].sort((a, b) => {
@@ -193,8 +194,8 @@ export const VikiTable: React.FC<TableProps> = ({
     <div className={`flex flex-col ${className} font-poppins border-2 border-gray-200 pt-4 rounded-2xl`}>
       <div className='flex flex-col'>
         <div className="mb-3 flex items-center justify-between pl-4 pr-4">
-          {title && <div className="text-lg font-semibold text-gray-600 whitespace-nowrap">{title}</div>}
-          <div className="flex gap-1 h-7 w-full max-w-full justify-end ml-auto items-center">
+          {title && <div className="text-lg font-semibold text-gray-800 whitespace-nowrap">{title}</div>}
+          <div className="flex gap-1 h-8 w-full max-w-full justify-end ml-auto items-center">
             {columns.filter(col => col.filterable).map(col => {
               const isDate = col.type === 'date';
               const isRange = col.dateFilterType === 'range';
@@ -304,11 +305,10 @@ export const VikiTable: React.FC<TableProps> = ({
                   setSearchTerm(e.target.value);
                   setCurrentPage(0);
                 }}
-                className="pl-7 pr-2 py-1 border border-gray-300 rounded-md bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs h-7"
+                className="pl-7 pr-2 py-1 border border-gray-300 rounded-md bg-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs h-8"
               />
             </div>
             
-            {/* Add action button next to search */}
             {actionButton && (
               <div className="ml-2">
                 {actionButton}
@@ -327,7 +327,7 @@ export const VikiTable: React.FC<TableProps> = ({
                   key={column.key}
                   scope="col"
                   style={{ width: columnWidths[column.key] || 150 }}
-                  className={`px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider relative ${column.sortable ? 'cursor-pointer hover:bg-gray-100' : ''}`}
+                  className={`px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider relative ${column.sortable ? 'cursor-pointer hover:bg-gray-100' : ''}`}
                   onClick={() => column.sortable && requestSort(column.key)}
                 >
                   <div className="flex items-center justify-between">
@@ -360,7 +360,7 @@ export const VikiTable: React.FC<TableProps> = ({
                       return (
                         <td
                           key={`${rowIndex}-${column.key}`}
-                          className="px-4 py-2 whitespace-nowrap text-sm text-gray-900 relative"
+                          className="px-3 py-1 whitespace-nowrap text-sm text-gray-900 relative"
                           style={{ width: columnWidths[column.key] || 150 }}
                         >
                           {column.render

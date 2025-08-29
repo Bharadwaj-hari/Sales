@@ -88,7 +88,7 @@ const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, i
       toast.success("User updated");
     } else {
       await onSave?.(users);
-      toast.success(`${users.length} user(s) added`);
+      toast.success(`${users.length} user(s) added successfully`);
     }
     onClose();
   } catch (err: any) {
