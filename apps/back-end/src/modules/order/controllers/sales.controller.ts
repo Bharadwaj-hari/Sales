@@ -23,6 +23,23 @@ export class SalesController {
   @Public()
   @Get('')
   async getSalesOrderDetails() {
-    return await this.salesService.getCompleteSalesData();
+    try{
+        return {success:true,data:await this.salesService.getSalesTableData()}
+    }catch(ex){
+        return {success:false,message:ex.message}
+    };
+    }
+
+
+     @Get('/bom/:material_code')
+  async getMaterialBomDetails(@Param('material_code') material_code: string) {
+    try {
+      const data = await this.salesService.getMaterialBomDetails(material_code);
+      return { success: true, data };
+    } catch (error) {
+      return { success: false, message: error.message || 'Something went wrong' };
+    }
   }
+    
+  
 }
