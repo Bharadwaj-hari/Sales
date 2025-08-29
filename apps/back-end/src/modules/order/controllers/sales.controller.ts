@@ -8,6 +8,7 @@ import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
 @UsePipes(new ValidationPipe({ transform: true }))
 export class SalesController {
   constructor(private readonly salesService: SalesService) {}
+  
   @Public()
   @Post('/')
   async createCompleteSalesData(@Body() createSalesDataDto: CreateSalesDataDto) {
@@ -18,6 +19,7 @@ export class SalesController {
        return {success:false,message:ex}
     }
   }
+
   @Public()
   @Get('')
   async getSalesOrderDetails() {
