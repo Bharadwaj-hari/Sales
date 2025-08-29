@@ -4,6 +4,7 @@ import {
   useSentOtpSuccess,
   useUserInfo,
   useVerifyOtpSuccess,
+   useAuthStore
 } from "../store/auth.store";
 import { useNavigate } from "react-router-dom";
 import OtpInput from "../components/common/OtpInput/OtpInput";
@@ -16,11 +17,13 @@ const Login = () => {
   const [otp, setOtp] = useState<string[]>(Array(5).fill(""));
   const { sentOtp, verifyOtp } = useAuthActions();
   const sentOtpSuccess = useSentOtpSuccess();
-  const verifyOtpSuccess = useVerifyOtpSuccess();
   const navigate = useNavigate();
   const userInfo = useUserInfo();
   const [resendCooldown, setResendCooldown] = useState(60);
   const [canResend, setCanResend] = useState(false);
+
+  const verifyOtpSuccess = useAuthStore(state => state.verifyOtpSuccess);
+
 
   useEffect(() => {
     if (verifyOtpSuccess) {

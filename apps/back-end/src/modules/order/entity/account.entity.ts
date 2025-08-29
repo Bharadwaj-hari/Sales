@@ -10,6 +10,8 @@ export class Account {
   @Column({ unique: true })
   account_name: string;
 
+  @Column({ unique: true,nullable:true })
+  sap_id: string;
   // Billing Address
   @Column({ nullable: true })
   bill_to_name: string;

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { getOtp, verifyOtp } from "../Service/auth.service";
+import { getOtp as getOtpApi, verifyOtp as verifyOtpApi } from "../Service/auth.service";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { notification } from "antd";
 import { listActionsAndUrls } from "../util/role.helper";
@@ -8,7 +8,6 @@ import { listActionsAndUrls } from "../util/role.helper";
 interface IUser {
   id: string;
   email: string;
-  name: string;
   role: string;
   wallet?: number;
   accessInfo: any[];
@@ -37,7 +36,6 @@ export const useAuthStore = create<IAuthState>()(
         id: "",
         email: "",
         role: "",
-        name: "",
         accessInfo: []
       },
 
@@ -51,7 +49,7 @@ export const useAuthStore = create<IAuthState>()(
         // Send OTP
         sentOtp: async (email: string) => {
           await handleRequest(async () => {
-            const response: any = await getOtp(email);
+            const response: any = await getOtpApi(email);
 
             if (response?.success) {
               set({ sentOtpSuccess: true });
@@ -63,35 +61,52 @@ export const useAuthStore = create<IAuthState>()(
         },
 
         // Verify OTP
-        verifyOtp: async (email: string, otp: number) => {
-          await handleRequest(async () => {
-            const response: any = await verifyOtp(email, otp);
-            
-            if (response.success==true) {
-              const user = response.user;
+verifyOtp: async (email: string, otp: number) => {
+  await handleRequest(async () => {
+    const response: any = await verifyOtpApi(email, otp);
+    const data = response.data;
 
-              let accessInfo = listActionsAndUrls(user);
+     console.log(data, "response.data");
 
-              set({
-                user: {
-                  ...user,
-                  accessInfo,
-                  role: user.role.name
-                },
-                accessToken: response.access_token,
-                refreshToken:response.refresh_token,
-                verifyOtpSuccess: true,
-              });
-              notification.success({ message: "OTP verified successfully!", duration: 2 });
-            }else{
-              notification.error({ message: response.message, duration: 2 });
-            }
-          }, "Failed to verify OTP");
+    console.log(response.success, "response");
+       console.log(response.user, "user");
+
+    if (response.success === true) {
+       const user = response.user;
+    const safeUser = {
+  ...user,
+  firstName: user.firstName || "",
+  lastName: user.lastName || ""
+};
+
+let accessInfo: any[] = [];
+if (user.role && typeof user.role !== "string" && user.role.module) {
+  accessInfo = listActionsAndUrls(user);
+}
+
+
+
+      set({
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          accessInfo,
         },
+        accessToken: response.access_token,
+        refreshToken: response.refresh_token,
+        verifyOtpSuccess: true,
+      });
 
-      
-
-
+      notification.success({
+        message: "OTP verified successfully!",
+        duration: 2,
+      });
+    } else {
+      notification.error({ message: response.message, duration: 2 });
+    }
+  }, "Failed to verify OTP");
+},
 
         // Logout
         logout: () => {
@@ -100,7 +115,6 @@ export const useAuthStore = create<IAuthState>()(
               id: "",
               email: "",
               role: "",
-              name: "",
               accessInfo: []
             },
             accessToken: null,
