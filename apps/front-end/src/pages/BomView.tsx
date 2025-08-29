@@ -25,8 +25,6 @@ export default function BomPage() {
     if (!bomData) return <p>No data available.</p>;
 
     const columns = [
-        { key: "material_no", label: "Material Code", sortable: true, },
-        { key: "material_description", label: "Material Description", sortable: true },
         { key: "plant", label: "Plant", sortable: true },
         { key: "bom_number", label: "BOM Number", sortable: true },
         { key: "alternative_bom", label: "Alternative BOM", sortable: true },
@@ -90,11 +88,36 @@ export default function BomPage() {
         <>
             <button className="relative top-2 left-4 text-underline-blue">
                 &lt; Back
+                
             </button>
-            <div style={{ padding: '20px' }} className='w-full h-full bg-white'>
+           
+    {/* Card Header */}
+ 
+      
+    
+    
+      
+        <div className="flex items-center p-1 mt-3 ml-10 ">
+         
+          <div>
+            <h5 className="text-sm font-medium text-gray-500">Material Code</h5>
+            <p className="text-xl font-semibold text-gray-800">{materialCode}</p>
+          </div>
+         
+              <div className='ml-20'>
+            <h5 className="text-sm font-medium text-gray-500">Material Description</h5>
+            <p className="text-xl font-semibold text-gray-800">{bomData[0]?.material_description}</p>
+          </div>
+        </div>
+    
+  
 
+ 
+    
+            <div style={{ padding: '20px' }} className='w-full h-full bg-white'>
+              
                 <VikiTable
-                    title="BOM Details"
+                    title="Bom Details"
                     columns={columns}
                     className='p-5'
                     data={bomData}
