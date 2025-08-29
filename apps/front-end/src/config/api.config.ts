@@ -17,6 +17,7 @@ export const USER_API_ENDPOINTS = {
     GET_USER_BY_ID: (id: string) => `${USER_BASE_URL}/${id}`,
     UPDATE_USER: (id: string) => `${USER_BASE_URL}/${id}`,
     DELETE_USER: (id: string) => `${USER_BASE_URL}/${id}`,
+    CHECK_EMAIL: `${USER_BASE_URL}/check-email`, 
 }
 
 

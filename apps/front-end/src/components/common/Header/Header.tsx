@@ -6,7 +6,6 @@ import Logo from "../Logo/logo";
 import logoImage from '../../../assets/viki_collapsed.png'
 
 const HeaderMain: React.FC = () => {
-
   const userInfo = useUserInfo();
   const { logout } = useAuthActions();
   const [dropdownVisible, setDropdownVisible] = useState(false);
@@ -20,7 +19,7 @@ const HeaderMain: React.FC = () => {
   return (
     <div className="sticky top-0 z-50 flex items-center justify-between h-16 px-4 bg-mainBackground text-white border-b border-gray-200 shadow">
       <div className="ml-4">
-        <Logo size={180}  imageSrc={logoImage} />
+        <Logo size={180} imageSrc={logoImage} />
       </div>
 
       <div className="flex items-center gap-3">
@@ -29,7 +28,9 @@ const HeaderMain: React.FC = () => {
           onMouseEnter={() => setDropdownVisible(true)}
           onMouseLeave={() => setDropdownVisible(false)}
         >
-          <p className="text-xs font-medium text-center truncate">{userInfo?.firstName}</p>
+          <p className="text-xs font-medium text-center truncate">
+            {userInfo?.email} {/* 👈 use email instead of firstName */}
+          </p>
           <ArrowDropDown className="ml-1 text-white" />
 
           {dropdownVisible && (

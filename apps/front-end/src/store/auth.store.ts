@@ -1,10 +1,9 @@
 import { create } from "zustand";
-import { getOtp as getOtpApi, verifyOtp as verifyOtpApi } from "../Service/auth.service";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { notification } from "antd";
+import { checkEmail } from "../Service/auth.service";
 import { listActionsAndUrls } from "../util/role.helper";
 
-// Define User and AuthState interfaces
 interface IUser {
   id: string;
   email: string;
@@ -16,15 +15,14 @@ interface IUser {
 interface IAuthState {
   user: IUser;
   accessToken: string | null;
-  refreshToken:string|null;
+  refreshToken: string | null;
   isLoading: boolean;
   error: string | null;
-  sentOtpSuccess: boolean;
-  verifyOtpSuccess: boolean;
+
 
   actions: {
-    sentOtp: (email: string) => Promise<void>;
-    verifyOtp: (email: string, otp: number) => Promise<void>;
+    checkUserAndRedirect: (email: string) => Promise<void>;
+    setUserFromAzure: (response: any) => void;
     logout: () => void;
   };
 }
@@ -32,96 +30,57 @@ interface IAuthState {
 export const useAuthStore = create<IAuthState>()(
   persist(
     (set) => ({
-      user: {
-        id: "",
-        email: "",
-        role: "",
-        accessInfo: []
-      },
-
+      user: { id: "", email: "", role: "", accessInfo: [] },
       accessToken: null,
-      refreshToken:null,
+      refreshToken: null,
       isLoading: false,
       error: null,
-      sentOtpSuccess: false,
-      verifyOtpSuccess: false,
+
       actions: {
-        // Send OTP
-        sentOtp: async (email: string) => {
-          await handleRequest(async () => {
-            const response: any = await getOtpApi(email);
+        // Step 1: check user in DB, then redirect
+       checkUserAndRedirect: async (email: string) => {
+  set({ isLoading: true });
+  try {
+    const response: any = await checkEmail(email);
+    console.log("checkEmail response:", response);
 
-            if (response?.success) {
-              set({ sentOtpSuccess: true });
-              notification.success({ message: "OTP sent successfully!", duration: 2 });
-            } else {
-              notification.error({ message: response.message, duration: 2 });
-            }
-          }, "Failed to send OTP");
-        },
-
-        // Verify OTP
-verifyOtp: async (email: string, otp: number) => {
-  await handleRequest(async () => {
-    const response: any = await verifyOtpApi(email, otp);
-    const data = response.data;
-
-     console.log(data, "response.data");
-
-    console.log(response.success, "response");
-       console.log(response.user, "user");
-
-    if (response.success === true) {
-       const user = response.user;
-    const safeUser = {
-  ...user,
-  firstName: user.firstName || "",
-  lastName: user.lastName || ""
-};
-
-let accessInfo: any[] = [];
-if (user.role && typeof user.role !== "string" && user.role.module) {
-  accessInfo = listActionsAndUrls(user);
-}
-
-
-
-      set({
-        user: {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          accessInfo,
-        },
-        accessToken: response.access_token,
-        refreshToken: response.refresh_token,
-        verifyOtpSuccess: true,
-      });
-
-      notification.success({
-        message: "OTP verified successfully!",
-        duration: 2,
-      });
+    if (response?.success) {
+      window.location.href = `${import.meta.env.VITE_API_BASE_URL}/auth/azure`;
     } else {
-      notification.error({ message: response.message, duration: 2 });
+      notification.error({ message: "User not found", duration: 2 });
     }
-  }, "Failed to verify OTP");
+  } catch (err) {
+    notification.error({ message: "Failed to check user", duration: 2 });
+  } finally {
+    set({ isLoading: false });
+  }
 },
 
-        // Logout
-        logout: () => {
+
+        // Step 2: after Azure callback
+        setUserFromAzure: (response: any) => {
+          const user = response.user;
+          let accessInfo: any[] = [];
+          accessInfo = listActionsAndUrls(user);
           set({
             user: {
-              id: "",
-              email: "",
-              role: "",
-              accessInfo: []
+              id: user.id,
+              email: user.email,
+              role: user.role,
+              accessInfo,
             },
+            accessToken: response.access_token,
+            refreshToken: response.refresh_token,
+          });
+          notification.success({ message: "Login successful!", duration: 2 });
+        },
+
+        logout: () => {
+          set({
+            user: { id: "", email: "", role: "", accessInfo: [] },
             accessToken: null,
-            refreshToken:null,
+            refreshToken: null,
             error: null,
-            sentOtpSuccess: false,
-            verifyOtpSuccess: false,
           });
           localStorage.clear();
           notification.success({ message: "Logged out successfully!", duration: 2 });
@@ -131,48 +90,18 @@ if (user.role && typeof user.role !== "string" && user.role.module) {
     {
       name: "auth-storage",
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => {
-       if(state.accessToken)
-        
-        return ({
+      partialize: (state) => ({
         user: state.user,
-        refreshToken:state.refreshToken,
-        accessToken:state.accessToken,
-        sentOtpSuccess: state.sentOtpSuccess,
-        verifyOtpSuccess: state.verifyOtpSuccess,
-      })
-    
-    },
+        accessToken: state.accessToken,
+        refreshToken: state.refreshToken,
+      }),
     }
   )
 );
 
-const handleRequest = async <T>(
-  callback: () => Promise<T>,
-  errorMessage: string
-): Promise<T | null> => {
-  useAuthStore.setState({ isLoading: true, error: null });
-  try {
-    const result = await callback();
-    return result;
-  } catch (error) {
-    useAuthStore.setState({ error: errorMessage });
-    notification.error({ message: errorMessage, duration: 3 });
-    return null;
-  } finally {
-    useAuthStore.setState({ isLoading: false });
-  }
-};
-
-// Export custom hooks for selective state
-export const useIsLoading = () => useAuthStore((state) => state.isLoading);
-export const useError = () => useAuthStore((state) => state.error);
-export const useSentOtpSuccess = () => useAuthStore((state) => state.sentOtpSuccess);
-export const useVerifyOtpSuccess = () => useAuthStore((state) => state.verifyOtpSuccess);
-
+// Select only user info
 export const useUserInfo = () => useAuthStore((state) => state.user);
 
+// Select only actions
 export const useAuthActions = () => useAuthStore((state) => state.actions);
-
-
 

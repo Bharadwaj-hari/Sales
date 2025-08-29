@@ -68,6 +68,11 @@ export class UserService {
 
   }
 
+  async findByEmail(email: string): Promise<UserEntity | null> {
+  return this.userRepository.findOne({ where: { email } });
+}
+
+
   // Update a user by ID
   async update(id: string, updateUserDto: UpdateUserDto): Promise<UserEntity> {
     const user = await this.userRepository.findOne({ where: { id } });

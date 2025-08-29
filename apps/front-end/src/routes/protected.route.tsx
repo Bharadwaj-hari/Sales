@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useUserInfo } from "store/auth.store";
+import { useAuthStore } from "store/auth.store";
 
 
 interface IComponent {
@@ -14,21 +14,21 @@ const ProtectedRoute = ({
   Component,
   redirectUrl,
   Layout,
-  role
+  role,
 }: IComponent): JSX.Element => {
-  const userInfo = useUserInfo(); // Fetch user info from the store
+  const userInfo = useAuthStore((state) => state.user); // only select user
 
   // Check if the user's role matches the required role
   if (role === "" || role !== userInfo.role) {
     return <Navigate to={redirectUrl} />;
   }
- 
+
   return (
     <Layout>
-      {/* <Chatbot />  */}
       <Component />
     </Layout>
   );
 };
+
 
 export default ProtectedRoute;

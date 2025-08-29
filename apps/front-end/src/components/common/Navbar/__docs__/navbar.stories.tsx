@@ -1,5 +1,5 @@
 import { Meta, StoryObj } from "@storybook/react";
-import Navbar from "../Navbar";
+import Navbar from "../navbar";
 
 const meta: Meta<typeof Navbar> = {
   title: "Components/Navbar",
@@ -15,7 +15,7 @@ export const Default: Story = {
   args: {
     logoSrc: "/logo.svg",
     userImageSrc: "/avatar.jpg",
-    userName: "John Doe",
+    userName: "John Doe hi",
     iconButtons: [
       <button
         key="settings"

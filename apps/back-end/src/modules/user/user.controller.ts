@@ -24,6 +24,18 @@ export class UserController {
   }
 
 
+  @Public()
+@Post('/check-email')
+async checkEmail(@Body('email') email: string) {
+  const user = await this.userService.findByEmail(email);
+  if (!user) {
+    throw new NotFoundException('User not found');
+  }
+  return { success: true, user };
+}
+
+
+
 
 
   /* In user.controller.ts
