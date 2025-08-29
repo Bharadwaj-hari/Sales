@@ -31,7 +31,7 @@ const UserManagementPage = () => {
 const handleToggleStatus = async (id: string, newStatus: boolean) => {
   try {
     await updateUser(id, { active: newStatus });  // ✅ no error
-    toast.success(`User status updated to ${newStatus ? "Active" : "Inactive"}`);
+   // toast.success(`User status updated to ${newStatus ? "Active" : "Inactive"}`);
     await getAllUsers();
   } catch (err) {
     console.error("Failed to update status", err);
@@ -57,7 +57,7 @@ const handleAddUser = async (data: CreateUserData) => {
 
     await registerUser(payload);
     await getAllUsers();
-    toast.success("User created successfully");
+   // toast.success("User created successfully");
   } catch (err) {
     console.error(err);
     toast.error("Failed to create user");
