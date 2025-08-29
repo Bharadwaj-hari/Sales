@@ -7,6 +7,7 @@ import { Opportunity } from '../entity/opportunity.entity';
 import { Quote } from '../entity/quote.entity';
 import { QuoteLineItem } from '../entity/qoute.line.entity';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
+import { getBomData } from 'src/util/extended/Material/api.bom';
 
 
 @Injectable()
@@ -85,33 +86,30 @@ export class SalesService {
   }
 
  // sales.service.ts
-async getCompleteSalesData() {
+async getSalesTableData() {
   return await this.accountRepository
     .createQueryBuilder('account')
-    .leftJoinAndSelect('account.opportunities', 'opportunity')
-    .leftJoinAndSelect('opportunity.quotes', 'quote')
-    .leftJoinAndSelect('quote.lineItems', 'lineItem')
+    .innerJoin('account.opportunities', 'opportunity')
+    .innerJoin('opportunity.quotes', 'quote')
+    .innerJoin('quote.lineItems', 'lineItem')
     .select([
-      'account.id',
-      'account.account_name',
-      'account.bill_to_name',
-      'account.ship_to_name',
-      'opportunity.id',
-      'opportunity.opportunity_name',
-      'opportunity.close_date',
-      'opportunity.amount',
-      'quote.quote_Id',
-      'quote.quote_name',
-      'quote.status',
-      'quote.total_price',
-      'lineItem.id',
-      'lineItem.material_code',
-      'lineItem.quantity',
-      'lineItem.sales_price_per_wp',
-      'lineItem.approval_status'
+      'quote.quote_Id AS "orderNo"',
+      'lineItem.material_code AS "productName"',
+      'lineItem.quantity AS "quantity"',
+      'account.account_name AS "customer"',
+      'opportunity.close_date AS "orderDate"',
+      'quote.requested_delivery_date AS "expectedDeliveryDate"',
+      'quote.status AS "status"',
+      'quote.total_price AS "totalOrderValue"',
     ])
-    .getMany();
+    .getRawMany();
 }
+
+
+async getMaterialBomDetails(material_code:string){
+    return await getBomData(material_code);
+}
+
 
 
 }
