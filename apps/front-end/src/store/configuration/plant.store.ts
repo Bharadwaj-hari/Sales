@@ -1,5 +1,5 @@
 import { AddLineData, AddPlantData, UpdateLineData, UpdateLineStatusData, UpdatePlantData } from "../../pages/interface/configuration.interface";
-import { createNewPlant, getPlants, updatePlant, createNewLine, updateLineData, updateLineStatus } from "../../service/configuration.service";
+import { createNewPlant, getPlants, updatePlant, createNewLine, updateLineData, updateLineStatus } from "../../Service/configuration.service";
 import { handleRequest } from "../../util/store.helper";
 import { create } from "zustand";
 

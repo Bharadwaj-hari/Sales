@@ -1,6 +1,6 @@
 
 import { IAddParameterData, IAddParameterUnitData } from "../../pages/interface/configuration.interface";
-import { changeActiveUnit, createNewParameter, createNewParameterUnit, getAllParameterData } from "../../service/configuration.service";
+import { changeActiveUnit, createNewParameter, createNewParameterUnit, getAllParameterData } from "../../Service/configuration.service";
 import { handleRequest } from "../../util/store.helper";
 import { create } from "zustand";
 
