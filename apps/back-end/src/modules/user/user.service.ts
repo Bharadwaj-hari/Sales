@@ -70,24 +70,34 @@ export class UserService {
 
   // Update a user by ID
   async update(id: string, updateUserDto: UpdateUserDto): Promise<UserEntity> {
-    const user = await this.userRepository.findOne({ where: { id } });
-    if (!user) {
-      throw new Error('User not found');
-    }
-
-    user.firstName = updateUserDto.firstName ?? user.firstName;
-    user.lastName = updateUserDto.lastName ?? user.lastName;
-    user.email = updateUserDto.email ?? user.email;
-    user.active = updateUserDto.active ?? user.active;
-    user.modifiedBy = updateUserDto.modifiedBy ?? user.modifiedBy;
-
-    if (updateUserDto.role) {
-      // Fetch roles from external API to validate roleId
-      user.role = updateUserDto.role;
-    }
-
-    return await this.userRepository.save(user);
+  const user = await this.userRepository.findOne({ where: { id } });
+  if (!user) {
+    throw new NotFoundException('User not found');
   }
+
+  // 🛑 Prevent duplicate emails
+  if (updateUserDto.email && updateUserDto.email !== user.email) {
+    const existing = await this.userRepository.findOne({
+      where: { email: updateUserDto.email },
+    });
+    if (existing) {
+      throw new Error('Email already in use');
+    }
+    user.email = updateUserDto.email;
+  }
+
+  user.firstName = updateUserDto.firstName ?? user.firstName;
+  user.lastName = updateUserDto.lastName ?? user.lastName;
+  user.active = updateUserDto.active ?? user.active;
+  user.modifiedBy = updateUserDto.modifiedBy ?? user.modifiedBy;
+
+  if (updateUserDto.role) {
+    user.role = updateUserDto.role;
+  }
+
+  return await this.userRepository.save(user);
+}
+
 
   // Delete a user by ID
   async remove(id: string): Promise<{ message: string }> {
