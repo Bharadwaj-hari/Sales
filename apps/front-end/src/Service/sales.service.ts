@@ -1,0 +1,52 @@
+import { SALES_API } from "config/api.config";
+import { api } from "./api.service";
+
+export interface SalesItem {
+  orderNo: string;
+  productName: string;
+  quantity: number;
+  customer: string;
+  orderDate: string;
+  expectedDeliveryDate: string;
+  status: string;
+  totalOrderValue: number;
+}
+
+export interface SalesResponse {
+  items: SalesItem[];
+  total: number;
+  totalPages: number;
+  currentPage: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
+export interface SalesQueryParams {
+  page?: number;
+  limit?: number;
+  sortBy?: string;
+  order?: 'ASC' | 'DESC';
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+}
+
+export async function getSalesData(params: SalesQueryParams) {
+    const queryParams = new URLSearchParams();
+    
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        queryParams.append(key, value.toString());
+      }
+    });
+
+    const response = await api.get(`${SALES_API.GET_ORDERS}?${queryParams.toString()}`);
+    
+    return response;
+  }
+
+export async function getOrderDetails(orderNo: string) {
+    const response = await api.get(`${SALES_API.GET_ORDER_DETAILS}/${orderNo}`);
+    return response;
+  }

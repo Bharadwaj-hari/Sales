@@ -17,10 +17,10 @@ export default defineConfig({
     alias: {
       '@assets': path.resolve(__dirname, 'src/assets'),
       '@components': path.resolve(__dirname, 'src/components'),
-      '@store': path.resolve(__dirname, 'src/store'),
-      '@service': path.resolve(__dirname, 'src/Service'),
-      '@util': path.resolve(__dirname, 'src/util'),
-      '@config': path.resolve(__dirname, 'src/Config'),
+      'store': path.resolve(__dirname, 'src/store'),
+      'Service': path.resolve(__dirname, 'src/Service'),
+      'util': path.resolve(__dirname, 'src/util'),
+      'config': path.resolve(__dirname, 'src/Config'),
     },
   },
 

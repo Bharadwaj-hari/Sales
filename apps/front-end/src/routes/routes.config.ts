@@ -11,7 +11,12 @@ export interface RouteConfig {
 export const privateRoutes: RouteConfig[] = [
   {
     path: "/",
-    component: lazy(() => import("../pages/dashboard")),
+    component: lazy(() => import("../pages/Orderlist")),
+  },
+
+  {
+    path: "/suborder/:id",
+    component: lazy(() => import("../pages/OrderDetail")),
   },
   {
     path: "/Bom/:materialCode",

@@ -1,0 +1,93 @@
+import { toast } from 'react-toastify';
+import { getOrderDetails, getSalesData, SalesQueryParams, SalesResponse } from 'Service/sales.service';
+import { P } from 'vitest/dist/chunks/environment.d.cL3nLXbE.js';
+import { create } from 'zustand';
+interface SalesState {
+  data: SalesResponse | null;
+  loading: boolean;
+  error: string | null;
+  filters: SalesQueryParams;
+  statusOptions: string[];
+  orderSelected:any|null;
+  
+  // Actions
+  fetchSalesData: (params?: Partial<SalesQueryParams>) => Promise<void>;
+  fetchStatusOptions: () => Promise<void>;
+  updateFilters: (filters: Partial<SalesQueryParams>) => void;
+  resetFilters: () => void;
+  getDataPerOrder:(orderId:string)=>Promise<void>
+}
+
+const initialFilters: SalesQueryParams = {
+  page: 1,
+  limit: 10,
+  sortBy: 'orderDate',
+  order: 'DESC',
+  search: '',
+  startDate: '',
+  endDate: '',
+  status: '',
+};
+
+export const useSalesStore = create<SalesState>((set, get) => ({
+  data: null,
+  loading: false,
+  error: null,
+  filters: initialFilters,
+  statusOptions: [],
+  orderSelected:null,
+
+  fetchSalesData: async (params = {}) => {
+    try {
+      set({ loading: true, error: null });
+      
+      const currentFilters = get().filters;
+      const mergedFilters = { ...currentFilters, ...params };
+      
+      // Update filters with new values
+      set({ filters: mergedFilters });
+    
+      const response = await getSalesData(mergedFilters);
+      set({ data: response.data, loading: false });
+    } catch (error) {
+      set({ 
+        error: error instanceof Error ? error.message : 'Failed to fetch sales data',
+        loading: false 
+      });
+    }
+  },
+
+  fetchStatusOptions: async () => {
+    try {
+      const options = ['Success', 'Failed', 'Pending'];
+      set({ statusOptions: options });
+    } catch (error) {
+      console.error('Failed to fetch status options:', error);
+    }
+  },
+
+  updateFilters: (newFilters) => {
+    const currentFilters = get().filters;
+    const updatedFilters = { ...currentFilters, ...newFilters, page: 1 }; // Reset to page 1 when filters change
+    
+    set({ filters: updatedFilters });
+    get().fetchSalesData(updatedFilters);
+  },
+
+  getDataPerOrder:async(orderId: string)=> {
+    try {
+        let orderSelected=await getOrderDetails(orderId)
+        set({ orderSelected: orderSelected.data }); 
+    } catch (error) {
+        console.log(error);
+      toast.error(error.message);
+    }
+  },
+
+  resetFilters: () => {
+    set({ filters: initialFilters });
+    get().fetchSalesData(initialFilters);
+  },
+
+
+}));

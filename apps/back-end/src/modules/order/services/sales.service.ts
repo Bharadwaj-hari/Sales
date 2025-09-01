@@ -196,5 +196,12 @@ async getMaterialBomDetails(material_code:string){
 }
 
 
+async getDataPerOrder(orderId:string){
+    return await this.quoteRepository.findOne({
+        where: { quote_Id: orderId },
+        relations: ['lineItems'],
+      });
+}
+
 
 }

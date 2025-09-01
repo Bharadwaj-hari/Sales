@@ -41,6 +41,16 @@ export class SalesController {
       return { success: false, message: error.message || 'Something went wrong' };
     }
   }
+
+  @Public()
+  @Get("/order/:orderId")
+  async getDataPerOrder(@Param('orderId') orderId: string) {
+    try {
+      return { success: true, data: await this.salesService.getDataPerOrder(orderId) };
+    } catch (error) {
+      return { success: false, message: error.message || 'Something went wrong' };
+    }
+  }
     
   
 }
