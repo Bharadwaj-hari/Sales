@@ -47,6 +47,6 @@ export async function getSalesData(params: SalesQueryParams) {
   }
 
 export async function getOrderDetails(orderNo: string) {
-    const response = await api.get(`${SALES_API.GET_ORDER_DETAILS}/${orderNo}`);
+    const response = await api.get(`${SALES_API.GET_ORDER_DETAILS}${orderNo}`);
     return response;
   }

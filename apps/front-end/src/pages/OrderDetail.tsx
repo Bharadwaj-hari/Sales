@@ -1,139 +1,201 @@
+import Stepper from "@components/common/Stepper/Stepper";
+import Loader from "@components/common/Spinner/Spinner";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useSalesStore } from "store/sales.store";
+import OrderSplitModal from "./OrderSplitModel";
+
 export default function OrderDetailsCard() {
+ const [showModal, setShowModal] = useState(false);
+  const { id } = useParams();
+  const navigate=useNavigate();
+  const { getDataPerOrder, orderSelected: orderData } = useSalesStore();
+
+  useEffect(() => {
+    if (id) getDataPerOrder(id);
+  }, [id]);
+
+  const navigateToBom=(material_id:string)=>{
+    navigate('/bom/'+material_id)
+
+  }
+
+  if (!orderData) return <div><Loader></Loader></div>;
+
   return (
-    <div className="border border-gray-200 bg-white p-6 rounded-lg shadow-md space-y-6">
-      {/* Order Header with Actions */}
-      
-      
-      <div className="flex flex-col md:flex-row justify-between items-start gap-1">
-        <h3 className="font-medium text-gray-800">Order Details</h3>
-          <div className="flex gap-2">
-          <button className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-600 rounded hover:bg-blue-50">
-            Generate Performa Invoice
-          </button>
-          <button className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700">
-            + Split order
-          </button>
-        </div>
-      </div>
-      <div className="flex flex-col md:flex-row justify-between items-start gap-4">
-          
-         <div className="space-y-4 pt-4 border-t border-gray-100">
-        <h3 className="font-medium text-gray-800">Product Details</h3>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm">
-          <div className="space-y-1">
-            <div className="text-gray-500">Product Code</div>
-            <div className="text-blue-600 font-medium underline cursor-pointer">
-              256789
-            </div>
-            <div className="text-xs text-blue-400 italic">Click here to view BOM details</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Product Name</div>
-            <div>Hypersol</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Watt Peak</div>
-            <div>545 kW</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Quantity</div>
-            <div>19,389.00</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Sales Price Per Wp</div>
-            <div>600.0000</div>
-          </div>
-        </div>
+    <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
+      {/* Stepper */}
+      <div className="bg-white p-4 shadow-sm rounded-md">
+        <Stepper
+          currentStep={2}
+          steps={[
+            { title: "Order Created" },
+            { title: "Performa Invoice" },
+            { title: "Payment received" },
+            { title: "SO Created" },
+            { title: "Production" },
+            { title: "PDI (Optional)" },
+            { title: "MDCC (Optional)" },
+            { title: "Dispatch order" },
+          ]}
+        />
       </div>
 
-        {/* Action Buttons */}
-      
+      {/* Order Details */}
+      <div className="bg-white p-4 rounded-md shadow-sm">
+        <div className="flex justify-between items-start mb-4">
+          <h3 className="font-medium text-blue-800">Order Details</h3>
+          <div className="flex gap-2">
+            <button className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-600 rounded hover:bg-blue-50">
+              Generate Performa Invoice
+            </button>
+            <button className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
+              + Split order
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-row gap-10">
+          <div>
+            <div className="text-gray-500">Order ID</div>
+            <div>{orderData.quote_Id}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Customer</div>
+            <div>{orderData.sales_organization}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Order date</div>
+            <div>{orderData.document_date}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Total Value</div>
+            <div>₹{Number(orderData.total_price).toLocaleString("en-IN")}</div>
+          </div>
+        </div>
       </div>
 
       {/* Product Details */}
-      <div className="space-y-4 pt-4 border-t border-gray-100">
-        <h3 className="font-medium text-gray-800">Product Details</h3>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm">
-          <div className="space-y-1">
-            <div className="text-gray-500">Product Code</div>
-            <div className="text-blue-600 font-medium underline cursor-pointer">
-              256789
+      <div className="bg-white p-4 rounded-md shadow-sm">
+        <h3 className="font-medium text-blue-800 mb-4">Product Details</h3>
+        {orderData.lineItems?.map((item) => (
+          <div
+            key={item.id}
+            className="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm border-t pt-3 mt-3 first:border-none first:pt-0 first:mt-0"
+          >
+            <div>
+              <div className="text-gray-500">Product Code</div>
+              <div className="text-blue-600 font-medium underline cursor-pointer" onClick={()=>navigateToBom(item.material_code as string)}>
+                {item.material_code}
+              </div>
+              <div className="text-xs text-blue-400 italic">
+                Click here to view BOM details
+              </div>
             </div>
-            <div className="text-xs text-blue-400 italic">Click here to view BOM details</div>
+            <div>
+              <div className="text-gray-500">Product Name</div>
+              <div>{orderData.quote_name}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Watt Peak</div>
+              <div>{orderData.total_watt_peak_order} Wp</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Quantity</div>
+              <div>{item.quantity}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Sales Price Per Wp</div>
+              <div>{item.sales_price_per_wp}</div>
+            </div>
           </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Product Name</div>
-            <div>Hypersol</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Watt Peak</div>
-            <div>545 kW</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Quantity</div>
-            <div>19,389.00</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-gray-500">Sales Price Per Wp</div>
-            <div>600.0000</div>
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* Delivery Details */}
-      <div className="space-y-4 pt-4 border-t border-gray-100">
-        <h3 className="font-medium text-gray-800">Delivery Details</h3>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-       
-          <div className="space-y-1">
+      <div className="bg-white p-4 rounded-md shadow-sm">
+        <h3 className="font-medium text-blue-800 mb-4">Delivery Details</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+          <div>
             <div className="text-gray-500">Incoterm</div>
-            <div>CIF</div>
+            <div>{orderData.incoterms}</div>
           </div>
-          <div className="space-y-1">
+          <div>
             <div className="text-gray-500">Ship From</div>
-            <div>Chennai</div>
+            <div>{orderData.ship_from}</div>
           </div>
-          <div className="space-y-1">
+          <div>
             <div className="text-gray-500">Ship To</div>
-            <div>Jaipur</div>
+            <div>{orderData.ship_to}</div>
           </div>
         </div>
       </div>
 
       {/* Payment Details */}
-      <div className="space-y-4 pt-4 border-t border-gray-100">
-        <h3 className="font-medium text-gray-800">Payment Details</h3>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-          <div className="space-y-1">
+      <div className="bg-white p-4 rounded-md shadow-sm">
+        <h3 className="font-medium text-blue-800 mb-4">Payment Details</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div>
             <div className="text-gray-500">Payment Term</div>
-            <div>Z002</div>
+            <div>{orderData.paymentTerm || "Z002"}</div>
           </div>
-          <div className="space-y-1">
+          <div>
             <div className="text-gray-500">Billed To</div>
-            <div>Adani solar Jharkhand (00876)</div>
+            <div>{orderData.billedTo || "Adani Solar Jharkhand (00876)"}</div>
           </div>
         </div>
       </div>
 
-      {/* Total Amount Section */}
-      <div className="bg-gray-100 rounded-md p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="space-y-1">
-          <div className="font-medium text-gray-700">Total order amount</div>
-          <div className="text-xl font-semibold text-gray-900">₹6,40,16,70,000</div>
-        </div>
-        <div className="space-y-1">
-          <div>
-            <span className="text-gray-500">Received amount</span>
-            <div className="text-lg font-medium text-green-700">₹3,40,16,70,000</div>
-          </div>
-          <div>
-            <span className="text-gray-500">Pending amount</span>
-            <div className="text-lg font-semibold text-blue-600 underline cursor-pointer">
-              ₹3,40,16,70,000
-            </div>
-          </div>
-        </div>
+      {/* Totals */}
+     <div className="bg-white rounded-md shadow-sm p-4">
+  {/* Header */}
+  <h2 className="text-sm font-semibold text-blue-600 mb-4">
+    Payment Details
+  </h2>
+
+  <div className="flex flex-col md:flex-row justify-between items-start md:items-start gap-6">
+    {/* Left side */}
+    <div className="space-y-3 text-sm text-gray-700">
+      <div>
+        <span className="font-medium text-gray-500">Payment Term</span>
+        <div className="text-gray-900">{orderData.paymentTerm || "Z002"}</div>
       </div>
+      <div>
+        <span className="font-medium text-gray-500">Billed To</span>
+        <div className="text-gray-900">{orderData.billedTo || "Adani Solar Jharkhand (00876)"}</div>
+      </div>
+    </div>
+
+    {/* Right side */}
+    <div className="w-full md:w-1/2 text-sm">
+      <div className="flex justify-between py-1">
+        <span className="font-medium text-gray-600">Total order amount</span>
+        <span className="font-bold text-gray-900 text-lg">
+          ₹{Number(orderData.total_price).toLocaleString("en-IN")}
+        </span>
+      </div>
+
+      <div className="flex justify-between py-1">
+        <span className="font-medium text-gray-600">Received amount</span>
+        <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
+          ₹{Number(orderData.received_amount || 0).toLocaleString("en-IN")}
+        </span>
+      </div>
+
+      <div className="border-t border-dashed my-2" />
+
+      <div className="flex justify-between py-1">
+        <span className="font-medium text-gray-600">Pending amount</span>
+        <span className="font-bold text-blue-600 underline cursor-pointer">
+          ₹{Number(orderData.total_price - (orderData.received_amount || 0)).toLocaleString("en-IN")}
+        </span>
+      </div>
+    </div>
+
+    {showModal && <OrderSplitModal onClose={()=>setShowModal(false)} isOpen={showModal}/>}
+  </div> 
+</div>
+
+
     </div>
   );
 }

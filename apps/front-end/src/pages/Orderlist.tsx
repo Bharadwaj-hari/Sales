@@ -1,6 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ServerTable } from '../components/common/Table/ServerTable';
 import { useSalesStore } from 'store/sales.store';
+import { useNavigate } from 'react-router-dom';
+
+
 
 export default  function SalesTable(): React.FC  {
   const {
@@ -12,7 +15,9 @@ export default  function SalesTable(): React.FC  {
     fetchStatusOptions,
     updateFilters,
   } = useSalesStore();
- 
+
+  const [showFilters, setShowFilters] = useState(false);
+
   useEffect(() => {
     fetchSalesData();
     fetchStatusOptions();
@@ -21,8 +26,7 @@ export default  function SalesTable(): React.FC  {
   const columns = [
     {
       id: 'orderNo',
-      label: 'Order No',
-     
+      label: 'Opertunity Number',
     },
     {
       id: 'productName',
@@ -52,13 +56,22 @@ export default  function SalesTable(): React.FC  {
     },
     {
       id: 'expectedDeliveryDate',
-      label: 'Expected Delivery',
+      label: 'CRDD',
       width: '140px',
       format: (value: string) => new Date(value).toLocaleDateString("en-GB", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric"
 }),
+    },
+    {
+      id: 'totalOrderValue',
+      label: 'Total Value',
+      align: 'right' as const,
+      width: '120px',
+      format: (value: number) => (
+        <span className="font-mono">Rs {value.toLocaleString()}</span>
+      ),
     },
     {
       id: 'status',
@@ -82,15 +95,7 @@ export default  function SalesTable(): React.FC  {
         );
       },
     },
-    {
-      id: 'totalOrderValue',
-      label: 'Total Value',
-      align: 'right' as const,
-      width: '120px',
-      format: (value: number) => (
-        <span className="font-mono">Rs {value.toLocaleString()}</span>
-      ),
-    },
+    
   ];
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -112,83 +117,104 @@ export default  function SalesTable(): React.FC  {
   const handlePageSizeChange = (newPageSize: number) => {
     updateFilters({ limit: newPageSize });
   };
+  const navigate=useNavigate();
+  const onRowClick=(row)=>{
+    // navigate(`/suborder/${row.orderNo}`);
+  }
+
+  const handleFilterClick = () => {
+    setShowFilters(!showFilters);
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Sales Dashboard</h1>
-          <p className="text-gray-600">Manage and track your sales orders</p>
+        <div className="mb-2 flex flex-row justify-between p-2">
+          <h1 className="text-2xl font-bold text-gray-900">Sales</h1>
+           
+          <button
+            type="button"
+            onClick={handleFilterClick}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+          >
+            {showFilters ? 'Hide Filters' : 'Show Filters'}
+          </button>
+        
         </div>
+
+        {/* Filter Toggle */}
+       
 
         {/* Filters */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Search */}
-            <div>
-              <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
-                Search
-              </label>
-              <input
-                id="search"
-                type="text"
-                placeholder="Search orders, products, customers..."
-                value={filters.search}
-                onChange={handleSearch}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
+        {showFilters && (
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Search */}
+              <div>
+                <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
+                  Search
+                </label>
+                <input
+                  id="search"
+                  type="text"
+                  placeholder="Search orders, products, customers..."
+                  value={filters.search}
+                  onChange={handleSearch}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
 
-            {/* Status */}
-            <div>
-              <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
-                Status
-              </label>
-              <select
-                id="status"
-                value={filters.status}
-                onChange={handleStatusChange}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="">All Status</option>
-                {statusOptions.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </div>
+              {/* Status */}
+              <div>
+                <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
+                  Status
+                </label>
+                <select
+                  id="status"
+                  value={filters.status}
+                  onChange={handleStatusChange}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">All Status</option>
+                  {statusOptions.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            {/* Start Date */}
-            <div>
-              <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 mb-1">
-                From Date
-              </label>
-              <input
-                id="startDate"
-                type="date"
-                value={filters.startDate}
-                onChange={(e) => handleDateChange('startDate', e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
+              {/* Start Date */}
+              <div>
+                <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 mb-1">
+                  From Date
+                </label>
+                <input
+                  id="startDate"
+                  type="date"
+                  value={filters.startDate}
+                  onChange={(e) => handleDateChange('startDate', e.target.value)}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
 
-            {/* End Date */}
-            <div>
-              <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-1">
-                To Date
-              </label>
-              <input
-                id="endDate"
-                type="date"
-                value={filters.endDate}
-                onChange={(e) => handleDateChange('endDate', e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
+              {/* End Date */}
+              <div>
+                <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-1">
+                  To Date
+                </label>
+                <input
+                  id="endDate"
+                  type="date"
+                  value={filters.endDate}
+                  onChange={(e) => handleDateChange('endDate', e.target.value)}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Table */}
         <ServerTable
@@ -202,6 +228,7 @@ export default  function SalesTable(): React.FC  {
           onPageSizeChange={handlePageSizeChange}
           emptyMessage="No sales data found. Try adjusting your filters."
           className="mb-6"
+          onRowClick={onRowClick}
         />
 
         {/* Error Display */}

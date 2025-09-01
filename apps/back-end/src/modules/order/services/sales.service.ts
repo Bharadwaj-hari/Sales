@@ -172,8 +172,8 @@ async getSalesTableData(queryDto: SalesQueryDto) {
       total,
       totalPages: Math.ceil(total / limitNum),
       currentPage: pageNum,
-      hasNextPage: pageNum < Math.ceil(total / limitNum),
-      hasPrevPage: pageNum > 1,
+      hasNextPage: pageNum <= Math.ceil(total / limitNum),
+      hasPrevPage: pageNum >= 1,
     };
   }
 

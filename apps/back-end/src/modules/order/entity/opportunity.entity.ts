@@ -8,6 +8,9 @@ export class Opportunity {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({nullable:true})
+  opportunity_id: string;
+
   @Column()
   opportunity_name: string;
 

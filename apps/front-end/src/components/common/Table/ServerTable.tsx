@@ -19,6 +19,7 @@ interface ServerTableProps {
   onPageSizeChange: (pageSize: number) => void;
   emptyMessage?: string;
   className?: string;
+  onRowClick?: (row: any) => void;
 }
 
 export const ServerTable: React.FC<ServerTableProps> = ({
@@ -32,6 +33,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   onPageSizeChange,
   emptyMessage = 'No data available',
   className = '',
+  onRowClick
 }) => {
   const totalPages = Math.ceil(total / pageSize);
 
@@ -125,7 +127,13 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                       className={`px-6 py-4 whitespace-nowrap text-sm text-gray-900 ${getAlignmentClass(
                         column.align
                       )}`}
+                      onClick={()=>{
+                        if(onRowClick){
+                          onRowClick(row);
+                        }
+                      }}
                     >
+                    
                       {formatValue(row[column.id], row, column)}
                     </td>
                   ))}
