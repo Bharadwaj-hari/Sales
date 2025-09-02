@@ -1,23 +1,26 @@
-// sales.controller.ts
 import { Controller, Post, Body, Get, Param, UsePipes, ValidationPipe, Query } from '@nestjs/common';
 import { Public } from 'metadata.decorator';
 import { SalesService } from '../services/sales.service';
+import { ApprovalsService, Approval } from '../services/approval.service';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
 import { SalesQueryDto } from '../dto/sales-query.dto';
 
 @Controller('sales')
 @UsePipes(new ValidationPipe({ transform: true }))
 export class SalesController {
-  constructor(private readonly salesService: SalesService) {}
-  
+  constructor(
+    private readonly salesService: SalesService,
+    private readonly approvalsService: ApprovalsService, // 👈 inject approvals service
+  ) {}
+
   @Public()
   @Post('/')
   async createCompleteSalesData(@Body() createSalesDataDto: CreateSalesDataDto) {
-    try{
-    let results= await this.salesService.createSalesData(createSalesDataDto);
-    return {success:true,message:results}
-    }catch(ex){
-       return {success:false,message:ex}
+    try {
+      let results = await this.salesService.createSalesData(createSalesDataDto);
+      return { success: true, message: results };
+    } catch (ex) {
+      return { success: false, message: ex };
     }
   }
 
@@ -31,19 +34,19 @@ export class SalesController {
     }
   }
 
-    @Public()
-     @Get('/bom/:material_code')
+  @Public()
+  @Get('/bom/:material_code')
   async getMaterialBomDetails(@Param('material_code') material_code: string) {
     try {
       const data = await this.salesService.getMaterialBomDetails(material_code);
-      return { success: true, data:data.data };
+      return { success: true, data: data.data };
     } catch (error) {
       return { success: false, message: error.message || 'Something went wrong' };
     }
   }
 
   @Public()
-  @Get("/order/:orderId")
+  @Get('/order/:orderId')
   async getDataPerOrder(@Param('orderId') orderId: string) {
     try {
       return { success: true, data: await this.salesService.getDataPerOrder(orderId) };
@@ -51,6 +54,16 @@ export class SalesController {
       return { success: false, message: error.message || 'Something went wrong' };
     }
   }
-    
-  
+
+  // 🔹 NEW ENDPOINT FOR APPROVALS
+  @Public()
+  @Get('/approvals')
+  async getApprovals(): Promise<{ success: boolean; data: Approval[] }> {
+    try {
+      const approvals = this.approvalsService.findAll();
+      return { success: true, data: approvals };
+    } catch (error) {
+      return { success: false, data: [] };
+    }
+  }
 }
