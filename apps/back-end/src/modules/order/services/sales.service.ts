@@ -172,8 +172,8 @@ async getSalesTableData(queryDto: SalesQueryDto) {
       total,
       totalPages: Math.ceil(total / limitNum),
       currentPage: pageNum,
-      hasNextPage: pageNum < Math.ceil(total / limitNum),
-      hasPrevPage: pageNum > 1,
+      hasNextPage: pageNum <= Math.ceil(total / limitNum),
+      hasPrevPage: pageNum >= 1,
     };
   }
 
@@ -195,6 +195,15 @@ async getMaterialBomDetails(material_code:string){
     return await getBomData(material_code);
 }
 
+
+
+
+async getDataPerOrder(orderId:string){
+    return await this.quoteRepository.findOne({
+        where: { quote_Id: orderId },
+        relations: ['lineItems'],
+      });
+}
 
 
 }

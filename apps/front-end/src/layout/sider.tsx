@@ -9,7 +9,7 @@ import { Role } from "constants/access.config";
 const Sider = () => {
 
 
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsed, setCollapsed] = useState(true);
     const userInfo = useUserInfo();
     const role = userInfo.role as Role;
     const navigations = Navigator.Navigations

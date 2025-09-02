@@ -19,3 +19,8 @@ Accounts
    → Individual products/materials
    → Quantity and pricing details
    → Order splitting begins here
+
+
+5.Sub order Entity will all suborder
+  -> create sub order
+  ->
