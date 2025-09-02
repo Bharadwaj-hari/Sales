@@ -4,8 +4,6 @@ import { useProductData, useProductStoreActions } from "../../store/configuratio
 import EditProductModal from "./productEdit.modal";
 import { VikiTable } from "../common/Table";
 
-
-
 const Products = () => {
     const [openModal, setOpenModal] = useState(false);
     const { getProducts } = useProductStoreActions()

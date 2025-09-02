@@ -90,7 +90,7 @@ const Login = () => {
               Welcome
             </h2>
             <h3 className="mb-4 text-lg">
-              Login Using Email and Go To Traceability
+              Welcome to Sales Portal 
             </h3>
             <div className="flex flex-col mb-4">
               <label className="mb-2 text-sm font-medium">Email ID</label>

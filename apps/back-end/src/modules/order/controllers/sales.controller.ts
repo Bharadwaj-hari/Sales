@@ -4,11 +4,16 @@ import { Public } from 'metadata.decorator';
 import { SalesService } from '../services/sales.service';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
 import { SalesQueryDto } from '../dto/sales-query.dto';
-
+import { OrderSplitService } from '../services/order-split.service';
+import { CreateOrderSplitDto } from '../dto/create-split.dto';
+@Public()
 @Controller('sales')
 @UsePipes(new ValidationPipe({ transform: true }))
 export class SalesController {
-  constructor(private readonly salesService: SalesService) {}
+  constructor(
+              private readonly salesService: SalesService,
+              private readonly orderSplitService: OrderSplitService
+  ) {}
   
   @Public()
   @Post('/')
@@ -42,7 +47,7 @@ export class SalesController {
     }
   }
 
-  @Public()
+
   @Get("/order/:orderId")
   async getDataPerOrder(@Param('orderId') orderId: string) {
     try {
@@ -51,6 +56,20 @@ export class SalesController {
       return { success: false, message: error.message || 'Something went wrong' };
     }
   }
+
+
+  @Post('/order/split')
+  async getOrderSplit(@Body() createOrderSplitDto:CreateOrderSplitDto ) {
+    try {
+      return { success: true, data: await this.orderSplitService.createOrderSplit(createOrderSplitDto) };
+    } catch (error) {
+      return { success: false, message: error.message || 'Something went wrong' };
+    }
+  }
+
+  
+
+  
     
   
 }

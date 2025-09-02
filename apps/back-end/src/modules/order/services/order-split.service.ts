@@ -1,0 +1,66 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { OrderSplit } from '../entity/sub.order.entity';
+import { Quote } from '../entity/quote.entity';
+import { CreateOrderSplitDto } from '../dto/create-split.dto';
+
+
+@Injectable()
+export class OrderSplitService {
+  constructor(
+    @InjectRepository(OrderSplit)
+    private orderSplitRepository: Repository<OrderSplit>,
+    @InjectRepository(Quote)
+    private orderRepository: Repository<Quote>,
+  ) {}
+
+  async createOrderSplit(createOrderSplitDto: CreateOrderSplitDto): Promise<OrderSplit> {
+    const { originalOrderId, ...orderSplitData } = createOrderSplitDto;
+    
+    // Find the original order
+    const originalOrder = await this.orderRepository.findOne({
+      where: { quote_Id: originalOrderId.toString() }
+    });
+    
+    if (!originalOrder) {
+      throw new NotFoundException(`Order with ID ${originalOrderId} not found`);
+    }
+
+    // Create the order split
+    const orderSplit = this.orderSplitRepository.create({
+      ...orderSplitData,
+      originalOrder,
+    });
+
+    return await this.orderSplitRepository.save(orderSplit);
+  }
+
+  async findAllByOrder(orderId: number): Promise<OrderSplit[]> {
+    return await this.orderSplitRepository.find({
+      where: { 
+        originalOrder: { id: orderId },
+        isActive: true 
+      },
+      relations: ['originalOrder'],
+    });
+  }
+
+  async findOne(id: number): Promise<OrderSplit> {
+    const orderSplit = await this.orderSplitRepository.findOne({
+      where: { id },
+      relations: ['originalOrder'],
+    });
+
+    if (!orderSplit) {
+      throw new NotFoundException(`OrderSplit with ID ${id} not found`);
+    }
+
+    return orderSplit;
+  }
+
+  async remove(id: number): Promise<void> {
+    // Soft delete by setting isActive to false
+    await this.orderSplitRepository.update(id, { isActive: false });
+  }
+}

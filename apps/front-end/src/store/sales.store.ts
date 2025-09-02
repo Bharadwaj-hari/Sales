@@ -1,6 +1,7 @@
 import { toast } from 'react-toastify';
-import { getOrderDetails, getSalesData, SalesQueryParams, SalesResponse } from 'Service/sales.service';
-import { P } from 'vitest/dist/chunks/environment.d.cL3nLXbE.js';
+import { orderSplitService } from 'Service/order-split.service';
+import { getOrderDetails, getSalesData, SalesQueryParams, SalesResponse } from '../Service/sales.service';
+
 import { create } from 'zustand';
 interface SalesState {
   data: SalesResponse | null;
@@ -16,6 +17,7 @@ interface SalesState {
   updateFilters: (filters: Partial<SalesQueryParams>) => void;
   resetFilters: () => void;
   getDataPerOrder:(orderId:string)=>Promise<void>
+  splitOrder:(order:any)=>Promise<void>
 }
 
 const initialFilters: SalesQueryParams = {
@@ -89,5 +91,15 @@ export const useSalesStore = create<SalesState>((set, get) => ({
     get().fetchSalesData(initialFilters);
   },
 
+
+  splitOrder:async(order:any)=>{
+        
+    try {
+        let d=await orderSplitService({...order});
+        toast.success("Order Split Successfully waiting For Approval");
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
 
 }));
