@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSalesStore } from "store/sales.store";
 import OrderSplitModal from "./OrderSplitModel";
+import SubOrdersDashboard from "./SubOrderList";
 
 export default function OrderDetailsCard() {
  const [showModal, setShowModal] = useState(false);
@@ -13,7 +14,7 @@ export default function OrderDetailsCard() {
 
   useEffect(() => {
     if (id) getDataPerOrder(id);
-  }, [id]);
+  }, [id,showModal]);
 
   const navigateToBom=(material_id:string)=>{
     navigate('/bom/'+material_id)
@@ -46,9 +47,7 @@ export default function OrderDetailsCard() {
         <div className="flex justify-between items-start mb-4">
           <h3 className="font-medium text-blue-800">Order Details</h3>
           <div className="flex gap-2">
-            {/* <button className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-600 rounded hover:bg-blue-50">
-              Generate Performa Invoice
-            </button> */}
+            
             <button className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
               + Split order
             </button>
@@ -110,7 +109,7 @@ export default function OrderDetailsCard() {
           </div>
         ))}
       </div>
-
+       {orderData.splitOrders.length>0 && <SubOrdersDashboard subOrders={orderData.splitOrders}></SubOrdersDashboard>}
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-blue-800 mb-4">Delivery Details</h3>
@@ -191,7 +190,12 @@ export default function OrderDetailsCard() {
       </div>
     </div>
 
-    {showModal && <OrderSplitModal onClose={()=>setShowModal(false)} isOpen={showModal}/>}
+    {showModal && <OrderSplitModal 
+      orderId={orderData.quote_Id}
+      customerName={orderData.opportunity.account.account_name}
+      orderDate="2023-08-15"
+
+    onClose={()=>setShowModal(false)} isOpen={showModal}/>}
   </div> 
 </div>
 
@@ -199,3 +203,10 @@ export default function OrderDetailsCard() {
     </div>
   );
 }
+
+
+
+
+
+
+

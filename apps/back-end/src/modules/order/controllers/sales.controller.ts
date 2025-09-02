@@ -4,12 +4,15 @@ import { SalesService } from '../services/sales.service';
 import { ApprovalsService, Approval } from '../services/approval.service';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
 import { SalesQueryDto } from '../dto/sales-query.dto';
-
+import { OrderSplitService } from '../services/order-split.service';
+import { CreateOrderSplitDto } from '../dto/create-split.dto';
+@Public()
 @Controller('sales')
 @UsePipes(new ValidationPipe({ transform: true }))
 export class SalesController {
   constructor(
-    private readonly salesService: SalesService,
+              private readonly salesService: SalesService,
+              private readonly orderSplitService: OrderSplitService,
     private readonly approvalsService: ApprovalsService, // 👈 inject approvals service
   ) {}
 
@@ -45,8 +48,8 @@ export class SalesController {
     }
   }
 
-  @Public()
-  @Get('/order/:orderId')
+
+  @Get("/order/:orderId")
   async getDataPerOrder(@Param('orderId') orderId: string) {
     try {
       return { success: true, data: await this.salesService.getDataPerOrder(orderId) };
@@ -55,15 +58,19 @@ export class SalesController {
     }
   }
 
-  // 🔹 NEW ENDPOINT FOR APPROVALS
-  @Public()
-  @Get('/approvals')
-  async getApprovals(): Promise<{ success: boolean; data: Approval[] }> {
+
+  @Post('/order/split')
+  async getOrderSplit(@Body() createOrderSplitDto:CreateOrderSplitDto ) {
     try {
-      const approvals = this.approvalsService.findAll();
-      return { success: true, data: approvals };
+      return { success: true, data: await this.orderSplitService.createOrderSplit(createOrderSplitDto) };
     } catch (error) {
-      return { success: false, data: [] };
+      return { success: false, message: error.message || 'Something went wrong' };
     }
   }
+
+  
+
+  
+    
+  
 }

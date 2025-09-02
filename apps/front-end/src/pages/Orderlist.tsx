@@ -35,7 +35,7 @@ export default  function SalesTable(): React.FC  {
     },
     {
       id: 'quantity',
-      label: 'Quantity',
+      label: 'Quantity (Mw)',
       align: 'right' as const,
      
     },
@@ -138,7 +138,7 @@ export default  function SalesTable(): React.FC  {
             onClick={handleFilterClick}
             className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
           >
-            {showFilters ? 'Hide Filters' : 'Show Filters'}
+            {showFilters ? 'Filters' : ' Filters'}
           </button>
         
         </div>
