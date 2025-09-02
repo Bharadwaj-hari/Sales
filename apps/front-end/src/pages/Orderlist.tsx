@@ -119,7 +119,7 @@ export default  function SalesTable(): React.FC  {
   };
   const navigate=useNavigate();
   const onRowClick=(row)=>{
-    // navigate(`/suborder/${row.orderNo}`);
+    navigate(`/suborder/${row.orderNo}`);
   }
 
   const handleFilterClick = () => {

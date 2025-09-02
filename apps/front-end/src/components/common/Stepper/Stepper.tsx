@@ -18,13 +18,13 @@ const Stepper: React.FC<StepperProps> = ({
   onStepClick,
 }) => {
   return (
-    <div className="relative w-full overflow-x-auto">
+    <div className="relative flex flex-col w-full">
       {/* Inner wrapper for scrollability */}
-      <div className="min-w-max flex flex-col w-full">
+      <div className="min-w-max flex flex-col w-full overflow-x-auto">
         {/* Progress Line */}
         <div className="absolute top-4 left-10 right-4 flex justify-between items-center z-0">
           {steps.slice(0, -1).map((_, index) => (
-            <div key={index} className="flex-1 h-0.5 mx-2">
+            <div key={index} className="flex-1 h-0.5 w-0.5 mx-2">
               <div
                 className={`h-full w-full ${
                   index < currentStep - 1 || index === currentStep - 1

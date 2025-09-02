@@ -33,9 +33,9 @@ export default function OrderDetailsCard() {
             { title: "Performa Invoice" },
             { title: "Payment received" },
             { title: "SO Created" },
-            { title: "Production" },
-            { title: "PDI (Optional)" },
-            { title: "MDCC (Optional)" },
+            // { title: "Production" },
+            // { title: "PDI (Optional)" },
+            // { title: "MDCC (Optional)" },
             { title: "Dispatch order" },
           ]}
         />
@@ -46,9 +46,9 @@ export default function OrderDetailsCard() {
         <div className="flex justify-between items-start mb-4">
           <h3 className="font-medium text-blue-800">Order Details</h3>
           <div className="flex gap-2">
-            <button className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-600 rounded hover:bg-blue-50">
+            {/* <button className="px-4 py-2 text-sm font-medium text-blue-700 border border-blue-600 rounded hover:bg-blue-50">
               Generate Performa Invoice
-            </button>
+            </button> */}
             <button className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
               + Split order
             </button>
