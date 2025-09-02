@@ -1,5 +1,5 @@
 import { Card, Column, KanbanData } from "../components/common/KanbanView/types";
-import { createNewColumn, createTask } from "../service/kanban.service";
+import { createNewColumn, createTask } from "../Service/kanban.service";
 import { create } from "zustand";
 import { CreateKanbanColumnData, CreateKanbanTaskData } from "./store.interface";
 

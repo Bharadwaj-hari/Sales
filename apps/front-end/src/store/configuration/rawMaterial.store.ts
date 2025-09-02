@@ -1,5 +1,5 @@
 import { AddRawMaterialData, UpdatRawMaterialData } from "../../pages/interface/configuration.interface";
-import { createNewRawMaterial, getRawMaterials, updateRawMaterial } from "../../service/configuration.service";
+import { createNewRawMaterial, getRawMaterials, updateRawMaterial } from "../../Service/configuration.service";
 import { handleRequest } from "util/store.helper";
 import { create } from "zustand";
 

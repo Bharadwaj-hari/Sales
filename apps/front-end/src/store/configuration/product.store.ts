@@ -1,5 +1,5 @@
 import { AddProductData, UpdateProductData } from "../../pages/interface/configuration.interface";
-import { createNewProduct, getProducts, updateProduct } from "../../service/configuration.service";
+import { createNewProduct, getProducts, updateProduct } from "../../Service/configuration.service";
 import { handleRequest } from "../../util/store.helper";
 import { create } from "zustand";
 

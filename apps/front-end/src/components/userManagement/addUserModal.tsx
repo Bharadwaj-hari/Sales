@@ -5,7 +5,7 @@ import { CreateUserData } from "../../store/store.interface";
 import MultiSelectDropdown, { MultiSelectOption } from "../../components/common/Select/Select";
 import { Tooltip } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import { useUserActions } from "store/user.store";
+import { useUserActions ,useUsers} from "store/user.store";
 
 interface AddUserBarProps {
   onClose: () => void;
@@ -18,6 +18,20 @@ const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, i
   const [emails, setEmails] = useState<string>(""); // bulk emails input
   const [role, setRole] = useState<{ role: string; roleName: string }>({ role: "", roleName: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const {  getAllUsers } = useUserActions();
+  const users = useUsers();
+const [existingEmails, setExistingEmails] = useState<string[]>([]);
+
+useEffect(() => {
+  getAllUsers(); // just populates the store
+}, []);
+
+useEffect(() => {
+  if (users.length > 0) {
+    console.log("Users from store:", users);
+    setExistingEmails(users.map((u: any) => u.email?.toLowerCase()));
+  }
+}, [users]);
 
   useEffect(() => {
     if (initialData) {
@@ -27,10 +41,12 @@ const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, i
   }, [initialData]);
 
   const roleOptions: MultiSelectOption<string>[] = [
-    { label: "Admin", value: "admin" },
-    { label: "Manager", value: "manager" },
-    { label: "Staff", value: "staff" },
+    { label: "Admin", value: "Admin" },
+    { label: "Salesman", value: "Salesman" },
+    { label: "Approver", value: "Approver" },
   ];
+
+
 
   const handleRoleChange = (selected: MultiSelectOption<string>[]) => {
     const r = selected[0];
@@ -50,31 +66,46 @@ const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, i
     return invalidEmails;
   };
 
- const handleSubmit = async () => {
+const handleSubmit = async () => {
+  await getAllUsers(); // refresh state
+  const latestUsers = users.map((u: any) => u.email?.toLowerCase().trim());
+
   const emailList = parseEmails();
   const newErrors: Record<string, string> = {};
 
-  // Validate emails
   if (emailList.length === 0) {
     newErrors.email = "At least one valid email is required";
   } else {
+    const issues: string[] = [];
+
     const invalids = validateEmails(emailList);
-    if (invalids.length > 0) {
-      newErrors.email = `Invalid emails: ${invalids.join(", ")}`;
-    }
+    if (invalids.length > 0) issues.push(`Invalid: ${invalids.join(", ")}`);
+
+    const duplicates = emailList.filter(
+      (email, idx) => emailList.indexOf(email) !== idx
+    );
+    if (duplicates.length > 0) issues.push(`Duplicates: ${[...new Set(duplicates)].join(", ")}`);
+
+    const existing = emailList.filter((email) => {
+      const normalized = email.toLowerCase().trim();
+      return (
+        latestUsers.includes(normalized) &&
+        (!isEdit || normalized !== initialData?.email.toLowerCase().trim())
+      );
+    });
+    if (existing.length > 0) issues.push(`Already exist: ${existing.join(", ")}`);
+
+    if (issues.length > 0) newErrors.email = issues.join(" | ");
   }
 
-  // Validate role
-  if (!role.role) {
-    newErrors.role = "Role is required";
-  }
+  if (!role.role) newErrors.role = "Role is required";
 
   if (Object.keys(newErrors).length > 0) {
     setErrors(newErrors);
     return;
   }
 
-  const users: CreateUserData[] = emailList.map((email) => ({
+  const usersToSave: CreateUserData[] = emailList.map((email) => ({
     email,
     roleId: role.role,
     roleName: role.roleName,
@@ -84,34 +115,46 @@ const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, i
 
   try {
     if (isEdit) {
-      await onSave?.(users[0]);
+      await onSave?.(usersToSave[0]);
       toast.success("User updated");
     } else {
-      await onSave?.(users);
-      toast.success(`${users.length} user(s) added`);
+      await onSave?.(usersToSave);
+      toast.success(`${usersToSave.length} user(s) added successfully`);
     }
     onClose();
   } catch (err: any) {
-    // Show backend error in email field
-    if (err?.response?.data?.message?.includes("Email already in use")) {
-      setErrors({ email: "Email already exists" });
-    } else {
-      toast.error("Something went wrong");
-      console.error(err);
-    }
+  const message = err?.response?.data?.message;
+
+  if (typeof message === "string" && message.includes("Email already in use")) {
+    setErrors({ email: "Email already exists" });
+    return;
   }
+
+  if (Array.isArray(message) && message.some((m) => m.includes("Email already in use"))) {
+    setErrors({ email: "Email already exists" });
+    return;
+  }
+
+  toast.error("Something went wrong");
+  console.error(err);
+}
+
 };
 
+
+
+
   return (
-    <div className="w-full bg-gray-50 border-b border-gray-200 p-4 flex flex-wrap items-start gap-4 rounded-t-lg shadow">
-      <div className="flex-1">
-       <label className="block mb-1 font-medium flex items-center gap-1">
-    Emails
-    <Tooltip title="Enter emails separated by commas" arrow>
-      <InfoOutlinedIcon className="text-gray-400 cursor-pointer" fontSize="small" />
-    </Tooltip>
-  </label>
-        <textarea
+    <div className="w-full bg-white border border-gray-200 p-6 flex flex-wrap items-start gap-6 rounded-lg shadow-sm">
+      {/* Emails */}
+      <div className="w-72 flex flex-col">
+        <label className="block mb-2 text-sm font-medium text-gray-700 flex items-center gap-1">
+          Emails
+          <Tooltip title="Enter emails separated by commas" arrow>
+            <InfoOutlinedIcon className="text-gray-400 cursor-pointer" fontSize="small" />
+          </Tooltip>
+        </label>
+        <input
           name="emails"
           value={emails}
           onChange={(e) => {
@@ -120,37 +163,42 @@ const AddUserBar: React.FC<AddUserBarProps> = ({ onClose, onSave, initialData, i
           }}
           placeholder="Enter one or more emails..."
           rows={3}
-          className={`w-full px-3 py-2 border rounded-md text-sm font-poppins resize-none ${
-            errors.email ? "border-red-500" : "border-gray-300"
-          } focus:outline-none focus:ring-1 focus:ring-blue-400`}
+          className={`w-full px-3 py-2.5 border rounded-lg text-sm font-poppins resize-none transition-colors ${
+            errors.email 
+              ? "border-red-500 focus:ring-red-500" 
+              : "border-gray-300 focus:ring-blue-500 focus:border-blue-500"
+          } focus:outline-none focus:ring-2`}
         />
-        {errors.email && <span className="text-red-500 text-xs">{errors.email}</span>}
+        {errors.email && <span className="text-red-500 text-xs mt-1.5">{errors.email}</span>}
       </div>
 
-      <div className="w-48">
-        <label className="block mb-1 font-medium">Role</label>
+      {/* Role */}
+      <div className="w-60 flex flex-col">
+        <label className="block mb-2 text-sm font-medium text-gray-700">Role</label>
         <MultiSelectDropdown
           options={roleOptions}
           selectedOptions={role.role ? [{ label: role.roleName, value: role.role }] : []}
           onChange={handleRoleChange}
           multiple={false}
           placeholder="Select role*"
+          error={!!errors.role}
         />
-        {errors.role && <span className="text-red-500 text-xs">{errors.role}</span>}
+        {errors.role && <span className="text-red-500 text-xs mt-1.5">{errors.role}</span>}
       </div>
 
-      <div className="flex gap-2 self-end ml-auto">
+      {/* Buttons - Aligned to bottom */}
+      <div className="flex gap-3 self-end ml-auto">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 bg-gray-300 text-gray-800 font-medium rounded-lg hover:bg-gray-400"
+          className="px-4 py-2.5 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-300"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={handleSubmit}
-          className="px-4 py-2 bg-[#0973BA] text-white font-medium rounded-lg hover:bg-[#0869a8]"
+          className="px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
         >
           {isEdit ? "Update" : "Save"}
         </button>

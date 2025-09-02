@@ -18,10 +18,6 @@ export const useUserStore = create<UserStoreState>((set) => ({
   users: [],
   currentUser: null,
   actions: {
-    registerUser: async (userData) => {
-      const res = await registerUser(userData);
-      return res;
-    },
     getAllUsers: async () => {
       const res: any = await getAllUsers();
        console.log("📌 Data returned from API (getAllUsers):", res);
@@ -31,11 +27,29 @@ export const useUserStore = create<UserStoreState>((set) => ({
       const res = await getUserById(id);
       set({ currentUser: res.data });
     },
-   updateUser: async (id, userData) => {
-  await updateUser(id, userData);
-  const res: any = await getAllUsers(); // full users again
-  set({ users: res });
+
+    registerUser: async (userData) => {
+  try {
+    const res = await registerUser(userData); // axios call
+    return res;
+  } catch (err: any) {
+    console.error("Error registering user:", err);
+    throw err; // important! must re-throw
+  }
 },
+
+updateUser: async (id, userData) => {
+  try {
+    await updateUser(id, userData);
+    const res: any = await getAllUsers();
+    set({ users: res });
+  } catch (err: any) {
+    console.error("Error updating user:", err);
+    throw err;
+  }
+},
+
+  
 
     deleteUser: async (id) => {
       await deleteUser(id);

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import {
   Chip,
   Switch,
@@ -41,53 +41,103 @@ const UserManagement: React.FC<UserManagementProps> = ({
   onFetchUsers,
   tableKey,
   roles = [
-    { id: "admin", name: "Admin" },
-    { id: "manager", name: "Manager" },
-    { id: "staff", name: "Staff" },
+    { id: "Admin", name: "Admin" },
+    { id: "Salesman", name: "Salesman" },
+    { id: "Approver", name: "Approver" },
   ],
 }) => {
   const [showAddBar, setShowAddBar] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
-  const [editedData, setEditedData] = useState<{ email: string; role: string }>(
-    { email: "", role: "" }
-  );
+  const [localUsers, setLocalUsers] = useState<User[]>(users);
+  const [editedData, setEditedData] = useState<{ email: string; role: string; active?: boolean }>({ email: "", role: "", active: undefined });
+  const [editErrors, setEditErrors] = useState<{email?: string}>({});
+
+  useEffect(() => {
+  // Sort users so latest updated/created are first
+  const sorted = [...users].sort((a, b) => {
+    const aTime = new Date(a.updatedAt || a.createdAt).getTime();
+    const bTime = new Date(b.updatedAt || b.createdAt).getTime();
+    return bTime - aTime; // latest first
+  });
+  setLocalUsers(sorted);
+}, [users]);
+
+
+  /** Email validation helper */
+  const validateEmail = (email: string) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  };
 
   /** Handlers */
   const handleEdit = useCallback((user: User) => {
     setEditingUserId(user.id);
-    setEditedData({ email: user.email, role: user.role || "" });
+    setEditedData({ email: user.email, role: user.role || "", active: user.active });
+    setEditErrors({});
   }, []);
 
   const handleCancel = useCallback(() => {
     setEditingUserId(null);
     setEditedData({ email: "", role: "" });
+    setEditErrors({});
   }, []);
 
   const handleSave = useCallback(
     async (id: string) => {
+      // Validate email format
+      if (!validateEmail(editedData.email)) {
+        setEditErrors({ email: "Invalid email format" });
+        return;
+      }
+
+      // Check if email already exists (excluding current user)
+      const emailExists = users.some(
+        user => user.id !== id && user.email.toLowerCase() === editedData.email.toLowerCase()
+      );
+
+      if (emailExists) {
+        setEditErrors({ email: "Email already exists" });
+        return;
+      }
+
       if (!onUpdateUser) return;
+    
       try {
         await onUpdateUser({
           id,
-          data: { email: editedData.email, role: editedData.role },
+          data: { email: editedData.email, role: editedData.role, active: editedData.active },
         });
+
+        setLocalUsers((prev) => {
+          const updatedUserIndex = prev.findIndex((u) => u.id === id);
+          if (updatedUserIndex === -1) return prev;
+          const updatedUser = { ...prev[updatedUserIndex], email: editedData.email, role: editedData.role };
+          const newUsers = [...prev];
+          newUsers.splice(updatedUserIndex, 1);
+          newUsers.unshift(updatedUser);
+          return newUsers;
+        });
+
         toast.success("User updated successfully");
-        onFetchUsers?.();
-      } catch (err) {
-        toast.error("Failed to update user");
-        console.error(err);
-      } finally {
         setEditingUserId(null);
+        setEditErrors({});
+      } catch (err: any) {
+        // Check backend message
+        const message = err?.response?.data?.message || "Failed to update user";
+        if (message.includes("Email already in use")) {
+          setEditErrors({ email: "Email already exists" });
+        } else {
+          toast.error(message);
+        }
+        console.error(err);
       }
     },
-    [editedData, onUpdateUser, onFetchUsers]
+    [editedData, onUpdateUser, users]
   );
 
   const handleToggleStatus = useCallback(
     async (userId: string, currentStatus: boolean) => {
       try {
         await onToggleStatus?.(userId, !currentStatus);
-        toast.success("User status updated");
       } catch (err) {
         toast.error("Failed to update status");
         console.error(err);
@@ -104,15 +154,28 @@ const UserManagement: React.FC<UserManagementProps> = ({
         sortable: true,
         render: (value: any, row: User) =>
           editingUserId === row.id ? (
-            <TextField
-              size="small"
-              value={editedData.email}
-              onChange={(e) =>
-                setEditedData((prev) => ({ ...prev, email: e.target.value }))
-              }
-            />
+            <div>
+              <TextField
+                size="small"
+                value={editedData.email}
+                onChange={(e) => {
+                  setEditedData((prev) => ({ ...prev, email: e.target.value }));
+                  setEditErrors({}); // Clear error when user types
+                }}
+                error={!!editErrors.email}
+                sx={{ 
+                  '& .MuiInputBase-root': { 
+                    height: '32px',
+                    fontSize: '0.875rem'
+                  } 
+                }}
+              />
+              {editErrors.email && (
+                <div className="text-red-500 text-xs mt-1">{editErrors.email}</div>
+              )}
+            </div>
           ) : (
-            row.email
+            <div className="text-sm">{row.email}</div>
           ),
       },
       {
@@ -127,6 +190,14 @@ const UserManagement: React.FC<UserManagementProps> = ({
               onChange={(e) =>
                 setEditedData((prev) => ({ ...prev, role: e.target.value }))
               }
+              sx={{ 
+                '& .MuiSelect-select': { 
+                  height: '32px',
+                  paddingTop: '6px',
+                  paddingBottom: '6px',
+                  fontSize: '0.875rem'
+                } 
+              }}
             >
               {roles.map((r) => (
                 <MenuItem key={r.id} value={r.id}>
@@ -135,7 +206,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
               ))}
             </Select>
           ) : (
-            row.role || "-"
+            <div className="text-sm">{row.role || "-"}</div>
           ),
       },
       {
@@ -143,27 +214,48 @@ const UserManagement: React.FC<UserManagementProps> = ({
         label: "Status",
         sortable: false,
         render: (value: any, row: User) => (
-          <div className="flex items-center justify-center gap-2">
-            <Switch
-              checked={!!row.active}
-              onChange={() => handleToggleStatus(row.id, row.active)}
-              color="primary"
-            />
-            <Chip
-              label={row.active ? "Active" : "Inactive"}
-              sx={{
-                fontWeight: 500,
-                fontSize: "0.75rem",
-                borderRadius: "9999px",
-                border: "1px solid",
-                color: row.active ? "#09BA09" : "#D12222",
-                borderColor: row.active ? "#09BA09" : "#D12222",
-                height: "25px",
-                backgroundColor: row.active
-                  ? "rgba(9, 186, 9, 0.1)"
-                  : "rgba(209, 34, 34, 0.1)",
-              }}
-            />
+          <div className="flex items-center gap-2">
+            {editingUserId === row.id ? (
+              <>
+                <Switch
+                  checked={!!editedData.active}
+                  onChange={() => setEditedData(prev => ({ ...prev, active: !prev.active }))}
+                  color="primary"
+                  size="small"
+                />
+                <Chip
+                  label={editedData.active ? "Active" : "Inactive"}
+                  sx={{
+                    fontWeight: 500,
+                    fontSize: "0.75rem",
+                    borderRadius: "9999px",
+                    border: "1px solid",
+                    color: editedData.active ? "#09BA09" : "#D12222",
+                    borderColor: editedData.active ? "#09BA09" : "#D12222",
+                    height: "22px",
+                    backgroundColor: editedData.active
+                      ? "rgba(9, 186, 9, 0.1)"
+                      : "rgba(209, 34, 34, 0.1)",
+                  }}
+                />
+              </>
+            ) : (
+              <Chip
+                label={row.active ? "Active" : "Inactive"}
+                sx={{
+                  fontWeight: 500,
+                  fontSize: "0.75rem",
+                  borderRadius: "9999px",
+                  border: "1px solid",
+                  color: row.active ? "#09BA09" : "#D12222",
+                  borderColor: row.active ? "#09BA09" : "#D12222",
+                  height: "22px",
+                  backgroundColor: row.active
+                    ? "rgba(9, 186, 9, 0.1)"
+                    : "rgba(209, 34, 34, 0.1)",
+                }}
+              />
+            )}
           </div>
         ),
       },
@@ -173,12 +265,18 @@ const UserManagement: React.FC<UserManagementProps> = ({
         sortable: false,
         render: (value: any, row: User) =>
           editingUserId === row.id ? (
-            <div className="flex gap-2 justify-center">
+            <div className="flex gap-2">
               <Button
                 variant="contained"
                 size="small"
                 color="success"
                 onClick={() => handleSave(row.id)}
+                sx={{ 
+                  minWidth: 'auto',
+                  padding: '4px 8px',
+                  fontSize: '0.75rem',
+                  height: '28px'
+                }}
               >
                 Save
               </Button>
@@ -187,17 +285,29 @@ const UserManagement: React.FC<UserManagementProps> = ({
                 size="small"
                 onClick={handleCancel}
                 color="inherit"
+                sx={{ 
+                  minWidth: 'auto',
+                  padding: '4px 8px',
+                  fontSize: '0.75rem',
+                  height: '28px'
+                }}
               >
                 Cancel
               </Button>
             </div>
           ) : (
-            <div className="flex gap-2 justify-center">
+            <div className="flex gap-2">
               <Button
                 variant="text"
                 size="small"
                 color="warning"
                 onClick={() => handleEdit(row)}
+                sx={{ 
+                  minWidth: 'auto',
+                  padding: '4px 8px',
+                  fontSize: '0.75rem',
+                  height: '28px'
+                }}
               >
                 Edit
               </Button>
@@ -205,7 +315,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
           ),
       },
     ],
-    [editingUserId, editedData, handleEdit, handleSave, handleCancel, handleToggleStatus, roles]
+    [editingUserId, editedData, editErrors, handleEdit, handleSave, handleCancel, handleToggleStatus, roles]
   );
 
   // Create the Add User button for the table header
@@ -215,7 +325,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
       color="primary"
       size="small"
       onClick={() => setShowAddBar(true)}
-      sx={{ height: '28px', fontSize: '0.75rem' }}
+      sx={{ height: '32px', fontSize: '0.75rem' }}
       disabled={showAddBar}
     >
       + Add User
@@ -228,15 +338,14 @@ const UserManagement: React.FC<UserManagementProps> = ({
         <AddUserBar
           onClose={() => setShowAddBar(false)}
           onSave={async (userOrUsers) => {
+            if (!onAddUser) return;
             try {
               if (Array.isArray(userOrUsers)) {
                 for (const u of userOrUsers) {
-                  await onAddUser?.(u);
+                  await onAddUser(u);
                 }
-                toast.success(`${userOrUsers.length} users created successfully`);
               } else {
-                await onAddUser?.(userOrUsers);
-                toast.success("User created successfully");
+                await onAddUser(userOrUsers);
               }
               onFetchUsers?.();
             } catch (err) {
@@ -263,11 +372,12 @@ const UserManagement: React.FC<UserManagementProps> = ({
               key={tableKey}
               title="User List"
               columns={columns}
-              data={users}
+              data={localUsers}
               pageSize={10}
               striped
               hoverEffect
-              actionButton={addUserButton} // Pass the button as actionButton prop
+              actionButton={addUserButton}
+              className="compact-table"
             />
           ) : (
             <div className="flex flex-col items-center justify-center py-10 text-gray-500">
