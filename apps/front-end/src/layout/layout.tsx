@@ -16,7 +16,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <div className="flex flex-grow overflow-hidden">
                     <Sider />
                     <div className="flex-grow p-3 overflow-y-auto h-full">
-                        <div className="bg-white rounded-xl shadow-md p-6">
+                        <div className="bg-[#EEEEEE] rounded-xl shadow-md p-6">
                             {children}
                         </div>
                     </div>

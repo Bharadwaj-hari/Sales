@@ -41,9 +41,9 @@ const UserManagement: React.FC<UserManagementProps> = ({
   onFetchUsers,
   tableKey,
   roles = [
-    { id: "admin", name: "Admin" },
-    { id: "manager", name: "Manager" },
-    { id: "staff", name: "Staff" },
+    { id: "Admin", name: "Admin" },
+    { id: "Salesman", name: "Salesman" },
+    { id: "Approver", name: "Approver" },
   ],
 }) => {
   const [showAddBar, setShowAddBar] = useState(false);
@@ -53,8 +53,15 @@ const UserManagement: React.FC<UserManagementProps> = ({
   const [editErrors, setEditErrors] = useState<{email?: string}>({});
 
   useEffect(() => {
-    setLocalUsers(users);
-  }, [users]);
+  // Sort users so latest updated/created are first
+  const sorted = [...users].sort((a, b) => {
+    const aTime = new Date(a.updatedAt || a.createdAt).getTime();
+    const bTime = new Date(b.updatedAt || b.createdAt).getTime();
+    return bTime - aTime; // latest first
+  });
+  setLocalUsers(sorted);
+}, [users]);
+
 
   /** Email validation helper */
   const validateEmail = (email: string) => {
