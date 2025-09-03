@@ -1,4 +1,4 @@
-import { SALES_API } from "config/api.config";
+import { SALES_API } from "../config/api.config";
 import { api } from "./api.service";
 
 export interface SalesItem {

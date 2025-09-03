@@ -1,19 +1,16 @@
 import { Role } from "../constants/access.config";
 import { lazy } from "react";
 
-
 export interface RouteConfig {
   path: string;
-  component: React.LazyExoticComponent<React.ComponentType<any>> | any; // Component that is lazy-loaded
+  component: React.LazyExoticComponent<React.ComponentType<any>> | any;
 }
-
 
 export const privateRoutes: RouteConfig[] = [
   {
     path: "/",
     component: lazy(() => import("../pages/Orderlist")),
   },
-
   {
     path: "/suborder/:id",
     component: lazy(() => import("../pages/OrderDetail")),
@@ -51,6 +48,20 @@ export const privateRoutes: RouteConfig[] = [
     path: "/Approvals",
     component: lazy(() => import("../pages/approvals/approvalList")),
   },
+  // Updated approval routes to handle different types
+  {
+    path: "/approvals/payment/:id",
+    component: lazy(() => import("../pages/approvals/payment")),
+  },
+  {
+    path: "/approvals/line-item/:id",
+    component: lazy(() => import("../pages/approvals/LineItemApproval")),
+  },
+  {
+    path: "/approvals/price-change/:id",
+    component: lazy(() => import("../pages/approvals/priceChange")),
+  },
+  // Keep the old route for backward compatibility (redirects to payment)
   {
     path: "/approvals/:id",
     component: lazy(() => import("../pages/approvals/approvalPage")),
@@ -79,9 +90,7 @@ export const privateRoutes: RouteConfig[] = [
     path: "/CommonComponents",
     component: lazy(() => import("../pages/commonComponents")),
   },
-
 ];
-
 
 export const publicRoutes: RouteConfig[] = [
   {

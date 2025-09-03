@@ -19,11 +19,21 @@ export interface Approval {
 
 export const approvalService = {
   async getApprovals(): Promise<Approval[]> {
-    const res = await api.get<{ success: boolean; data: Approval[] }>(
-      `${SALES_API.GET_ORDERS}/approvals`
-    );
-    return res.success ? res.data : [];
-  },
+  const res = await api.get<{ success: boolean; data: Approval[] }>(
+    `${SALES_API.GET_ORDERS}/approvals`
+  );
+
+  // ✅ Add logs
+  console.log("🔎 Approvals API raw response:", res);
+
+  if (res.success) {
+    console.log("✅ Approvals fetched:", res.data);
+    return res.data;
+  } else {
+    console.warn("⚠️ Approvals fetch failed, returning empty array.");
+    return [];
+  }
+},
 
   async getApprovalById(id: string): Promise<Approval | null> {
     const res = await api.get<{ success: boolean; data: Approval }>(
