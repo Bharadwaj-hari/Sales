@@ -1,49 +1,45 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne } from 'typeorm';
 import { Quote } from './quote.entity';
 
 
-@Entity('split_orders')
-export class SplitOrder {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+@Entity()
+export class OrderSplit {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @ManyToOne(() => Quote, Quote => Quote.splitOrders)
+  originalOrder: Quote;
 
   @Column()
-  orderNo: string; // could be like "123-1", "123-2" etc.
+  shipFrom: string;
 
   @Column()
-  productName: string;
+  shipTo: string;
 
-  @Column('int')
+  @Column()
+  billTo: string;
+
+  @Column()
+  paymentTerm: string;
+
+  @Column()
+  materialCode: string;
+
+  @Column('decimal')
   quantity: number;
 
-  @Column()
-  customer: string;
+  @Column('decimal')
+  pricePerWp: number;
 
-  @Column({ type: 'date' })
-  orderDate: string;
+  @Column('decimal')
+  totalValue: number;
 
-  @Column({ type: 'date' })
-  expectedDeliveryDate: string;
+  @CreateDateColumn()
+  createdAt: Date;
 
-  @Column()
-  status: string;
+  @Column({ default: true })
+  isActive: boolean;
 
-  @Column('decimal', { precision: 12, scale: 2 })
-  totalOrderValue: number;
-
-  @ManyToOne(() => Quote, (order) => order.splitOrders, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'orderId' })
-  order: Quote;
-
-  @Column()
-  orderId: string;
-
-  @Column({default: false})
-  isApproved: boolean;
+  @Column({default:true})
+  comments:string;
 }
