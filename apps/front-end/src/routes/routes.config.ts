@@ -18,7 +18,7 @@ export const privateRoutes: RouteConfig[] = [
 
   {
     path: "/details/:id",
-    component: lazy(() => import("../pages/subOrderDetails")),
+    component: lazy(() => import("../pages/splittedOrderDetails")),
   },
   {
     path: "/Bom/:materialCode",
@@ -69,7 +69,7 @@ export const privateRoutes: RouteConfig[] = [
 
   {
     path: "/paymentDetails/:id",
-    component: lazy(() => import("../pages/SubOrderDetails")),
+    component: lazy(() => import("../pages/splittedOrderDetails")),
   },
   {
     path: "/Calender",

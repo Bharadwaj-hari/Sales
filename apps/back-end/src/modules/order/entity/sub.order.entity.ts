@@ -25,16 +25,18 @@ export class OrderSplit {
   @Column()
   paymentTerm: string;
 
-  @Column()
-  materialCode: string;
+  @Column({ type: 'jsonb', nullable: true }) 
+  materials: Record<string, any>;
 
-  @Column('decimal')
-  quantity: number;
+@Column({ type: 'int', nullable: true })
+quantity?: number;
 
-  @Column('decimal')
-  pricePerWp: number;
 
-  @Column('decimal')
+ @Column('decimal', { default: 0 })
+pricePerWp: number;
+
+
+  @Column('decimal',{ default: 0 })
   totalValue: number;
 
   @CreateDateColumn()
