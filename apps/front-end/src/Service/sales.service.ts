@@ -50,3 +50,12 @@ export async function getOrderDetails(orderNo: string) {
     const response = await api.get(`${SALES_API.GET_ORDER_DETAILS}${orderNo}`);
     return response;
   }
+
+
+  export const getAccountInformation=async(opertunityId: string) => {
+    return await api.get(`${SALES_API.GET_ACCOUNT_INFORMATION}${opertunityId}`);
+  };
+
+  export const getPaymentTerms=async(search: string) => {
+    return await api.get(`${SALES_API.GET_PAYMENT_TERMS}${search}`);
+  };

@@ -41,8 +41,10 @@ export class OrderSplitService {
       where: { 
         originalOrder: { id: orderId },
         isActive: true 
+
       },
       relations: ['originalOrder'],
+      
     });
   }
 
