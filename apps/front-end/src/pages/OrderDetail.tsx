@@ -16,6 +16,8 @@ export default function OrderDetailsCard() {
     if (id) getDataPerOrder(id);
   }, [id,showModal]);
 
+  
+
   const navigateToBom=(material_id:string)=>{
     navigate('/bom/'+material_id)
 
@@ -28,10 +30,10 @@ export default function OrderDetailsCard() {
       {/* Stepper */}
       <div className="bg-white p-4 shadow-sm rounded-md">
         <Stepper
-          currentStep={2}
+          currentStep={0}
           steps={[
             { title: "Order Created" },
-            { title: "Performa Invoice" },
+            // { title: "Performa Invoice" },
             { title: "Payment received" },
             { title: "SO Created" },
             // { title: "Production" },
@@ -194,6 +196,13 @@ export default function OrderDetailsCard() {
       orderId={orderData.quote_Id}
       customerName={orderData.opportunity.account.account_name}
       orderDate="2023-08-15"
+      originalMaterials={orderData.lineItems.map((v)=>{
+    return{
+          materialCode:v.material_code,
+          quantity:v.quantity,
+          
+    }
+  })}
 
     onClose={()=>setShowModal(false)} isOpen={showModal}/>}
   </div> 

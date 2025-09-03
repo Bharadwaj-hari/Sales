@@ -68,6 +68,29 @@ export class SalesController {
     }
   }
 
+  @Get('/order/account/:id')
+  async getAccountDetails(@Param('id') id:string){
+    try {
+      return { success: true, data: await this.salesService.getDataOfUserFromSap(id) };
+    } catch (error) {
+      return { success: false, message: error.message || 'Something went wrong' };
+    }
+  }
+
+
+  @Get('/order/getPaymentTerms/:search')
+  async getPaymentTerms(@Param('search') search:string){
+    try {
+      return { success: true, data: await this.salesService.getPaymentTerms(search) };
+    } catch (error) {
+      return { success: false, message: error.message || 'Something went wrong' };
+    }
+  }
+
+
+
+
+
   
 
   

@@ -9,6 +9,7 @@ import { QuoteLineItem } from '../entity/qoute.line.entity';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
 import { getBomData } from 'src/util/extended/Material/api.bom';
 import { SalesQueryDto } from '../dto/sales-query.dto';
+import { getCustomerData, getPaymentTerm } from 'src/util/extended/User/api.user';
 
 
 @Injectable()
@@ -140,17 +141,20 @@ async getSalesTableData(queryDto: SalesQueryDto) {
       queryBuilder.andWhere('opportunity.close_date <= :endDate', { endDate });
     }
 
+
     // Apply status filter
     if (status) {
       queryBuilder.andWhere('quote.status = :status', { status });
     }
+    
 
     // Get total count
     const total = await queryBuilder.getCount();
 
     // Apply sorting and pagination
     const rawItems = await queryBuilder
-      .orderBy(`"${sortBy}"`, order)
+      .orderBy(`"${sortBy}"`, order === 'DESC' ? 'DESC' : 'ASC')
+      .addOrderBy('opportunity.close_date', 'DESC')
       .offset(offset)
       .limit(limitNum)
       .getRawMany();
@@ -205,6 +209,28 @@ async getDataPerOrder(orderId:string){
         where: { opportunity: {opportunity_id:orderId} },
         relations: ['lineItems','opportunity','opportunity.account'],
       });
+}
+
+
+
+async getDataOfUserFromSap(opportunityId:string){
+
+    let account=await this.quoteRepository.findOne({
+        where: { opportunity: {opportunity_id:opportunityId} },
+        relations: ['opportunity','opportunity.account'],
+    });
+
+    if(account){
+        return await getCustomerData(account.opportunity.account.account_name); 
+    } else{
+      return null;
+    }
+
+
+}
+
+async getPaymentTerms(paymentTerm:string){
+      return await getPaymentTerm(paymentTerm)
 }
 
 
