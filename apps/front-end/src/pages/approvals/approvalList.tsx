@@ -8,6 +8,7 @@ const ApprovalsTable: React.FC = () => {
   const { approvals, loading, fetchApprovals } = useApprovalStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [refreshTable, setRefreshTable] = useState(0);
+  const [activeFilter, setActiveFilter] = useState<'all' | 'payment' | 'lineItemEdit' | 'priceChange'>('all');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -23,9 +24,25 @@ const ApprovalsTable: React.FC = () => {
     }
   };
 
-  const handleRowClick = (row: any) => {
+ /* const handleRowClick = (row: any) => {
     navigate(`/approvals/${row.id}`);
-  };
+  };*/
+
+  // In ApprovalsTable.tsx
+const handleRowClick = (row: any) => {
+  // Determine the route based on requestType
+  let typeRoute = 'payment'; // default
+  
+  if (row.requestType?.toLowerCase().includes('line item') || 
+      row.requestType?.toLowerCase().includes('edit')) {
+    typeRoute = 'line-item';
+  } else if (row.requestType?.toLowerCase().includes('price') || 
+            row.requestType?.toLowerCase().includes('change')) {
+    typeRoute = 'price-change';
+  }
+  
+  navigate(`/approvals/${typeRoute}/${row.id}`);
+};
 
   const columns: TableColumn[] = [
     { key: 'id', label: 'Approval Id', sortable: true, initialWidth: 120 },
@@ -49,15 +66,44 @@ const ApprovalsTable: React.FC = () => {
     },
   ];
 
-  const filteredData = approvals.filter(item =>
-    columns.some(col =>
+  // Filter data based on search term and active filter
+  const filteredData = approvals.filter(item => {
+    // First apply search filter
+    const matchesSearch = columns.some(col =>
       String(item[col.key as keyof typeof item]).toLowerCase().includes(searchTerm.toLowerCase())
-    )
-  );
+    );
+    
+    if (!matchesSearch) return false;
+    
+    // Then apply type filter
+    if (activeFilter === 'all') return true;
+    
+    // Assuming the requestType field contains the type information
+    const requestType = String(item.requestType || '').toLowerCase();
+    
+    switch (activeFilter) {
+      case 'payment':
+        return requestType.includes('payment') || requestType.includes('payment');
+      case 'lineItemEdit':
+        return requestType.includes('line item') || requestType.includes('edit');
+      case 'priceChange':
+        return requestType.includes('price') || requestType.includes('change');
+      default:
+        return true;
+    }
+  });
 
   const handleSearch = () => setRefreshTable(prev => prev + 1);
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') handleSearch();
+  };
+
+  const getButtonClass = (filterType: typeof activeFilter) => {
+    return `px-3 py-1.5 text-sm rounded-md font-medium transition-colors ${
+      activeFilter === filterType 
+        ? 'bg-[#1177FF] text-white shadow-md' 
+        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+    }`;
   };
 
   if (loading) {
@@ -65,11 +111,13 @@ const ApprovalsTable: React.FC = () => {
   }
 
   return (
-    <div className="p-6 bg-white rounded-lg shadow-md">
+    <div className="p-6 bg-[#E3E3E3] rounded-lg shadow-md">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold text-gray-800">Approvals</h2>
         
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-4">
+          {/* Filter buttons - now placed next to search */}
+          
           <div className="relative">
             <input
               type="text"
