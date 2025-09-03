@@ -2,8 +2,7 @@
 import { useState, useEffect } from 'react';
 import { OrderSplitRequest, OrderSplitSummary } from '../Service/order-split.service';
 import { useSalesStore } from '../store/sales.store';
-import { useNavigate } from "react-router-dom";
-
+import { getAccountInformation, getPaymentTerms } from '../Service/sales.service';
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -12,6 +11,19 @@ interface OrderSplitModalProps {
   customerName: string;
   orderDate: string;
   onSuccess?: () => void;
+  originalMaterials: Array<{
+    materialCode: string;
+    quantity: number;
+    pricePerWp: number;
+    description?: string;
+  }>;
+}
+
+interface MaterialItem {
+  materialCode: string;
+  quantity: number;
+  pricePerWp: number;
+  totalValue: number;
 }
 
 const OrderSplitModal: React.FC<OrderSplitModalProps> = ({ 
@@ -20,7 +32,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   orderId, 
   customerName, 
   orderDate,
-  onSuccess 
+  onSuccess,
+  originalMaterials 
 }) => {
   const [formData, setFormData] = useState({
     originalOrderId: orderId,
@@ -28,19 +41,29 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     shipTo: '',
     billTo: '',
     paymentTerm: '',
-    materialCode: '88986689',
-    quantity: 0,
-    pricePerWp: 0,
-    totalValue:10,
     comments: ''
   });
 
-  const {splitOrder}=useSalesStore()
-    const navigate = useNavigate(); 
+  const [materialItems, setMaterialItems] = useState<MaterialItem[]>([
+    { materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }
+  ]);
   
-  const [summary, setSummary] = useState< any| null>(null);
+  const { splitOrder } = useSalesStore();
+  const [summary, setSummary] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [remainingMaterials, setRemainingMaterials] = useState(originalMaterials);
+  let [search,setSearch]=useState('');
+  let [searchResult,setSearchResult]=useState([]);
+ 
+  
+  useEffect(()=>{
+      const asyncFunction = async () => await getPaymentTerms(search)
+      asyncFunction().then(()=>{
+        setSearchResult(searchResult)
+      })
+      
+  },[search])
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -50,62 +73,124 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
       document.body.style.overflow = 'hidden';
-      // Fetch order summary when modal opens
-      fetchOrderSummary();
+      // Reset materials when modal opens
+      setMaterialItems([{ materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
+      setRemainingMaterials(originalMaterials);
     }
     
     return () => {
       document.removeEventListener('keydown', handleEscape);
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen, onClose, orderId]);
 
-  const fetchOrderSummary = async () => {
-    try {
-      const summaryData = [];
-      setSummary(summaryData);
-    } catch (err) {
-      setError('Failed to load order summary');
-      console.error(err);
-    }
-  };
+
+  }, [isOpen, onClose, orderId, originalMaterials]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: name === 'quantity' || name === 'pricePerWp' ? parseFloat(value) || 0 : value
+      [name]: value
     }));
   };
 
-const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setIsLoading(true);
-  setError(null);
+  const handleMaterialChange = (index: number, field: keyof MaterialItem, value: string | number) => {
+    const newMaterials = [...materialItems];
+    
+    if (field === 'materialCode') {
+      // When material is selected, set the price from the original materials
+      const selectedMaterial = originalMaterials.find(m => m.materialCode === value);
+      newMaterials[index] = {
+        ...newMaterials[index],
+        materialCode: value as string,
+        pricePerWp: selectedMaterial?.pricePerWp || 0,
+        quantity: 0, // Reset quantity when material changes
+        totalValue: 0 // Reset total value
+      };
+    } else {
+      newMaterials[index] = {
+        ...newMaterials[index],
+        [field]: value
+      };
+      
+      // Calculate total value if quantity or price changes
+      if (field === 'quantity' || field === 'pricePerWp') {
+        const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
+        const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
+        newMaterials[index].totalValue = quantity * pricePerWp;
+      }
+    }
+    
+    setMaterialItems(newMaterials);
+    updateRemainingMaterials(newMaterials);
+  };
 
-  try {
-    // 🚧 temporary disable actual API call until backend works
-    // const newSubOrder = await splitOrder(formData);
+  const updateRemainingMaterials = (materials: MaterialItem[]) => {
+    const newRemaining = originalMaterials.map(original => {
+      const allocatedQty = materials
+        .filter(item => item.materialCode === original.materialCode)
+        .reduce((sum, item) => sum + item.quantity, 0);
+      
+      return {
+        ...original,
+        quantity: original.quantity - allocatedQty
+      };
+    });
+    
+    setRemainingMaterials(newRemaining);
+  };
 
-    if (onSuccess) onSuccess();
-    onClose();
+  const addMaterialItem = () => {
+    setMaterialItems([...materialItems, { materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
+  };
 
-    // ✅ use dummy id until backend provides one
-    navigate(`/paymentDetails/123`);
-  } catch (err) {
-    setError(err instanceof Error ? err.message : 'Failed to create sub-order');
-    console.error(err);
-  } finally {
-    setIsLoading(false);
-  }
-};
+  const removeMaterialItem = (index: number) => {
+    if (materialItems.length === 1) return; // Don't remove the last item
+    
+    const newMaterials = materialItems.filter((_, i) => i !== index);
+    setMaterialItems(newMaterials);
+    updateRemainingMaterials(newMaterials);
+  };
+
+  const getAvailableQuantity = (materialCode: string): number => {
+    const material = remainingMaterials.find(m => m.materialCode === materialCode);
+    return material ? material.quantity : 0;
+  };
+
+  const getMaterialDescription = (materialCode: string): string => {
+    const material = originalMaterials.find(m => m.materialCode === materialCode);
+    return material?.description || '';
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError(null);
+    
+    try {
+      // Prepare the request data
+      const requestData = {
+        ...formData,
+        materials: materialItems.filter(item => item.materialCode && item.quantity > 0)
+      };
+      
+      await splitOrder(requestData);
+      if (onSuccess) onSuccess();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create sub-order');
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end  bg-opacity-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-end bg-opacity-50">
       <div 
-        className="relative bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[100vh] overflow-y-auto"
+        className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         style={{right: 0}}
       >
@@ -223,55 +308,111 @@ const handleSubmit = async (e: React.FormEvent) => {
             </div>
           </div>
 
-          {/* Material and Pricing */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Material Code
-              </label>
-              <input
-                type="text"
-                name="materialCode"
-                value={formData.materialCode}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md bg-gray-100"
-                readOnly
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Quantity
-              </label>
-              <input
-                type="number"
-                name="quantity"
-                value={formData.quantity || ''}
-                onChange={handleChange}
-                placeholder="Enter"
-                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                required
-                min="1"
-                disabled={isLoading}
-              />
-            </div>
+          {/* Materials Section */}
+          <div className="mb-6">
+            
+
+            {materialItems.map((item, index) => (
+              <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md relative">
+                
+                
+                <div className="col-span-5">
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Material Code
+                  </label>
+                  <select
+                    value={item.materialCode}
+                    onChange={(e) => handleMaterialChange(index, 'materialCode', e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                    disabled={isLoading}
+                  >
+                    <option value="">- Select Material -</option>
+                    {originalMaterials.map((material) => (
+                      <option 
+                        key={material.materialCode} 
+                        value={material.materialCode}
+                        disabled={getAvailableQuantity(material.materialCode) <= 0}
+                      >
+                        {material.materialCode} - {material.description} 
+                        ({getAvailableQuantity(material.materialCode)} available)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                <div className="col-span-3">
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Quantity
+                  </label>
+                  <input
+                    type="number"
+                    value={item.quantity || ''}
+                    onChange={(e) => handleMaterialChange(index, 'quantity', Number(e.target.value))}
+                    placeholder="Enter"
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                    min="1"
+                    max={item.materialCode ? getAvailableQuantity(item.materialCode) + item.quantity : undefined}
+                    disabled={isLoading || !item.materialCode}
+                  />
+                  {item.materialCode && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Available: {getAvailableQuantity(item.materialCode) + item.quantity}
+                    </p>
+                  )}
+                </div>
+                
+                <div className="col-span-2">
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Price/Wp
+                  </label>
+                  <input
+                    type="number"
+                    value={item.pricePerWp || ''}
+                    onChange={(e) => handleMaterialChange(index, 'pricePerWp', Number(e.target.value))}
+                    placeholder="- Enter"
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                    min="0"
+                    step="0.01"
+                    disabled={isLoading}
+                  />
+                </div>
+                
+                <div className="col-span-2">
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Total Value
+                  </label>
+                  <input
+                    type="number"
+                    value={item.totalValue.toFixed(2)}
+                    className="w-full p-2 border border-gray-300 rounded-md bg-gray-100"
+                    readOnly
+                  />
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="mb-6 w-1/2">
-            <label className="block text-sm font-semibold text-gray-700 mb-1">
-              Price Per Wp
-            </label>
-            <input
-              type="number"
-              name="pricePerWp"
-              value={formData.pricePerWp || ''}
-              onChange={handleChange}
-              placeholder="- Enter"
-              className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              required
-              min="0"
-              step="0.01"
-              disabled={isLoading}
-            />
+          {/* Remaining Materials Summary */}
+          <div className="mb-6 border rounded-md p-4">
+            <h4 className="text-lg font-semibold text-gray-800 mb-3">Remaining Materials in Original Order</h4>
+            <div className="grid grid-cols-1 gap-2">
+              {remainingMaterials.map((material, index) => (
+                <div key={index} className="flex justify-between items-center py-2 border-b last:border-b-0">
+                  <div>
+                    <span className="font-medium">{material.materialCode}</span>
+                    {material.description && (
+                      <span className="text-gray-600 ml-2">- {material.description}</span>
+                    )}
+                  </div>
+                  <div className="font-semibold">
+                    {material.quantity} units
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Comment Section */}
@@ -290,38 +431,6 @@ const handleSubmit = async (e: React.FormEvent) => {
             />
           </div>
 
-          {/* Order Summary */}
-          {/* {summary && (
-            <div className="border-t border-b border-gray-200 py-4 mb-6">
-              <table className="w-full">
-                <thead>
-                  <tr className="text-left text-sm font-semibold text-gray-700">
-                    <th className="pb-2">Total order value</th>
-                    <th className="pb-2">MW</th>
-                    <th className="pb-2">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="py-2"></td>
-                    <td className="py-2">{summary.totalOrderMW}</td>
-                    <td className="py-2">¥{summary.totalOrderValue.toLocaleString()}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2">Current order value</td>
-                    <td className="py-2">{summary.currentOrderMW}</td>
-                    <td className="py-2">¥{summary.currentOrderValue.toLocaleString()}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2">Pending order value</td>
-                    <td className="py-2">{summary.pendingOrderMW}</td>
-                    <td className="py-2">¥{summary.pendingOrderValue.toLocaleString()}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          )} */}
-
           {/* Action Buttons */}
           <div className="flex justify-end space-x-4 pt-4">
             <button 
@@ -335,7 +444,7 @@ const handleSubmit = async (e: React.FormEvent) => {
             <button 
               type="submit"
               className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:bg-blue-400 disabled:cursor-not-allowed"
-              disabled={isLoading}
+              disabled={isLoading || materialItems.some(item => !item.materialCode || item.quantity <= 0)}
             >
               {isLoading ? 'Creating...' : 'Create Sub Order'}
             </button>

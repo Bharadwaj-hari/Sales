@@ -68,8 +68,13 @@ export class OrderSplitService {
 
   async findAllByOrder(orderId: number): Promise<OrderSplit[]> {
     return await this.orderSplitRepository.find({
-      where: { originalOrder: { id: orderId }, isActive: true },
-      relations: ['originalOrder', 'paymentDetails'],
+      where: { 
+        originalOrder: { id: orderId },
+        isActive: true 
+
+      },
+      relations: ['originalOrder'],
+      
     });
   }
 

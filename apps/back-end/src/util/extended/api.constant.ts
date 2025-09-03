@@ -27,6 +27,10 @@ export const API_ROUTES = {
     },
     GET_USER_INFO:{
         GET:"https://vsloccsalesprocesscustomerdata-184727826362.asia-south1.run.app/"
+    },
+
+    GET_PAYMENT_TERM:{
+        GET:"https://vslo2cpaymentterms-184727826362.asia-south1.run.app/"
     }
 
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
 const SubOrdersTable = ({subOrders}) => {
   // Sub orders data
@@ -22,6 +23,12 @@ const SubOrdersTable = ({subOrders}) => {
     }
   };
 
+  const navigate=useNavigate();
+
+  const handleRowClick = (soNumber=1) => {
+    navigate(`/details/${soNumber}`);
+  };
+
   return (
     <div className="bg-white p-4 rounded-md shadow-sm border border-gray-200">
       <h3 className="font-medium text-blue-800 mb-4 text-lg">Sub Orders</h3>
@@ -39,7 +46,7 @@ const SubOrdersTable = ({subOrders}) => {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {subOrders.map((order, index) => (
-              <tr key={index} className="hover:bg-gray-50">
+              <tr key={index} className="hover:bg-gray-50" onClick={(e) => {handleRowClick(order.soNumber)}}>
                 <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{order.soNumber||"-"}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{order.quantity}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-sm">
