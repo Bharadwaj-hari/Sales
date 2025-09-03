@@ -1,12 +1,13 @@
 
 import {
-    FaCog, FaCubes, FaDraftingCompass, FaHome, FaTags, FaUser, FaColumns, FaRegCalendarAlt, FaCloudUploadAlt, FaProjectDiagram,
+    FaCog, FaCubes, FaDraftingCompass, FaHome, FaTags, FaUser, FaColumns, FaRegCalendarAlt, FaCheckCircle, FaRegPlusSquare,FaCloudUploadAlt, FaProjectDiagram,
     FaMapMarkedAlt,
     FaWindowRestore,
     FaRoute,
     FaThLarge
 } from "react-icons/fa";
 import { Role } from '../constants/access.config';
+import Approval from '../assets/approve.png';
 
 export interface Route {
     key: string,
@@ -108,12 +109,26 @@ const navigations: Route[] = [
     },
     
     */
+   {
+        key: "1",
+        path: "/",
+        label: <span style={fontStyle}>Dashboard</span>,
+        icon: <FaUser />,
+    },
     {
         key: "3",
         path: "/Users",
         label: <span style={fontStyle}>User Management</span>,
         icon: <FaUser />,
     },
+       {
+        key: "2",
+        path: "/Approvals",
+        label: <span style={fontStyle}>Approvals</span>,
+        icon: < FaCheckCircle/>,
+    },
+
+    
     
 ]
 

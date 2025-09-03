@@ -20,7 +20,7 @@ export default defineConfig({
       'store': path.resolve(__dirname, 'src/store'),
       'Service': path.resolve(__dirname, 'src/Service'),
       'util': path.resolve(__dirname, 'src/util'),
-      'Config': path.resolve(__dirname, 'src/Config'),
+      'config': path.resolve(__dirname, 'src/Config'),
     },
   },
 

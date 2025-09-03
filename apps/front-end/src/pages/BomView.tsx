@@ -1,12 +1,8 @@
 import { useEffect } from 'react';
-
 import { useBomStore } from '../store/useBom.sotre';
-
-
 import { useParams } from 'react-router-dom';
 import Loader from '@components/common/Spinner/Spinner';
 import { VikiTable } from '@components/common/Table';
-
 
 export default function BomPage() {
     const { materialCode } = useParams<{ materialCode: string }>();

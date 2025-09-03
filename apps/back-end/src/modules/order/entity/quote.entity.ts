@@ -2,6 +2,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 import { Opportunity } from './opportunity.entity';
 import { QuoteLineItem } from './qoute.line.entity';
+import { OrderSplit } from './sub.order.entity';
 
 @Entity('quotes')
 export class Quote {
@@ -120,4 +121,12 @@ export class Quote {
 
   @OneToMany(() => QuoteLineItem, lineItem => lineItem.quote)
   lineItems: QuoteLineItem[];
+
+
+  @OneToMany(() => OrderSplit, (splitOrder) => splitOrder.originalOrder, {
+    cascade: true, // allows saving split orders when saving order
+    eager: true,   // auto-load split orders when loading orders (optional)
+  })
+  splitOrders: OrderSplit[];
+
 }

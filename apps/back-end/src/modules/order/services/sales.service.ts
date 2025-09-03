@@ -110,7 +110,7 @@ async getSalesTableData(queryDto: SalesQueryDto) {
       .innerJoin('opportunity.quotes', 'quote')
       .innerJoin('quote.lineItems', 'lineItem')
       .select([
-        'quote.quote_Id AS "orderNo"',
+        'opportunity.opportunity_id AS "orderNo"',
         'lineItem.material_code AS "productName"',
         'lineItem.quantity AS "quantity"',
         'account.account_name AS "customer"',
@@ -172,8 +172,8 @@ async getSalesTableData(queryDto: SalesQueryDto) {
       total,
       totalPages: Math.ceil(total / limitNum),
       currentPage: pageNum,
-      hasNextPage: pageNum < Math.ceil(total / limitNum),
-      hasPrevPage: pageNum > 1,
+      hasNextPage: pageNum <= Math.ceil(total / limitNum),
+      hasPrevPage: pageNum >= 1,
     };
   }
 
@@ -191,10 +191,21 @@ async getSalesTableData(queryDto: SalesQueryDto) {
 
 
 
-async getMaterialBomDetails(material_code:string){
+ async getMaterialBomDetails(material_code:string){
     return await getBomData(material_code);
 }
 
+
+
+
+
+
+async getDataPerOrder(orderId:string){
+    return await this.quoteRepository.findOne({
+        where: { opportunity: {opportunity_id:orderId} },
+        relations: ['lineItems','opportunity','opportunity.account'],
+      });
+}
 
 
 }

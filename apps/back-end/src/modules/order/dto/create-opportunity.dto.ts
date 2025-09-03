@@ -5,6 +5,10 @@ export class CreateOpportunityDto {
   @IsString()
   opportunity_name: string;
 
+
+  @IsString()
+  opportunity_id: string;
+
   @IsDateString()
   close_date: string;
 

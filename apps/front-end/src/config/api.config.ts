@@ -47,5 +47,9 @@ export const KANBAN_API_ENDPOINTS = {
 
 
 export const  SALES_API={
-      GET_BOM_DETAILS: SALES_BASE_URL+'/bom/'
+      GET_ORDERS: SALES_BASE_URL,
+      GET_BOM_DETAILS: SALES_BASE_URL+'/bom/',
+      GET_ORDER_DETAILS: SALES_BASE_URL+'/order/',
+      SPLIT_ORDER:SALES_BASE_URL+'/order/split'
+
 }
