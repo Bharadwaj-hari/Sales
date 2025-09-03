@@ -227,10 +227,10 @@ export const VikiTable: React.FC<TableProps> = ({
   };
 
   return (
-    <div className={`flex flex-col ${className} font-poppins border-2 border-gray-200 pt-4 rounded-2xl`}>
+   <div className={`flex flex-col ${className} font-poppins border-2 border-gray-200 rounded-2xl`}>
       {/* Header & Filters */}
       <div className="flex flex-col">
-        <div className="mb-3 flex items-center justify-between pl-4 pr-4">
+        <div className="mb-0 flex items-center justify-between pl-4 pr-4">
           {title && <div className="text-lg font-semibold text-gray-800 whitespace-nowrap">{title}</div>}
 
           <div className="flex flex-col gap-2 w-full max-w-lg ml-auto">
@@ -312,10 +312,11 @@ export const VikiTable: React.FC<TableProps> = ({
 
       {/* Table */}
       <div className="overflow-x-auto shadow-md rounded-lg">
-        <table
-          className="min-w-full border-0 border-separate border-spacing-y-2" // <-- row spacing
-          ref={tableRef}
-        >
+    <table
+  className="min-w-full border-0 border-collapse" // use border-collapse, no spacing
+  ref={tableRef}
+>
+
           <thead className="bg-gray-50">
             <tr>
               {columns.map((column) => (
