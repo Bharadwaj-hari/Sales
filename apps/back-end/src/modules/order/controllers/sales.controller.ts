@@ -89,6 +89,18 @@ export class SalesController {
 
 
 
+   @Public()
+  @Get('/approvals')
+  async getApprovals(): Promise<{ success: boolean; data: Approval[] }> {
+    try {
+      const approvals = this.approvalsService.findAll();
+      return { success: true, data: approvals };
+    } catch (error) {
+      return { success: false, data: [] };
+    }
+  }
+ 
+
 
 
   
