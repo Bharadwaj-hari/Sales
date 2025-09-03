@@ -5,21 +5,35 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useSalesStore } from "store/sales.store";
 import OrderSplitModal from "./OrderSplitModel";
 import SubOrdersDashboard from "./SubOrderList";
+import { getAccountInformation } from "../Service/sales.service";
 
 export default function OrderDetailsCard() {
- const [showModal, setShowModal] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [account, setAccount] = useState({});
   const { id } = useParams();
-  const navigate=useNavigate();
+  const navigate = useNavigate();
   const { getDataPerOrder, orderSelected: orderData } = useSalesStore();
 
   useEffect(() => {
     if (id) getDataPerOrder(id);
-  }, [id,showModal]);
+  }, [id, showModal]);
 
-  
+  useEffect(() => {
+    const fetchOrderDetails = async () => {
+      try {
+        const response = await getAccountInformation(id.toString());
+        setAccount(response);
+      } catch (error) {
+        console.error('Error fetching order details:', error);
+      }
+    };
+    fetchOrderDetails();
+  }, [id]);
 
-  const navigateToBom=(material_id:string)=>{
-    navigate('/bom/'+material_id)
+
+
+  const navigateToBom = (material_id: string) => {
+    navigate('/bom/' + material_id)
 
   }
 
@@ -49,7 +63,7 @@ export default function OrderDetailsCard() {
         <div className="flex justify-between items-start mb-4">
           <h3 className="font-medium text-blue-800">Order Details</h3>
           <div className="flex gap-2">
-            
+
             <button className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
               + Split order
             </button>
@@ -85,7 +99,7 @@ export default function OrderDetailsCard() {
           >
             <div>
               <div className="text-gray-500">Product Code</div>
-              <div className="text-blue-600 font-medium underline cursor-pointer" onClick={()=>navigateToBom(item.material_code as string)}>
+              <div className="text-blue-600 font-medium underline cursor-pointer" onClick={() => navigateToBom(item.material_code as string)}>
                 {item.material_code}
               </div>
               <div className="text-xs text-blue-400 italic">
@@ -111,7 +125,7 @@ export default function OrderDetailsCard() {
           </div>
         ))}
       </div>
-       {orderData.splitOrders.length>0 && <SubOrdersDashboard subOrders={orderData.splitOrders}></SubOrdersDashboard>}
+      {orderData.splitOrders.length > 0 && <SubOrdersDashboard subOrders={orderData.splitOrders}></SubOrdersDashboard>}
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-blue-800 mb-4">Delivery Details</h3>
@@ -147,66 +161,66 @@ export default function OrderDetailsCard() {
       </div>
 
       {/* Totals */}
-     <div className="bg-white rounded-md shadow-sm p-4">
-  {/* Header */}
-  <h2 className="text-sm font-semibold text-blue-600 mb-4">
-    Payment Details
-  </h2>
+      <div className="bg-white rounded-md shadow-sm p-4">
+        {/* Header */}
+        <h2 className="text-sm font-semibold text-blue-600 mb-4">
+          Payment Details
+        </h2>
 
-  <div className="flex flex-col md:flex-row justify-between items-start md:items-start gap-6">
-    {/* Left side */}
-    <div className="space-y-3 text-sm text-gray-700">
-      <div>
-        <span className="font-medium text-gray-500">Payment Term</span>
-        <div className="text-gray-900">{orderData.paymentTerm || "Z002"}</div>
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-start gap-6">
+          {/* Left side */}
+          <div className="space-y-3 text-sm text-gray-700">
+            <div>
+              <span className="font-medium text-gray-500">Payment Term</span>
+              <div className="text-gray-900">{orderData.payment_term_cost}</div>
+            </div>
+            <div>
+              <span className="font-medium text-gray-500">Billed To</span>
+              <div className="text-gray-900">{orderData.opportunity.account.bill_to_name}</div>
+            </div>
+          </div>
+
+          {/* Right side */}
+          <div className="w-full md:w-1/2 text-sm">
+            <div className="flex justify-between py-1">
+              <span className="font-medium text-gray-600">Total order amount</span>
+              <span className="font-bold text-gray-900 text-lg">
+                ₹{Number(orderData.total_price).toLocaleString("en-IN")}
+              </span>
+            </div>
+
+            <div className="flex justify-between py-1">
+              <span className="font-medium text-gray-600">Received amount</span>
+              <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
+                ₹{Number(orderData.received_amount || 0).toLocaleString("en-IN")}
+              </span>
+            </div>
+
+            <div className="border-t border-dashed my-2" />
+
+            <div className="flex justify-between py-1">
+              <span className="font-medium text-gray-600">Pending amount</span>
+              <span className="font-bold text-blue-600 underline cursor-pointer">
+                ₹{Number(orderData.total_price - (orderData.received_amount || 0)).toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+
+          {showModal && <OrderSplitModal
+            orderId={orderData.quote_Id}
+            customerName={orderData.opportunity.account.account_name}
+            orderDate="2023-08-15"
+            originalMaterials={orderData.lineItems.map((v) => {
+              return {
+                materialCode: v.material_code,
+                quantity: v.quantity,
+
+              }
+            })}
+
+            onClose={() => setShowModal(false)} isOpen={showModal} />}
+        </div>
       </div>
-      <div>
-        <span className="font-medium text-gray-500">Billed To</span>
-        <div className="text-gray-900">{orderData.billedTo || "Adani Solar Jharkhand (00876)"}</div>
-      </div>
-    </div>
-
-    {/* Right side */}
-    <div className="w-full md:w-1/2 text-sm">
-      <div className="flex justify-between py-1">
-        <span className="font-medium text-gray-600">Total order amount</span>
-        <span className="font-bold text-gray-900 text-lg">
-          ₹{Number(orderData.total_price).toLocaleString("en-IN")}
-        </span>
-      </div>
-
-      <div className="flex justify-between py-1">
-        <span className="font-medium text-gray-600">Received amount</span>
-        <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
-          ₹{Number(orderData.received_amount || 0).toLocaleString("en-IN")}
-        </span>
-      </div>
-
-      <div className="border-t border-dashed my-2" />
-
-      <div className="flex justify-between py-1">
-        <span className="font-medium text-gray-600">Pending amount</span>
-        <span className="font-bold text-blue-600 underline cursor-pointer">
-          ₹{Number(orderData.total_price - (orderData.received_amount || 0)).toLocaleString("en-IN")}
-        </span>
-      </div>
-    </div>
-
-    {showModal && <OrderSplitModal 
-      orderId={orderData.quote_Id}
-      customerName={orderData.opportunity.account.account_name}
-      orderDate="2023-08-15"
-      originalMaterials={orderData.lineItems.map((v)=>{
-    return{
-          materialCode:v.material_code,
-          quantity:v.quantity,
-          
-    }
-  })}
-
-    onClose={()=>setShowModal(false)} isOpen={showModal}/>}
-  </div> 
-</div>
 
 
     </div>

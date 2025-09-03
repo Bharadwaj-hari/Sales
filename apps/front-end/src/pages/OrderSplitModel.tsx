@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { OrderSplitRequest, OrderSplitSummary } from '../Service/order-split.service';
 import { useSalesStore } from '../store/sales.store';
+import { getAccountInformation, getPaymentTerms } from '../Service/sales.service';
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -52,6 +53,17 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remainingMaterials, setRemainingMaterials] = useState(originalMaterials);
+  let [search,setSearch]=useState('');
+  let [searchResult,setSearchResult]=useState([]);
+ 
+  
+  useEffect(()=>{
+      const asyncFunction = async () => await getPaymentTerms(search)
+      asyncFunction().then(()=>{
+        setSearchResult(searchResult)
+      })
+      
+  },[search])
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -70,6 +82,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       document.removeEventListener('keydown', handleEscape);
       document.body.style.overflow = 'unset';
     };
+
+
   }, [isOpen, onClose, orderId, originalMaterials]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -296,30 +310,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
           {/* Materials Section */}
           <div className="mb-6">
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="text-lg font-semibold text-gray-800">Materials</h4>
-              <button
-                type="button"
-                onClick={addMaterialItem}
-                className="px-3 py-1 bg-blue-100 text-blue-600 rounded-md hover:bg-blue-200 transition-colors text-sm"
-                disabled={isLoading}
-              >
-                + Add Material
-              </button>
-            </div>
+            
 
             {materialItems.map((item, index) => (
               <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md relative">
-                {materialItems.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeMaterialItem(index)}
-                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs"
-                    disabled={isLoading}
-                  >
-                    ×
-                  </button>
-                )}
+                
                 
                 <div className="col-span-5">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">

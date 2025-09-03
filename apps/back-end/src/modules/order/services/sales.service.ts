@@ -220,8 +220,8 @@ async getDataOfUserFromSap(opportunityId:string){
         relations: ['opportunity','opportunity.account'],
     });
 
-    if(account){
-        return await getCustomerData(account.opportunity.account.account_name); 
+    if(!account){
+        return await getCustomerData('1000052'); 
     } else{
       return null;
     }
@@ -230,7 +230,7 @@ async getDataOfUserFromSap(opportunityId:string){
 }
 
 async getPaymentTerms(paymentTerm:string){
-      return await getPaymentTerm(paymentTerm)
+      return getPaymentTerm(paymentTerm)
 }
 
 
