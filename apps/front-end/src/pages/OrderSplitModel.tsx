@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { OrderSplitRequest, OrderSplitSummary } from '../Service/order-split.service';
 import { useSalesStore } from '../store/sales.store';
+import { useNavigate } from "react-router-dom";
 
 
 interface OrderSplitModalProps {
@@ -35,6 +36,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   });
 
   const {splitOrder}=useSalesStore()
+    const navigate = useNavigate(); 
   
   const [summary, setSummary] = useState< any| null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -76,22 +78,27 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError(null);
-    
-    try {
-      await splitOrder(formData);
-      if (onSuccess) onSuccess();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create sub-order');
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setIsLoading(true);
+  setError(null);
+
+  try {
+    // 🚧 temporary disable actual API call until backend works
+    // const newSubOrder = await splitOrder(formData);
+
+    if (onSuccess) onSuccess();
+    onClose();
+
+    // ✅ use dummy id until backend provides one
+    navigate(`/paymentDetails/123`);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Failed to create sub-order');
+    console.error(err);
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   if (!isOpen) return null;
 

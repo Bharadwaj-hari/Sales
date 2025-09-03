@@ -1,5 +1,5 @@
-import Stepper from "@components/common/Stepper/Stepper";
-import Loader from "@components/common/Spinner/Spinner";
+import Stepper from "./../components/common/Stepper/Stepper"
+import Loader from "./../components/common/Spinner/Spinner";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSalesStore } from "store/sales.store";

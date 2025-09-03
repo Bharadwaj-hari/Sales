@@ -1,4 +1,6 @@
+// approval.entity.ts
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { OrderSplit } from './sub.order.entity'; 
 
 @Entity('approvals')
 export class Approval {
@@ -8,12 +10,12 @@ export class Approval {
   @Column({ type: 'varchar', length: 100 })
   requestType: string;
 
-  @JoinColumn({ name: 'requestedBy' })
+  @Column({ type: 'varchar', length: 100 })
   requestedBy: string;
 
   @Column({ type: 'varchar', length: 50, default: 'Pending' })
   status: string;
-
+  
   @JoinColumn({ name: 'salesOrderId' })
-  salesOrder: string | null;
+  salesOrder: OrderSplit | null;
 }

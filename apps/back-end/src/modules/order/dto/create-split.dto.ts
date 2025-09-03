@@ -1,4 +1,22 @@
-import { IsNotEmpty, IsNumber, IsPositive, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, IsNumber, IsOptional, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+
+class PaymentDetailsDto {
+  @IsOptional()
+  @IsString()
+  documentUrl?: string;
+
+  @IsOptional()
+  extractedData?: any;
+
+  @IsOptional()
+  @IsString()
+  paymentMethod?: string;
+
+  @IsOptional()
+  @IsString()
+  paymentTerm?: string;
+}
 
 export class CreateOrderSplitDto {
   @IsNotEmpty()
@@ -18,27 +36,11 @@ export class CreateOrderSplitDto {
   paymentTerm: string;
 
   @IsNotEmpty()
-  @IsString()
-  materialCode: string;
-
-  @IsNotEmpty()
   @IsNumber()
-  @IsPositive()
-  quantity: number;
-
-  @IsNotEmpty()
-  @IsNumber()
-  @IsPositive()
-  pricePerWp: number;
-
-  @IsNotEmpty()
-  @IsNumber()
-  @IsPositive()
-  totalValue: number;
-
-  @IsNotEmpty()
   originalOrderId: number;
 
-  @IsNotEmpty()
-  comments:string;
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => PaymentDetailsDto)
+  paymentDetails?: PaymentDetailsDto[];
 }
