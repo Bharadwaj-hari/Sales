@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { OrderSplitRequest, OrderSplitSummary } from '../Service/order-split.service';
 import { useSalesStore } from '../store/sales.store';
 import { getAccountInformation, getPaymentTerms } from '../Service/sales.service';
+import { useNavigate } from 'react-router-dom';
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -43,6 +44,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     paymentTerm: '',
     comments: ''
   });
+  const navigate = useNavigate();
 
   const [materialItems, setMaterialItems] = useState<MaterialItem[]>([
     { materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }
@@ -162,28 +164,35 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     return material?.description || '';
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError(null);
-    
-    try {
-      // Prepare the request data
-      const requestData = {
-        ...formData,
-        materials: materialItems.filter(item => item.materialCode && item.quantity > 0)
-      };
-      
-      await splitOrder(requestData);
-      if (onSuccess) onSuccess();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create sub-order');
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+ const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setIsLoading(true);
+  setError(null);
+
+  try {
+    // Prepare the request data
+    const requestData = {
+      ...formData,
+      materials: materialItems.filter(
+        (item) => item.materialCode && item.quantity > 0
+      ),
+    };
+
+    const newSplitOrder = await splitOrder(requestData);
+
+    if (onSuccess) onSuccess();
+    onClose();
+
+    // ✅ Use template literal correctly
+    navigate(`/paymentDetails/${newSplitOrder.id}`);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Failed to create sub-order");
+    console.error(err);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
 
   if (!isOpen) return null;
 

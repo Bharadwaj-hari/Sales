@@ -17,7 +17,7 @@ interface SalesState {
   updateFilters: (filters: Partial<SalesQueryParams>) => void;
   resetFilters: () => void;
   getDataPerOrder:(orderId:string)=>Promise<void>
-  splitOrder:(order:any)=>Promise<void>
+  splitOrder:(order:any)=>Promise<any>
 }
 
 const initialFilters: SalesQueryParams = {
@@ -96,7 +96,8 @@ export const useSalesStore = create<SalesState>((set, get) => ({
         
     try {
         let d=await orderSplitService({...order});
-        toast.success("Order Split Successfully waiting For Approval");
+        return d;
+        // toast.success("Order Split Successfully waiting For Approval");
     } catch (error) {
       toast.error(error.message);
     }
