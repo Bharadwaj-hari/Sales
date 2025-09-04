@@ -4,8 +4,7 @@ import { useSalesStore } from 'store/sales.store';
 import { useNavigate } from 'react-router-dom';
 
 
-
-export default  function SalesTable(): React.FC  {
+ const SalesTable: React.FC=()=> {
   const {
     data,
     loading,
@@ -242,4 +241,6 @@ export default  function SalesTable(): React.FC  {
       </div>
     </div>
   );
-};
+}
+
+export default SalesTable;

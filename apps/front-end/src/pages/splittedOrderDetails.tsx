@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Stepper from "@components/common/Stepper/Stepper";
+import Stepper from "../components/common/Stepper/Stepper";
 
 interface SubOrderData {
   subOrder: {
