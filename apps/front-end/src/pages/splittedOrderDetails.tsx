@@ -553,18 +553,9 @@ export default function SubOrderFullDetails() {
 
           <div>
             <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
-            <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-150 h-32 flex flex-col items-center justify-center">
-              <button className="px-4 py-2 text-[#1177FF] rounded-md transition-colors duration-200 font-medium">
-                Drag & Drop
-              </button>
-              <p className="text-gray-500 my-4">Or</p>
-              <button className="px-4 py-2 text-[#1177FF] rounded-md transition-colors duration-200 font-medium">
-                Upload Document 
-              </button>
-            </div>
           </div>
 
-            <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9]">
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-150 h-32 flex flex-col items-center justify-center">
         <input
           type="file"
           className="hidden"
