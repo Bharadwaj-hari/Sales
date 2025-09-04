@@ -1,9 +1,10 @@
 // components/OrderSplitModal.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { OrderSplitRequest, OrderSplitSummary } from '../Service/order-split.service';
 import { useSalesStore } from '../store/sales.store';
 import { getAccountInformation, getPaymentTerms } from '../Service/sales.service';
 import { useNavigate } from 'react-router-dom';
+import { debounce } from 'lodash';
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -25,6 +26,11 @@ interface MaterialItem {
   quantity: number;
   pricePerWp: number;
   totalValue: number;
+}
+
+interface PaymentTerm {
+  Payment_Terms: string;
+  Payment_Terms_Explanation: string;
 }
 
 const OrderSplitModal: React.FC<OrderSplitModalProps> = ({ 
@@ -51,21 +57,76 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   ]);
   
   const { splitOrder } = useSalesStore();
-  const [summary, setSummary] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remainingMaterials, setRemainingMaterials] = useState(originalMaterials);
-  let [search,setSearch]=useState('');
-  let [searchResult,setSearchResult]=useState([]);
- 
   
-  useEffect(()=>{
-      const asyncFunction = async () => await getPaymentTerms(search)
-      asyncFunction().then(()=>{
-        setSearchResult(searchResult)
-      })
-      
-  },[search])
+  // Payment term search state
+  const [paymentTermSearch, setPaymentTermSearch] = useState('');
+  const [paymentTerms, setPaymentTerms] = useState<PaymentTerm[]>([]);
+  const [filteredPaymentTerms, setFilteredPaymentTerms] = useState<PaymentTerm[]>([]);
+  const [showPaymentTermsDropdown, setShowPaymentTermsDropdown] = useState(false);
+  const [isLoadingPaymentTerms, setIsLoadingPaymentTerms] = useState(false);
+  
+  // Material search state
+  const [materialSearch, setMaterialSearch] = useState<string[]>([]);
+  const [showMaterialDropdown, setShowMaterialDropdown] = useState<boolean[]>([]);
+
+  // Refs for dropdowns
+  const paymentTermsRef = useRef<HTMLDivElement>(null);
+  const materialDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // Initialize state arrays based on materialItems length
+  useEffect(() => {
+    setMaterialSearch(Array(materialItems.length).fill(''));
+    setShowMaterialDropdown(Array(materialItems.length).fill(false));
+    materialDropdownRefs.current = materialDropdownRefs.current.slice(0, materialItems.length);
+  }, [materialItems.length]);
+
+  // Close dropdowns when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      // Close payment terms dropdown
+      if (paymentTermsRef.current && !paymentTermsRef.current.contains(event.target as Node)) {
+        setShowPaymentTermsDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  // Debounced function for payment term search
+  const debouncedPaymentTermSearch = useRef(
+    debounce(async (searchTerm: string) => {
+      setIsLoadingPaymentTerms(true);
+      try {
+        const response = await getPaymentTerms(searchTerm);
+        // Assuming the API returns an array of payment terms with the correct structure
+        const terms = response.data.data || [];
+        setPaymentTerms(terms);
+        setFilteredPaymentTerms(terms);
+      } catch (error) {
+        console.error('Failed to fetch payment terms:', error);
+        setError('Failed to load payment terms');
+      } finally {
+        setIsLoadingPaymentTerms(false);
+      }
+    }, 500)
+  ).current;
+
+  // Handle payment term search input change
+  useEffect(() => {
+    if (paymentTermSearch) {
+      debouncedPaymentTermSearch(paymentTermSearch);
+    } else {
+      // Clear results when search is empty
+      setPaymentTerms([]);
+      setFilteredPaymentTerms([]);
+    }
+  }, [paymentTermSearch, debouncedPaymentTermSearch]);
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -84,8 +145,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       document.removeEventListener('keydown', handleEscape);
       document.body.style.overflow = 'unset';
     };
-
-
   }, [isOpen, onClose, orderId, originalMaterials]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -96,31 +155,57 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     }));
   };
 
+  const handleMaterialSearchChange = (index: number, value: string) => {
+    const newSearches = [...materialSearch];
+    newSearches[index] = value;
+    setMaterialSearch(newSearches);
+    
+    // Show dropdown if there's text in the search
+    const newDropdownStates = [...showMaterialDropdown];
+    newDropdownStates[index] = value.length > 0;
+    setShowMaterialDropdown(newDropdownStates);
+  };
+
+  const handleMaterialSelect = (index: number, materialCode: string) => {
+    const selectedMaterial = originalMaterials.find(m => m.materialCode === materialCode);
+    if (!selectedMaterial) return;
+    
+    const newMaterials = [...materialItems];
+    newMaterials[index] = {
+      ...newMaterials[index],
+      materialCode,
+      pricePerWp: selectedMaterial.pricePerWp,
+      quantity: 0,
+      totalValue: 0
+    };
+    
+    setMaterialItems(newMaterials);
+    
+    // Reset search and hide dropdown
+    const newSearches = [...materialSearch];
+    newSearches[index] = '';
+    setMaterialSearch(newSearches);
+    
+    const newDropdownStates = [...showMaterialDropdown];
+    newDropdownStates[index] = false;
+    setShowMaterialDropdown(newDropdownStates);
+    
+    updateRemainingMaterials(newMaterials);
+  };
+
   const handleMaterialChange = (index: number, field: keyof MaterialItem, value: string | number) => {
     const newMaterials = [...materialItems];
     
-    if (field === 'materialCode') {
-      // When material is selected, set the price from the original materials
-      const selectedMaterial = originalMaterials.find(m => m.materialCode === value);
-      newMaterials[index] = {
-        ...newMaterials[index],
-        materialCode: value as string,
-        pricePerWp: selectedMaterial?.pricePerWp || 0,
-        quantity: 0, // Reset quantity when material changes
-        totalValue: 0 // Reset total value
-      };
-    } else {
+    if (field === 'quantity' || field === 'pricePerWp') {
       newMaterials[index] = {
         ...newMaterials[index],
         [field]: value
       };
       
       // Calculate total value if quantity or price changes
-      if (field === 'quantity' || field === 'pricePerWp') {
-        const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
-        const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
-        newMaterials[index].totalValue = quantity * pricePerWp;
-      }
+      const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
+      const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
+      newMaterials[index].totalValue = quantity * pricePerWp;
     }
     
     setMaterialItems(newMaterials);
@@ -144,6 +229,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
   const addMaterialItem = () => {
     setMaterialItems([...materialItems, { materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
+    setMaterialSearch([...materialSearch, '']);
+    setShowMaterialDropdown([...showMaterialDropdown, false]);
   };
 
   const removeMaterialItem = (index: number) => {
@@ -151,6 +238,13 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     
     const newMaterials = materialItems.filter((_, i) => i !== index);
     setMaterialItems(newMaterials);
+    
+    const newSearches = materialSearch.filter((_, i) => i !== index);
+    setMaterialSearch(newSearches);
+    
+    const newDropdownStates = showMaterialDropdown.filter((_, i) => i !== index);
+    setShowMaterialDropdown(newDropdownStates);
+    
     updateRemainingMaterials(newMaterials);
   };
 
@@ -164,39 +258,43 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     return material?.description || '';
   };
 
- const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setIsLoading(true);
-  setError(null);
+  const handlePaymentTermSelect = (term: PaymentTerm) => {
+    setFormData(prev => ({ ...prev, paymentTerm: term.Payment_Terms }));
+    setPaymentTermSearch(`${term.Payment_Terms} - ${term.Payment_Terms_Explanation}`); // Show the selected term in the input
+    setShowPaymentTermsDropdown(false);
+  };
 
-  try {
-    // Prepare the request data
-    const requestData = {
-      ...formData,
-      materials: materialItems.filter(
-        (item) => item.materialCode && item.quantity > 0
-      ),
-    };
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError(null);
 
-    const newSplitOrder = await splitOrder(requestData);
-    if (onSuccess) onSuccess();
-    onClose();
+    try {
+      // Prepare the request data
+      const requestData = {
+        ...formData,
+        materials: materialItems.filter(
+          (item) => item.materialCode && item.quantity > 0
+        ),
+      };
 
-    // ✅ Use template literal correctly
-    navigate(`/paymentDetails/${newSplitOrder.data.id}`);
-  } catch (err) {
-    setError(err instanceof Error ? err.message : "Failed to create sub-order");
-    console.error(err);
-  } finally {
-    setIsLoading(false);
-  }
-};
+      const newSplitOrder = await splitOrder(requestData);
+      if (onSuccess) onSuccess();
+      onClose();
 
+      navigate(`/paymentDetails/${newSplitOrder.data.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create sub-order");
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg-opacity-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-end bg-black bg-opacity-50">
       <div 
         className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -296,57 +394,120 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 <option value="individual">Adam Solar (Direct)</option>
               </select>
             </div>
-            <div>
+            <div className="relative" ref={paymentTermsRef}>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Payment Term
               </label>
-              <select 
-                name="paymentTerm"
-                value={formData.paymentTerm}
-                onChange={handleChange}
+              <input
+                type="text"
+                value={paymentTermSearch}
+                onChange={(e) => setPaymentTermSearch(e.target.value)}
+                onFocus={() => setShowPaymentTermsDropdown(true)}
+                placeholder="Search payment terms..."
                 className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                required
                 disabled={isLoading}
-              >
-                <option value="">- Select -</option>
-                <option value="net30">Net 30</option>
-                <option value="net60">Net 60</option>
-                <option value="cod">COD</option>
-              </select>
+              />
+              {isLoadingPaymentTerms && (
+                <div className="absolute right-3 top-9">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-500"></div>
+                </div>
+              )}
+              {showPaymentTermsDropdown && (
+                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                  {filteredPaymentTerms.length > 0 ? (
+                    filteredPaymentTerms.map((term, index) => (
+                      <div
+                        key={index}
+                        className="p-2 hover:bg-gray-100 cursor-pointer"
+                        onClick={() => handlePaymentTermSelect(term)}
+                      >
+                        {term.Payment_Terms} - {term.Payment_Terms_Explanation}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-2 text-gray-500">
+                      {isLoadingPaymentTerms ? 'Searching...' : 'No payment terms found'}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Materials Section */}
           <div className="mb-6">
-            
+            <div className="flex justify-between items-center mb-4">
+              <h4 className="text-lg font-semibold text-gray-800">Materials</h4>
+              <button
+                type="button"
+                onClick={addMaterialItem}
+                className="px-3 py-1 bg-blue-100 text-blue-600 rounded-md hover:bg-blue-200 transition-colors"
+                disabled={isLoading}
+              >
+                + Add Material
+              </button>
+            </div>
 
             {materialItems.map((item, index) => (
               <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md relative">
+                <button
+                  type="button"
+                  onClick={() => removeMaterialItem(index)}
+                  className="absolute top-2 right-2 text-gray-400 hover:text-gray-600"
+                  disabled={isLoading || materialItems.length === 1}
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
                 
-                
-                <div className="col-span-5">
+                <div className="col-span-5 relative">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Material Code
                   </label>
-                  <select
-                    value={item.materialCode}
-                    onChange={(e) => handleMaterialChange(index, 'materialCode', e.target.value)}
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    required
-                    disabled={isLoading}
-                  >
-                    <option value="">- Select Material -</option>
-                    {originalMaterials.map((material) => (
-                      <option 
-                        key={material.materialCode} 
-                        value={material.materialCode}
-                        disabled={getAvailableQuantity(material.materialCode) <= 0}
-                      >
-                        {material.materialCode} - {material.description} 
-                        ({getAvailableQuantity(material.materialCode)} available)
-                      </option>
-                    ))}
-                  </select>
+                  {item.materialCode ? (
+                    <div className="p-2 border border-gray-300 rounded-md bg-gray-50">
+                      {item.materialCode} - {getMaterialDescription(item.materialCode)}
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        value={materialSearch[index]}
+                        onChange={(e) => handleMaterialSearchChange(index, e.target.value)}
+                        placeholder="Search material code..."
+                        className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        disabled={isLoading}
+                      />
+                      {showMaterialDropdown[index] && (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                          {originalMaterials
+                            .filter(material => 
+                              material.materialCode.toLowerCase().includes(materialSearch[index].toLowerCase()) ||
+                              (material.description || '').toLowerCase().includes(materialSearch[index].toLowerCase())
+                            )
+                            .filter(material => getAvailableQuantity(material.materialCode) > 0)
+                            .map((material) => (
+                              <div
+                                key={material.materialCode}
+                                className="p-2 hover:bg-gray-100 cursor-pointer"
+                                onClick={() => handleMaterialSelect(index, material.materialCode)}
+                              >
+                                {material.materialCode} - {material.description} 
+                                ({getAvailableQuantity(material.materialCode)} available)
+                              </div>
+                            ))
+                          }
+                          {originalMaterials.filter(material => 
+                            material.materialCode.toLowerCase().includes(materialSearch[index].toLowerCase()) ||
+                            (material.description || '').toLowerCase().includes(materialSearch[index].toLowerCase())
+                          ).length === 0 && (
+                            <div className="p-2 text-gray-500">No materials found</div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
                 
                 <div className="col-span-3">

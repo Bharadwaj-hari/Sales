@@ -230,12 +230,7 @@ export default function SubOrderFullDetails() {
                 >
                   Edit
                 </button>
-                <button className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
-                  Generate Performa Invoice
-                </button>
-                <button className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
-                  Create SO
-                </button>
+               
               </>
             )}
           </div>
@@ -291,9 +286,9 @@ export default function SubOrderFullDetails() {
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
-          <button className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
+          {/* <button className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
             Add Line Item
-          </button>
+          </button> */}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
           <div>
