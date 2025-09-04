@@ -179,12 +179,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     };
 
     const newSplitOrder = await splitOrder(requestData);
-
     if (onSuccess) onSuccess();
     onClose();
 
     // ✅ Use template literal correctly
-    navigate(`/paymentDetails/${newSplitOrder.id}`);
+    navigate(`/paymentDetails/${newSplitOrder.data.id}`);
   } catch (err) {
     setError(err instanceof Error ? err.message : "Failed to create sub-order");
     console.error(err);

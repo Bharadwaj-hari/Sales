@@ -3,6 +3,7 @@ const AUTH_BASE_URL = '/auth'
 const USER_BASE_URL = '/users'
 const CONFIGURATION_BASE_URL = '/configuration'
 const SALES_BASE_URL="/sales"
+const ACTIVITY_BASE_URL = "/activities";
 
 export const AUTH_API_ENDPOINTS = {
 
@@ -55,3 +56,10 @@ export const  SALES_API={
       GET_PAYMENT_TERMS:SALES_BASE_URL+'/order/getPaymentTerms/'
 
 }
+
+export const ACTIVITY_API_ENDPOINTS = {
+  CREATE_ACTIVITY: `${ACTIVITY_BASE_URL}`, 
+  GET_ACTIVITIES: `${ACTIVITY_BASE_URL}`,  
+  GET_ACTIVITIES_BY_RELATION: (relationId: string) =>
+    `${ACTIVITY_BASE_URL}/relation/${relationId}`, 
+};
