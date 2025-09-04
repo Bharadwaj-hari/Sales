@@ -20,7 +20,6 @@ export const useUserStore = create<UserStoreState>((set) => ({
   actions: {
     getAllUsers: async () => {
       const res: any = await getAllUsers();
-       console.log("📌 Data returned from API (getAllUsers):", res);
       set({ users: res });
     },
     getUserById: async (id) => {

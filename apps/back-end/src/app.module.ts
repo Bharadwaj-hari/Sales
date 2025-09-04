@@ -14,6 +14,7 @@ import { JwtAuthGuard } from './auth/jwt/jwt-auth.guard';
 import { RoleGuard } from './auth/access/role.guard';
 import { userModule } from './modules/user/user.module';
 import { FileUploadModule } from './util/file-upload/file-upload.module';
+import { DocumentsModule } from './modules/order/documents.module';
 
 import { RbacService } from './auth/access/rabc.service';
 import { SalesModule } from './modules/order/order.module';
@@ -24,7 +25,8 @@ import { SalesModule } from './modules/order/order.module';
     SalesModule,
     AuthModule,
     MailModule,
-    // FileUploadModule,
+    FileUploadModule,
+    DocumentsModule,
     // ConfigurationModule,
     // SeedModule,
     /* 
