@@ -77,11 +77,17 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const materialDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Initialize state arrays based on materialItems length
-  useEffect(() => {
-    setMaterialSearch(Array(materialItems.length).fill(''));
-    setShowMaterialDropdown(Array(materialItems.length).fill(false));
-    materialDropdownRefs.current = materialDropdownRefs.current.slice(0, materialItems.length);
-  }, [materialItems.length]);
+  useEffect(()=>{let materials=originalMaterials.map((v)=>{
+    return{
+      materialCode:v.materialCode,
+      quantity:0,
+      pricePerWp:v.pricePerWp,
+      totalValue:0
+    }
+  })
+  setMaterialItems(materials);
+    
+  },[originalMaterials])
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -294,7 +300,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg-black bg-opacity-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-end bg-opacity-50">
       <div 
         className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -316,11 +322,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
         </div>
         
         {/* Error Message */}
-        {error && (
-          <div className="mx-6 mt-4 p-3 bg-red-100 text-red-700 rounded-md">
-            {error}
-          </div>
-        )}
+       
         
         {/* Form Content */}
         <form onSubmit={handleSubmit} className="p-6">
@@ -435,79 +437,23 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </div>
 
           {/* Materials Section */}
-          <div className="mb-6">
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="text-lg font-semibold text-gray-800">Materials</h4>
-              <button
-                type="button"
-                onClick={addMaterialItem}
-                className="px-3 py-1 bg-blue-100 text-blue-600 rounded-md hover:bg-blue-200 transition-colors"
-                disabled={isLoading}
-              >
-                + Add Material
-              </button>
-            </div>
-
+          
+            <div>  
             {materialItems.map((item, index) => (
               <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md relative">
-                <button
-                  type="button"
-                  onClick={() => removeMaterialItem(index)}
-                  className="absolute top-2 right-2 text-gray-400 hover:text-gray-600"
-                  disabled={isLoading || materialItems.length === 1}
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+                
                 
                 <div className="col-span-5 relative">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Material Code
                   </label>
-                  {item.materialCode ? (
-                    <div className="p-2 border border-gray-300 rounded-md bg-gray-50">
-                      {item.materialCode} - {getMaterialDescription(item.materialCode)}
-                    </div>
-                  ) : (
-                    <>
-                      <input
-                        type="text"
-                        value={materialSearch[index]}
-                        onChange={(e) => handleMaterialSearchChange(index, e.target.value)}
-                        placeholder="Search material code..."
+                      <div
                         className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        disabled={isLoading}
-                      />
-                      {showMaterialDropdown[index] && (
-                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                          {originalMaterials
-                            .filter(material => 
-                              material.materialCode.toLowerCase().includes(materialSearch[index].toLowerCase()) ||
-                              (material.description || '').toLowerCase().includes(materialSearch[index].toLowerCase())
-                            )
-                            .filter(material => getAvailableQuantity(material.materialCode) > 0)
-                            .map((material) => (
-                              <div
-                                key={material.materialCode}
-                                className="p-2 hover:bg-gray-100 cursor-pointer"
-                                onClick={() => handleMaterialSelect(index, material.materialCode)}
-                              >
-                                {material.materialCode} - {material.description} 
-                                ({getAvailableQuantity(material.materialCode)} available)
-                              </div>
-                            ))
-                          }
-                          {originalMaterials.filter(material => 
-                            material.materialCode.toLowerCase().includes(materialSearch[index].toLowerCase()) ||
-                            (material.description || '').toLowerCase().includes(materialSearch[index].toLowerCase())
-                          ).length === 0 && (
-                            <div className="p-2 text-gray-500">No materials found</div>
-                          )}
-                        </div>
-                      )}
-                    </>
-                  )}
+                        
+                      >
+                      {originalMaterials[index].materialCode}
+                      </div>
+                      
                 </div>
                 
                 <div className="col-span-3">
@@ -523,7 +469,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     required
                     min="1"
                     max={item.materialCode ? getAvailableQuantity(item.materialCode) + item.quantity : undefined}
-                    disabled={isLoading || !item.materialCode}
+                    disabled={isLoading }
                   />
                   {item.materialCode && (
                     <p className="text-xs text-gray-500 mt-1">
@@ -618,6 +564,28 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               {isLoading ? 'Creating...' : 'Create Sub Order'}
             </button>
           </div>
+
+
+          
+<div className="mb-6 bg-gray-50 p-4 rounded-md border">
+  <h4 className="text-lg font-semibold text-gray-800 mb-3">Order Value Summary</h4>
+  <div className="grid grid-cols-3 gap-4 text-center">
+    <div className="p-3 bg-white rounded-md shadow-sm">
+      <div className="text-sm font-medium text-gray-600 mb-1">Total Order Value</div>
+      <div className="text-xl font-bold text-gray-800">¥30,00,000</div>
+    </div>
+    <div className="p-3 bg-white rounded-md shadow-sm">
+      <div className="text-sm font-medium text-gray-600 mb-1">Current Order Value</div>
+      <div className="text-lg font-semibold text-blue-600 mb-1">15</div>
+      <div className="text-md font-bold text-gray-800">¥10,00,000</div>
+    </div>
+    <div className="p-3 bg-white rounded-md shadow-sm">
+      <div className="text-sm font-medium text-gray-600 mb-1">Pending Order Value</div>
+      <div className="text-lg font-semibold text-amber-600 mb-1">35</div>
+      <div className="text-md font-bold text-gray-800">¥20,00,000</div>
+    </div>
+  </div>
+</div>
         </form>
       </div>
     </div>
