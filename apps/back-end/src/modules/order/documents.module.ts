@@ -6,9 +6,11 @@ import { FileUploadModule } from '../../util/file-upload/file-upload.module';
 import { Document } from '../order/entity/document.entity';
 import { OrderSplit } from '../order/entity/sub.order.entity';
 
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([Document, OrderSplit]), 
+     FileUploadModule,
   ],
   controllers: [DocumentController],
   providers: [DocumentService],

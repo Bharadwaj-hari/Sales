@@ -17,12 +17,12 @@ import { FileUploadModule } from './util/file-upload/file-upload.module';
 import { DocumentsModule } from './modules/order/documents.module';
 
 import { RbacService } from './auth/access/rabc.service';
-import { SalesModule } from './modules/order/order.module';
+import { OrderModule } from './modules/order/order.module';
 
 @Module({
   imports: [
     userModule,
-    SalesModule,
+    OrderModule,
     AuthModule,
     MailModule,
     FileUploadModule,

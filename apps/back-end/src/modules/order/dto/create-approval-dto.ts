@@ -1,7 +1,12 @@
-import { IsString, IsOptional, IsUUID, IsIn ,IsNotEmpty} from 'class-validator';
+// create-approval-dto.ts
+import { IsString, IsOptional, IsUUID, IsIn ,IsNotEmpty,IsObject} from 'class-validator';
 
 export class CreateApprovalDto {
-@IsNotEmpty()
+  @IsNotEmpty()
+  @IsString()
+  orderSplitId: string;
+
+  @IsNotEmpty()
   @IsString()
   requestType: string;
 
@@ -13,7 +18,20 @@ export class CreateApprovalDto {
   @IsIn(['Pending', 'Approved', 'Rejected'])
   status?: string;
 
+    @IsString()
+  @IsNotEmpty()
+  customer: string;
+
+  @IsString()
+  @IsNotEmpty()
+  orderAmount: string;
+
+  @IsNotEmpty()
+  @IsString()
+  orderId: string; 
+
+  
   @IsOptional()
-  @IsUUID()
-  salesOrder?: string | null;
+  @IsObject()
+  details?: any;
 }
