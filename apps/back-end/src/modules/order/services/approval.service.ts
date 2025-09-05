@@ -1,5 +1,94 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Approval } from '../entity/approval.entity';
+import { CreateApprovalDto } from '../dto/create-approval-dto';
 
+export interface ApprovalResponse {
+  id: number;
+  orderId: string;
+  orderAmount: string;
+  customer: string;
+  requestType: string;
+  requestedBy: string;
+  requestedDate: string;
+  status: 'Approved' | 'Declined' | 'Pending';
+}
+
+@Injectable()
+export class ApprovalService {
+  constructor(
+    @InjectRepository(Approval)
+    private approvalRepo: Repository<Approval>,
+  ) {}
+
+  async createApproval(dto: CreateApprovalDto) {
+    const approval = this.approvalRepo.create(dto as any);
+    return this.approvalRepo.save(approval);
+  }
+
+  async getApprovalsForOrder(orderSplitId: string) {
+    return this.approvalRepo.find({ where: { orderSplitId } });
+  }
+
+  async updateStatus(requestId: number, status: 'APPROVED' | 'REJECTED') {
+    await this.approvalRepo.update({ requestId }, { status });
+    return this.approvalRepo.findOne({ where: { requestId } });
+  }
+
+async getAllApprovals(): Promise<ApprovalResponse[]> {
+  const approvals = await this.approvalRepo.find({
+    relations: ['salesOrder', 'salesOrder.paymentDetails', 'requestedBy'], // include user
+    order: { requestedDate: 'DESC' },
+  });
+
+  const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
+    APPROVED: 'Approved',
+    REJECTED: 'Declined',
+    Pending: 'Pending',
+  };
+
+ return approvals.map((approval) => {
+  const order = approval.salesOrder;
+
+  const customerName =
+    approval.customer ||
+    order?.billTo ||
+    order?.paymentDetails?.[0]?.extractedData?.customerName ||
+    'Unknown';
+
+  const orderId = (approval as any).orderId || '';
+
+  const orderAmount =
+    approval.orderAmount ||
+    (order?.totalValue
+      ? `¥${Number(order.totalValue).toLocaleString()}`
+      : '¥0');
+
+  return {
+    id: approval.requestId,
+    orderId,
+    orderAmount,
+    customer: customerName,
+    requestType: approval.requestType,
+    requestedBy: approval.requestedBy?.email || 'Unknown', // ✅ safe access
+    requestedDate: approval.requestedDate
+      ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
+      : '',
+    status: statusMap[approval.status] ?? 'Pending',
+  };
+});
+
+}
+
+
+
+}
+
+
+
+
+/*
 export interface Approval {
   id: string;
   orderId: string;
@@ -12,8 +101,7 @@ export interface Approval {
   status: 'Approved' | 'Declined' | 'Pending';
 }
 
-
-@Injectable()
+*@Injectable()
 export class ApprovalsService {
   private approvals: Approval[] = [
     {
@@ -100,3 +188,4 @@ export class ApprovalsService {
     return this.approvals;
   }
 }
+*/

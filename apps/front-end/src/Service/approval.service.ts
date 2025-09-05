@@ -1,7 +1,7 @@
 // src/services/approvalService.ts
 import axios from "axios";
 import { api } from "../Service/api.service"
-import { SALES_API } from "../config/api.config";
+import { APPROVAL_API_ENDPOINTS } from "../config/api.config";
 
 
 export interface Approval {
@@ -19,28 +19,20 @@ export interface Approval {
 
 export const approvalService = {
   async getApprovals(): Promise<Approval[]> {
-  const res = await api.get<{ success: boolean; data: Approval[] }>(
-    `${SALES_API.GET_ORDERS}/approvals`
-  );
-
-  // ✅ Add logs
-  console.log("🔎 Approvals API raw response:", res);
-
-  if (res.success) {
-    console.log("✅ Approvals fetched:", res.data);
-    return res.data;
-  } else {
-    console.warn("⚠️ Approvals fetch failed, returning empty array.");
-    return [];
-  }
-},
+    const res = await api.get<{ success: boolean; data: Approval[] }>(
+      APPROVAL_API_ENDPOINTS.GET_APPROVALS
+    );
+    console.log('approval res',res)
+    return res ;
+  },
 
   async getApprovalById(id: string): Promise<Approval | null> {
-    const res = await api.get<{ success: boolean; data: Approval }>(
-      `${SALES_API.GET_ORDERS}/approvals/${id}`
-    );
-    return res.success ? res.data : null;
-  },
+  const res = await api.get<{ success: boolean; data: Approval }>(
+    APPROVAL_API_ENDPOINTS.GET_APPROVAL_BY_ID(id)
+  );
+  return res.success ? res.data : null;
+},
+
 };
 
 

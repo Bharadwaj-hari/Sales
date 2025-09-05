@@ -179,6 +179,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     };
 
     const newSplitOrder = await splitOrder(requestData);
+    console.log('newSplitOrder',newSplitOrder)
     if (onSuccess) onSuccess();
     onClose();
 

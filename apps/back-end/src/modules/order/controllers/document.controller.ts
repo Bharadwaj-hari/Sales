@@ -2,7 +2,9 @@ import { Controller, Post, UseInterceptors, UploadedFiles, Body, Get, Param } fr
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { DocumentService } from '../services/document.service';
 import { UploadDocumentDto } from '../dto/upload.document.dto';
+import { Public } from 'metadata.decorator';
 
+@Public()
 @Controller('documents')
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}
@@ -16,8 +18,9 @@ export class DocumentController {
     return await this.documentService.uploadFiles(files, uploadDto);
   }
 
-  @Get(':orderSplitId')
-  async getDocuments(@Param('orderSplitId') orderSplitId: number) {
-    return await this.documentService.getDocumentsByOrderSplit(orderSplitId);
-  }
+@Get(':orderSplitId')
+async getDocuments(@Param('orderSplitId') orderSplitId: string) { // string here
+  return await this.documentService.getDocumentsByOrderSplit(orderSplitId);
+}
+
 }

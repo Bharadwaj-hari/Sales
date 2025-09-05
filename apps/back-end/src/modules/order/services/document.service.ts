@@ -1,33 +1,37 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { S3 } from 'aws-sdk';
 import { Document } from '../entity/document.entity';
 import { OrderSplit } from '../entity/sub.order.entity';
 import { UploadDocumentDto } from '../dto/upload.document.dto';
+import { StorageService } from 'src/util/file-upload/cloud-storage.service';
+import { extractInvoiceDetails } from 'src/util/extended/AI/extract.invoice';
 
 @Injectable()
 export class DocumentService {
-  private s3: S3;
-
   constructor(
     @InjectRepository(Document)
     private documentRepository: Repository<Document>,
 
     @InjectRepository(OrderSplit)
     private orderSplitRepository: Repository<OrderSplit>,
-  ) {
-    this.s3 = new S3({
-      region: process.env.AWS_REGION,
-      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+
+    private readonly storageService: StorageService,
+  ) {}
+
+  /**
+   * Upload multiple files AND automatically extract invoice data
+   */
+  async uploadFiles(
+    files: Express.Multer.File[],
+    uploadDto: UploadDocumentDto,
+  ): Promise<{ documents: Document[]; extractionResults: any[] }> {
+    const { orderSplitId, userId } = uploadDto;
+
+    // Validate order split
+    const orderSplit = await this.orderSplitRepository.findOne({
+      where: { id: orderSplitId },
     });
-  }
-
-  async uploadFiles(files: Express.Multer.File[], uploadDto: UploadDocumentDto): Promise<Document[]> {
-    const { orderSplitId } = uploadDto;
-
-    const orderSplit = await this.orderSplitRepository.findOne({ where: { id: orderSplitId } });
     if (!orderSplit) {
       throw new NotFoundException(`OrderSplit with ID ${orderSplitId} not found`);
     }
@@ -35,48 +39,54 @@ export class DocumentService {
     const uploadedDocs: Document[] = [];
 
     for (const file of files) {
-      const key = `orders/${orderSplitId}/${Date.now()}-${file.originalname}`;
+      // Upload to storage
+      const fileKey = await this.storageService.uploadFile('orders', `${orderSplitId}`, file);
 
-      await this.s3
-        .upload({
-          Bucket: process.env.AWS_S3_BUCKET,
-          Key: key,
-          Body: file.buffer,
-          ContentType: file.mimetype,
-        })
-        .promise();
-
+      // Save document metadata in DB
       const document = this.documentRepository.create({
         fileName: file.originalname,
-        fileUrl: key,
+        fileUrl: fileKey,
         mimeType: file.mimetype,
         size: file.size,
         orderSplit,
+        userId,
       });
 
       uploadedDocs.push(await this.documentRepository.save(document));
     }
 
-    return uploadedDocs;
+    // --- AUTOMATIC EXTRACTION ---
+    let extractionResults: any = null;
+    try {
+      extractionResults = await extractInvoiceDetails(files);
+      if (!extractionResults || !Array.isArray(extractionResults.data)) {
+        throw new BadRequestException('Extraction returned invalid data');
+      }
+    } catch (err) {
+      console.error('❌ Extraction failed:', err.message || err);
+    }
+
+    return { documents: uploadedDocs, extractionResults: extractionResults?.data || [] };
   }
 
- async getDocumentsByOrderSplit(orderSplitId: number): Promise<any[]> {
-  const docs = await this.documentRepository.find({
-    where: { orderSplit: { id: orderSplitId } },
-  });
-
-  return docs.map((doc) => {
-    const signedUrl = this.s3.getSignedUrl('getObject', {
-      Bucket: process.env.AWS_S3_BUCKET_NAME,
-      Key: doc.fileUrl,
-      Expires: 60 * 5, // link valid for 5 minutes
+  /**
+   * Fetch documents with signed URLs
+   */
+  async getDocumentsByOrderSplit(orderSplitId: string): Promise<any[]> {
+    const docs = await this.documentRepository.find({
+      where: { orderSplit: { id: orderSplitId } },
     });
 
-    return {
-      ...doc,
-      signedUrl,
-    };
-  });
-}
+    const docsWithSignedUrls = await Promise.all(
+      docs.map(async (doc) => {
+        const signedUrlObj = await this.storageService.getSignedUrl(doc.fileUrl);
+        return {
+          ...doc,
+          signedUrl: signedUrlObj?.path || null,
+        };
+      }),
+    );
 
+    return docsWithSignedUrls;
+  }
 }
