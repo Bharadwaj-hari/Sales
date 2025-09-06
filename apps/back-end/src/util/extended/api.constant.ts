@@ -21,6 +21,13 @@ export const API_ROUTES = {
     QUTATION:{
         CREATE_QUOTATION:'/A_SalesQuotation',
         
+        
+    },
+
+    SALES_ORDER:{
+          CREATE:'/A_SalesOrder',
+          EDIT:'/A_SalesOrder',
+          ADD_LINE_ITEMS:'/API_SALES_ORDER_SRV/A_SalesOrderItem'
     },
     GET_BOM_DATA:{
         GET:"https://vsloccsalesprocessbomdata-184727826362.asia-south1.run.app/"
