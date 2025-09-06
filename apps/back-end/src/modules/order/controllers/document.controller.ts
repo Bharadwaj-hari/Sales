@@ -23,4 +23,14 @@ async getDocuments(@Param('orderSplitId') orderSplitId: string) { // string here
   return await this.documentService.getDocumentsByOrderSplit(orderSplitId);
 }
 
+
+@Post("/get_url")
+    async getUrl(@Body() {path}) {
+        try {
+            return await this.documentService.getSignedUrl(path)
+        } catch {
+            return { "success": false, message: "Failed to get response" }
+        }
+    }
+
 }

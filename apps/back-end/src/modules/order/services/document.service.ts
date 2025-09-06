@@ -89,4 +89,8 @@ export class DocumentService {
 
     return docsWithSignedUrls;
   }
+
+  async getSignedUrl(path: string) {
+    return await this.storageService.getSignedUrl(path);
+  }
 }

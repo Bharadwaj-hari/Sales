@@ -33,4 +33,10 @@ updateStatus(
   return this.approvalService.updateStatus(requestId, status);
 }
 
+@Get('request/:requestId')
+getApprovalById(@Param('requestId') requestId: string) {
+  return this.approvalService.getApprovalById(Number(requestId));
+}
+
+
 }

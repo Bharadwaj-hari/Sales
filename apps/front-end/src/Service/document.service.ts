@@ -15,3 +15,24 @@ export const uploadDocument = async ({ file, orderSplitId, userId }: UploadDocum
 
   return api.post("/documents/upload", formData);
 };
+
+/**
+ * Fetch a signed download URL for a given path
+ */
+export async function getSignedUrl(path: string): Promise<string> {
+  try {
+    const response = await api.post<{ success: boolean; url: string }>(
+      "/documents/get_url",
+      { path }
+    );
+
+    if (response.path) {
+      return response.path; // backend should return the signed URL here
+    } else {
+      throw new Error("Failed to fetch signed URL");
+    }
+  } catch (error) {
+    console.error("Error fetching signed URL:", error);
+    throw error;
+  }
+}
