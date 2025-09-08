@@ -1,4 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState,useEffect } from 'react';
+import { useApprovalStore } from "../../store/approval.store";
+import { useParams } from "react-router-dom";
+import Document from "../../assets/Document.png";
+import View from "../../assets/View.png";
+import PDFViewerSidebar from '../../components/common/pdfFileView/pdfView';
+import { useDocumentStore } from "../../store/document.store";
+
 
 interface PaymentApprovalProps {
   approvalId: string;
@@ -17,20 +24,32 @@ interface PaymentApprovalProps {
 }
 
 const PaymentApproval: React.FC<PaymentApprovalProps> = ({
-  approvalId = "00016509",
-  orderId = "ORD-502",
-  customer = "SunRise Energy",
-  orderAmount = "₹33,79,419",
-  paymentRefNo = "UTR-987123",
-  paymentDate = "08/05/2025",
-  paymentMethod = "LC",
-  lcNumber = "₹33,79,419",
-  lcAmount = "₹33,79,419",
-  bgNumber = "",
-  bgAmount = "",
-  validFrom = "15/11/2025",
-  validTo = "09/07/2025",
+//  approvalId = "00016509",
 }) => {
+ const { id: approvalId } = useParams<{ id: string }>();
+const { selectedApproval, fetchApprovalById, loading } = useApprovalStore();
+  const { signedUrl, fetchSignedUrl } = useDocumentStore();
+const [orderId, setOrderId] = useState('ORD-502');
+const [customer, setCustomer] = useState('SunRise Energy');
+const [orderAmount, setOrderAmount] = useState('₹33,79,419');
+const [paymentRefNo, setPaymentRefNo] = useState('UTR-987123');
+const [paymentDate, setPaymentDate] = useState('08/05/2025');
+const [paymentMethod, setPaymentMethod] = useState('LC');
+const [lcNumber, setLcNumber] = useState('₹33,79,419');
+const [lcAmount, setLcAmount] = useState('₹33,79,419');
+const [bgNumber, setBgNumber] = useState('');
+const [bgAmount, setBgAmount] = useState('');
+const [validFrom, setValidFrom] = useState('15/11/2025');
+const [validTo, setValidTo] = useState('09/07/2025');
+const [orderDate,setOrderDate] = useState(' ');
+const [totalValue,setTotalValue]= useState('');
+const [quantity,setQuantity]= useState('');
+const [masterOrderTotalValue,setMasterOrderTotalValue] = useState('');
+const [masterOrderQuantity,setMasterOrderQuantity] = useState('');
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [isPdfOpen, setIsPdfOpen] = useState(false);
+
+
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
 
@@ -41,6 +60,50 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
   const isLC = paymentMethod === 'LC';
   const isBG = paymentMethod === 'BG';
   const isCash = paymentMethod === 'Cash';
+
+  useEffect(() => {
+  if (approvalId) {
+    fetchApprovalById(Number(approvalId));
+  }
+}, [approvalId]);
+
+
+// Update local states when selectedApproval changes
+useEffect(() => {
+  if (selectedApproval) {
+   // console.log("Selected approval data:", selectedApproval); // <-- log the full object
+
+    // Update states for all fields
+    setStatus(selectedApproval.status || 'Pending');
+    setComment(selectedApproval.comment || '');
+    setOrderId(selectedApproval.orderId || '');
+    setCustomer(selectedApproval.customer || '');
+    setOrderAmount(selectedApproval.orderAmount || '');
+    setPaymentRefNo(selectedApproval.paymentRefNo || '');
+    setPaymentDate(selectedApproval.paymentDate || '');
+    setPaymentMethod(selectedApproval.paymentMethod || '');
+    setLcNumber(selectedApproval.lcNumber || '');
+    setLcAmount(selectedApproval.lcAmount || '');
+    setBgNumber(selectedApproval.bgNumber || '');
+    setBgAmount(selectedApproval.bgAmount || '');
+    setValidFrom(selectedApproval.validFrom || '');
+    setValidTo(selectedApproval.validTo || '');
+    setOrderDate(selectedApproval.details.subOrder.orderDate);
+    setTotalValue(selectedApproval.details.subOrder.totalValue)
+    setQuantity(selectedApproval.details.subOrder.product.quantity);
+    setMasterOrderTotalValue(selectedApproval.details.masterOrder.totalValue);
+    setMasterOrderQuantity(selectedApproval.details.masterOrder.quantity);
+    
+  }
+}, [selectedApproval]);
+
+
+  const handleOpenPdf = async () => {
+    if (selectedApproval?.paymentDownloadUrl) {
+      await fetchSignedUrl(selectedApproval.paymentDownloadUrl);
+      setIsPdfOpen(true);
+    }
+  };
 
   return (
     <div className="bg-[#EEEEEE] min-h-screen p-6">
@@ -71,7 +134,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
         {/* Order Details Heading with Status */}
         <div className="flex items-center justify-between mb-3 pb-2">
           <h2 className="text-[16px] font-semibold text-[#0080F7]">
-            Order Details
+            Sub order detail
           </h2>
           <span
             className={`text-sm font-medium px-3 py-1 rounded-full ${
@@ -88,26 +151,39 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
-            <p className="text-sm text-gray-600">Request ID</p>
+           {/**
+            *  <p className="text-sm text-gray-600">Request ID</p>
             <p className="text-sm text-gray-600">{approvalId}</p>
-          </div>
-          <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Order ID</p>
-            <p className="text-sm text-gray-600">{orderId}</p>
+            */}
+             <p className="text-sm text-gray-600">SO Number</p>
+
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Customer</p>
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
+
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Order Date</p>
+            <p className="text-sm text-gray-600">{orderDate}</p>
+          </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Order Amount</p>
-            <p className="text-sm text-gray-600">{orderAmount}</p>
+            <p className="text-sm text-gray-600">Total Value</p>
+            <p className="text-sm text-gray-600">{totalValue}</p>
+          </div>
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Quantity</p>
+            <p className="text-sm text-gray-600">{quantity}</p>
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Expected Delivery date</p>
+            <p className="text-sm text-gray-600">{quantity}</p>
           </div>
         </div>
 
         {/* Separator */}
         <hr
-          className="my-15 border-0"
+          className="my-5 border-0"
           style={{
             borderTop: "1px dotted #D0D3D9",
             borderImage:
@@ -115,8 +191,52 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
           }}
         />
 
+         <h2 className="text-[16px] font-semibold text-[#7D7D7D]">
+            Master order detail
+          </h2>
+
+          <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
+          <div className="pl-0 pr-6">
+           {/**
+            *  <p className="text-sm text-gray-600">Request ID</p>
+            <p className="text-sm text-gray-600">{approvalId}</p>
+            */}
+             <p className="text-sm text-gray-600">Opportunity ID</p>
+
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Customer</p>
+            <p className="text-sm text-gray-600">{customer}</p>
+          </div>
+
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Sales Person</p>
+            <p className="text-sm text-gray-600">{orderDate}</p>
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Total Value</p>
+            <p className="text-sm text-gray-600">{masterOrderTotalValue}</p>
+          </div>
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Quantity</p>
+            <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">CRDD</p>
+            <p className="text-sm text-gray-600">{quantity}</p>
+          </div>
+        </div>
+
         {/* Payment Information */}
-        <h2 className="text-[16px] font-semibold text-[#0080F7] pb-2">
+
+        {/* Separator */}
+      
+
+      </div>
+
+      <div className="bg-white p-6 rounded-lg shadow-md">
+
+              <h2 className="text-[16px] font-semibold text-[#0080F7] pb-2">
           Payment Information
         </h2>
 
@@ -131,6 +251,29 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
             <p className="text-sm text-gray-600">Payment Method</p>
             <p className="text-sm text-gray-600 bg-[#E3E3E3] text-center">{paymentMethod}</p>
           </div>
+
+            <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Payment Date</p>
+            <p className="text-sm text-gray-600">{paymentDate}</p>
+          </div>
+
+          <div className="pl-4 pr-6">
+
+             <p className="text-sm text-gray-600">Payment Document</p>
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+                
+    <img src={Document} alt="Document" className="w-4 h-4" />
+    <span>Payment Receipt</span>
+    <span>{paymentDate}</span>
+    <img src={View} alt="View" className="w-4 h-4 cursor-pointer"  onClick={handleOpenPdf} />
+  </div>
+
+          </div>
+            
+             {isPdfOpen && signedUrl && (
+        <PDFViewerSidebar fileUrl={signedUrl} onClose={() => setIsPdfOpen(false)} />
+      )}
+        
           
           {/* LC-specific fields */}
           {isLC && (
@@ -182,46 +325,9 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
             </>
           )}
         </div>
-
-        {/* Row 2 - Date + Download */}
-        <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
-          <div className="pl-0 pr-6">
-            <p className="text-sm text-gray-600">Payment Date</p>
-            <p className="text-sm text-gray-600">{paymentDate}</p>
-          </div>
-          <div className="pl-4 pr-6">
-            <button className="text-blue-600 text-sm font-medium flex items-center">
-              <svg
-                className="w-4 h-4 mr-1"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                ></path>
-              </svg>
-              Payment Download
-            </button>
-          </div>
-        </div>
       </div>
 
-        {/* Separator */}
-        <hr
-          className="my-15 border-0"
-          style={{
-            borderTop: "1px dotted #D0D3D9",
-            borderImage:
-              "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1",
-          }}
-        />
-
-        {/* Comment Section */}
+           {/* Comment Section */}
         <h2 className="text-lg font-semibold text-gray-700 mb-3 pb-2">
           Comment
         </h2>
@@ -248,6 +354,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
             Approve
           </button>
         </div>
+
       </div>
     </div>
   );

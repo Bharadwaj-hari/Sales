@@ -45,7 +45,7 @@ const handleRowClick = (row: any) => {
 };
 
   const columns: TableColumn[] = [
-    { key: 'id', label: 'Approval Id', sortable: true, initialWidth: 120 },
+    { key: 'id', label: 'Requested Id', sortable: true, initialWidth: 120 },
     { key: 'orderId', label: 'Order ID', sortable: true, initialWidth: 100 },
     { key: 'orderAmount', label: 'Order Amount', sortable: true, initialWidth: 130 },
     { key: 'customer', label: 'Customer', sortable: true, initialWidth: 150 },

@@ -7,6 +7,7 @@ import { useAuthStore } from "../store/auth.store";
 import { api } from "../Service/api.service"; 
 import { useParams } from "react-router-dom";
 import { useDocumentStore } from "../store/document.store";
+import { useApprovalStore } from "../store/approval.store";
 
 interface SubOrderData {
   subOrder: {
@@ -56,6 +57,7 @@ export default function SubOrderFullDetails() {
   const { id: orderSplitId } = useParams<{ id: string }>();
   const [isEditingExtracted, setIsEditingExtracted] = useState(false);
   const [editExtractedData, setEditExtractedData] = useState<any>(null);
+  const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
   const [subOrderData, setSubOrderData] = useState<SubOrderData>({
     subOrder: {
       id: "00016509-1",
@@ -198,7 +200,6 @@ const handleSendRequestForApproval = async () => {
     return;
   }
 
-  // Create a details object with all relevant data
   const details = {
     subOrder: editData.subOrder,
     masterOrder: editData.masterOrder,
@@ -208,8 +209,7 @@ const handleSendRequestForApproval = async () => {
   };
 
   try {
-    // Existing payload
-    await api.post("/approvals", {
+    await sendApprovalRequest({
       orderSplitId,
       requestType: "PAYMENT",
       requestedBy: user.id,
@@ -217,18 +217,14 @@ const handleSendRequestForApproval = async () => {
       customer: subOrderData.subOrder.customer,
       orderAmount: subOrderData.subOrder.totalValue.toString(),
       orderId: subOrderData.subOrder.id,
-
-      // New separate payload for details
-      details, 
+      details,
     });
 
     toast.success("Approval request sent successfully!");
   } catch (error: any) {
-    console.error("Approval request error:", error);
     toast.error(error.response?.data?.message || "Failed to send approval request");
   }
 };
-
 
 
   // Dummy extracted data from the image

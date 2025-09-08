@@ -7,12 +7,24 @@ import { CreateApprovalDto } from '../dto/create-approval-dto';
 export interface ApprovalResponse {
   id: number;
   orderId: string;
-  orderAmount: string;
   customer: string;
+  orderAmount: string;
   requestType: string;
   requestedBy: string;
   requestedDate: string;
   status: 'Approved' | 'Declined' | 'Pending';
+  // Payment Information
+  paymentRefNo?: string;
+  paymentMethod?: string;
+  lcNumber?: string;
+  lcAmount?: string;
+  bgNumber?: string;
+  bgAmount?: string;
+  validFrom?: string;
+  validTo?: string;
+  paymentDate?: string;
+  paymentDownloadUrl?: string; // For downloading uploaded file
+   details?: any;
 }
 
 @Injectable()
@@ -81,111 +93,74 @@ async getAllApprovals(): Promise<ApprovalResponse[]> {
 
 }
 
+// src/modules/approval/services/approval.service.ts
+  async getApprovalById(requestId: number): Promise<ApprovalResponse | null> {
+  const approval = await this.approvalRepo.findOne({
+    where: { requestId },
+    relations: [
+      'salesOrder',
+      'salesOrder.paymentDetails',
+      'salesOrder.documents', // <-- fetch documents
+      'requestedBy',
+    ],
+  });
 
+  if (!approval) return null;
 
+  const order = approval.salesOrder;
+
+  const payment = order?.paymentDetails?.[0]; // first payment detail
+  const extracted = payment?.extractedData || {};
+
+  // Find the payment document (assumes the first document is the payment file)
+  const paymentDoc = order?.documents?.[0]; 
+
+  const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
+    APPROVED: 'Approved',
+    REJECTED: 'Declined',
+    Pending: 'Pending',
+  };
+
+  return {
+    id: approval.requestId,
+    orderId: approval.orderId ,
+    orderAmount:
+      approval.orderAmount ||
+      (order?.totalValue
+        ? `₹${Number(order.totalValue).toLocaleString('en-GB')}`
+        : '₹0'),
+    customer:
+      approval.customer ||
+      order?.billTo ||
+      extracted.customerName ||
+      'Unknown',
+    requestType: approval.requestType,
+    requestedBy: approval.requestedBy?.email || 'Unknown',
+    requestedDate: approval.requestedDate
+      ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
+      : '',
+    status: statusMap[approval.status] ?? 'Pending',
+
+    // Payment details
+    paymentRefNo: extracted.paymentRefNo || '',
+    paymentMethod: extracted.paymentMethod || '',
+    lcNumber: extracted.lcNumber || '',
+    lcAmount: extracted.lcAmount || '',
+    bgNumber: extracted.bgNumber || '',
+    bgAmount: extracted.bgAmount || '',
+    validFrom: extracted.validFrom
+      ? new Date(extracted.validFrom).toLocaleDateString('en-GB')
+      : '',
+    validTo: extracted.validTo
+      ? new Date(extracted.validTo).toLocaleDateString('en-GB')
+      : '',
+    paymentDate: extracted.paymentDate
+      ? new Date(extracted.paymentDate).toLocaleDateString('en-GB')
+      : '',
+    paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
+    details: approval.details || {},
+  };
 }
 
 
-
-
-/*
-export interface Approval {
-  id: string;
-  orderId: string;
-  orderAmount: string;
-  customer: string;
-  requestType: string;
-  requestedBy: string;
-  requestedDate: string;
-  approver: string;
-  status: 'Approved' | 'Declined' | 'Pending';
 }
-
-*@Injectable()
-export class ApprovalsService {
-  private approvals: Approval[] = [
-    {
-      id: '00017201',
-      orderId: 'ORD-501',
-      orderAmount: '¥4,25,000',
-      customer: 'GreenTech Pvt',
-      requestType: 'Payment',
-      requestedBy: 'Rajesh Kumar',
-      requestedDate: '18/07/2025',
-      approver: 'Ananya Sharma',
-      status: 'Approved'
-    },
-    {
-      id: '00016510',
-      orderId: 'ORD-502',
-      orderAmount: '¥7,89,999',
-      customer: 'SunRise Energy',
-      requestType: 'Line Item Edit',
-      requestedBy: 'Neha Verma',
-      requestedDate: '15/07/2025',
-      approver: 'Arjun Patel',
-      status: 'Declined'
-    },
-    {
-      id: '00016529',
-      orderId: 'ORD-503',
-      orderAmount: '¥2,95,500',
-      customer: 'EcoVoit Ltd',
-      requestType: 'Price Change',
-      requestedBy: 'Prakash Nair',
-      requestedDate: '05/05/2025',
-      approver: 'Suresh Iyer',
-      status: 'Pending'
-    },
-    {
-      id: '00016525',
-      orderId: 'ORD-504',
-      orderAmount: '¥9,49,200',
-      customer: 'EcoVoit Ltd',
-      requestType: 'Payment',
-      requestedBy: 'Manoj Das',
-      requestedDate: '02/05/2025',
-      approver: 'Rohan Mehta',
-      status: 'Approved'
-    },
-    {
-      id: '00016525',
-      orderId: 'ORD-504',
-      orderAmount: '¥3,10,700',
-      customer: 'SunRise Energy',
-      requestType: 'Price Change',
-      requestedBy: 'Sneha Gupta',
-      requestedDate: '10/04/2025',
-      approver: 'Meera Pillai',
-      status: 'Declined'
-    },
-    {
-      id: '00016925',
-      orderId: 'ORD-504',
-      orderAmount: '¥5,75,800',
-      customer: 'SunRise Energy',
-      requestType: 'Line Item Edit',
-      requestedBy: 'Kiran Joshi',
-      requestedDate: '05/04/2025',
-      approver: 'Rohit Sharma',
-      status: 'Approved'
-    },
-    {
-      id: '00016025',
-      orderId: 'ORD-504',
-      orderAmount: '¥2,95,500',
-      customer: 'SunRise Energy',
-      requestType: 'Price Change',
-      requestedBy: 'Aditya Rao',
-      requestedDate: '02/04/2025',
-      approver: 'Anita Menon',
-      status: 'Pending'
-    }
-    // ... add more here or later fetch from DB
-  ];
-
-  findAll(): Approval[] {
-    return this.approvals;
-  }
-}
-*/

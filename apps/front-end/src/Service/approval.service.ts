@@ -5,17 +5,26 @@ import { APPROVAL_API_ENDPOINTS } from "../config/api.config";
 
 
 export interface Approval {
-  id: string;
+  id: number;
   orderId: string;
   orderAmount: string;
   customer: string;
   requestType: string;
   requestedBy: string;
   requestedDate: string;
-  approver: string;
-  status: 'Approved' | 'Declined' | 'Pending';
+  status: string;
+  paymentRefNo: string;
+  paymentDate :string;
+  paymentMethod: string;
+  lcNumber: string;
+  lcAmount: string;
+  bgNumber: string;
+  bgAmount: string;
+  validFrom: string;
+  validTo: string;
+  paymentDownloadUrl: string;
+  comment?: string;
 }
-
 
 export const approvalService = {
   async getApprovals(): Promise<Approval[]> {
@@ -26,13 +35,32 @@ export const approvalService = {
     return res ;
   },
 
-  async getApprovalById(id: string): Promise<Approval | null> {
-  const res = await api.get<{ success: boolean; data: Approval }>(
-    APPROVAL_API_ENDPOINTS.GET_APPROVAL_BY_ID(id)
-  );
-  return res.success ? res.data : null;
+async getApprovalById(id: string): Promise<Approval | null> {
+  try {
+    const res = await api.get<Approval>(APPROVAL_API_ENDPOINTS.GET_APPROVAL_BY_ID(id));
+    console.log('approval by Id res', res); // log the actual data
+    return res ?? null; // use res.data directly
+  } catch (error) {
+    console.error('Error fetching approval by ID', error);
+    return null;
+  }
 },
 
+
+
+async sendApprovalRequest(payload: {
+    orderSplitId: string;
+    requestType: string;
+    requestedBy: string;
+    status: string;
+    customer: string;
+    orderAmount: string;
+    orderId: string;
+    details: any;
+  }) {
+    const res = await api.post(APPROVAL_API_ENDPOINTS.CREATE_APPROVAL, payload);
+    return res.data;
+  },
 };
 
 
