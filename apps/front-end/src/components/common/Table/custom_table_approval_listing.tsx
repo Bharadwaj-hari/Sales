@@ -350,7 +350,7 @@ export const VikiTable: React.FC<TableProps> = ({
                   {columns.map((column) => (
                     <td
                       key={`${rowIndex}-${column.key}`}
-                      className="px-3 py-2 whitespace-nowrap text-sm text-gray-900"
+                      className="px-3 py-2 whitespace-nowrap text-sm text-gray-900 text-center"
                     >
                       {column.render
                         ? column.render(row[column.key], row, rowIndex, () => toggleDrawer(row.id), isDrawerOpen(row.id))

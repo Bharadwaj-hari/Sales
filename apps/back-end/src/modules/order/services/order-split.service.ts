@@ -5,6 +5,7 @@ import { OrderSplit } from '../entity/sub.order.entity';
 import { Quote } from '../entity/quote.entity';
 import { PaymentDetails } from '../entity/paymentDetails.entity';
 import { CreateOrderSplitDto } from '../dto/create-split.dto';
+import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class OrderSplitService {
@@ -36,6 +37,7 @@ export class OrderSplitService {
 
     // Create the order split
     const orderSplit = this.orderSplitRepository.create({
+      id: uuidv4(),
       ...orderSplitData,
       originalOrder,
     });
@@ -47,7 +49,7 @@ export class OrderSplitService {
    * Step 2: Attach payment details to a split order
    */
   async addPaymentDetails(
-    orderSplitId: number,
+    orderSplitId: string,
     paymentDetailsDto: Partial<PaymentDetails>,
   ): Promise<PaymentDetails> {
     const orderSplit = await this.orderSplitRepository.findOne({
@@ -66,19 +68,21 @@ export class OrderSplitService {
     return await this.paymentDetailsRepository.save(paymentDetails);
   }
 
-  async findAllByOrder(orderId: number): Promise<OrderSplit[]> {
-    return await this.orderSplitRepository.find({
-      where: { 
-        originalOrder: { id: orderId },
-        isActive: true 
+ async findAllByOrder(orderId: string): Promise<OrderSplit[]> {
+  const numericOrderId = Number(orderId); // convert string -> number
 
-      },
-      relations: ['originalOrder'],
-      
-    });
-  }
+  return await this.orderSplitRepository.find({
+    where: { 
+      originalOrder: { id: numericOrderId },
+      isActive: true 
+    },
+    relations: ['originalOrder'],
+  });
+}
 
-  async findOne(id: number): Promise<OrderSplit> {
+
+
+  async findOne(id: string): Promise<OrderSplit> {
     const orderSplit = await this.orderSplitRepository.findOne({
       where: { id },
       relations: ['originalOrder', 'paymentDetails'],
@@ -91,7 +95,7 @@ export class OrderSplitService {
     return orderSplit;
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(id: string): Promise<void> {
     await this.orderSplitRepository.update(id, { isActive: false });
   }
 }

@@ -1,7 +1,7 @@
 import { Controller, Post, Body, Get, Param, UsePipes, ValidationPipe, Query } from '@nestjs/common';
 import { Public } from 'metadata.decorator';
 import { SalesService } from '../services/sales.service';
-import { ApprovalsService, Approval } from '../services/approval.service';
+//import { ApprovalsService, Approval } from '../services/approval.service';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
 import { SalesQueryDto } from '../dto/sales-query.dto';
 import { OrderSplitService } from '../services/order-split.service';
@@ -13,7 +13,7 @@ export class SalesController {
   constructor(
               private readonly salesService: SalesService,
               private readonly orderSplitService: OrderSplitService,
-    private readonly approvalsService: ApprovalsService, // 👈 inject approvals service
+   // private readonly approvalsService: ApprovalsService, // 👈 inject approvals service
   ) {}
 
   @Public()
@@ -89,7 +89,7 @@ export class SalesController {
 
 
 
-   @Public()
+/*   @Public()
   @Get('/approvals')
   async getApprovals(): Promise<{ success: boolean; data: Approval[] }> {
     try {
@@ -98,7 +98,7 @@ export class SalesController {
     } catch (error) {
       return { success: false, data: [] };
     }
-  }
+  }*/
  
 
 

@@ -45,14 +45,14 @@ const handleRowClick = (row: any) => {
 };
 
   const columns: TableColumn[] = [
-    { key: 'id', label: 'Approval Id', sortable: true, initialWidth: 120 },
+    { key: 'id', label: 'Requested Id', sortable: true, initialWidth: 120 },
     { key: 'orderId', label: 'Order ID', sortable: true, initialWidth: 100 },
     { key: 'orderAmount', label: 'Order Amount', sortable: true, initialWidth: 130 },
     { key: 'customer', label: 'Customer', sortable: true, initialWidth: 150 },
     { key: 'requestType', label: 'Request Type', sortable: true, initialWidth: 140 },
     { key: 'requestedBy', label: 'Requested By', sortable: true, initialWidth: 150 },
     { key: 'requestedDate', label: 'Requested Date', sortable: true, type: 'date', initialWidth: 130 },
-    { key: 'approver', label: 'Approver', sortable: true, initialWidth: 150 },
+  //  { key: 'approver', label: 'Approver', sortable: true, initialWidth: 150 },
     {
       key: 'status',
       label: 'Status',
@@ -67,7 +67,12 @@ const handleRowClick = (row: any) => {
   ];
 
   // Filter data based on search term and active filter
-  const filteredData = approvals.filter(item => {
+const filteredData = approvals
+  .map(item => ({
+    ...item,
+    requestedBy: item.requestedBy ? item.requestedBy.split('@')[0] : 'Unknown',
+  }))
+  .filter(item => {
     // First apply search filter
     const matchesSearch = columns.some(col =>
       String(item[col.key as keyof typeof item]).toLowerCase().includes(searchTerm.toLowerCase())
@@ -83,7 +88,7 @@ const handleRowClick = (row: any) => {
     
     switch (activeFilter) {
       case 'payment':
-        return requestType.includes('payment') || requestType.includes('payment');
+        return requestType.includes('payment');
       case 'lineItemEdit':
         return requestType.includes('line item') || requestType.includes('edit');
       case 'priceChange':

@@ -1,18 +1,11 @@
-// dto/upload-document.dto.ts
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 export class UploadDocumentDto {
-  @IsString()
   @IsNotEmpty()
-  fileName: string;
-
   @IsString()
+  orderSplitId: string;   // string UUID
+
   @IsNotEmpty()
-  mimeType: string;
-
-  @IsNumber()
-  size: number;
-
-  @IsOptional()
-  orderSplitId?: number;
+  @IsString()
+  userId: string;         // string UUID or alphanumeric
 }

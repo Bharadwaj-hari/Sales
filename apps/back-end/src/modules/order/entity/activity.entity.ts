@@ -4,10 +4,7 @@ import {UserEntity} from "../../user/user.entity"
 @Entity('activities')
 export class Activity {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
-
-  @Column()
-  activityUserId: string;  
+  id: string; 
 
   @Column()
   activityName: string;     

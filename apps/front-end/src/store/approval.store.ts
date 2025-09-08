@@ -8,6 +8,7 @@ interface ApprovalState {
   loading: boolean;
   fetchApprovals: () => Promise<void>;
   fetchApprovalById: (id: string) => Promise<void>;
+  sendApprovalRequest: (payload: any) => Promise<void>;
 }
 
 export const useApprovalStore = create<ApprovalState>((set) => ({
@@ -27,13 +28,28 @@ export const useApprovalStore = create<ApprovalState>((set) => ({
     }
   },
 
-  fetchApprovalById: async (id: string) => {
+fetchApprovalById: async (id: number) => {
+  set({ loading: true });
+  try {
+    const selected = await approvalService.getApprovalById(id); // keep as number
+    console.log("Fetched approval:", selected); // Add logging here
+    set({ selectedApproval: selected });
+  } catch (error) {
+    console.error("Error fetching approval:", error);
+    set({ selectedApproval: null });
+  } finally {
+    set({ loading: false });
+  }
+},
+
+
+    sendApprovalRequest: async (payload) => {
     set({ loading: true });
     try {
-      const approval = await approvalService.getApprovalById(id);
-      set({ selectedApproval: approval });
+      await approvalService.sendApprovalRequest(payload);
     } catch (error) {
-      console.error("Error fetching approval details:", error);
+      console.error("Error sending approval request:", error);
+      throw error;
     } finally {
       set({ loading: false });
     }

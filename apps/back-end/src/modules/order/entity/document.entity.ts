@@ -23,4 +23,7 @@ export class Document {
 
   @CreateDateColumn()
   uploadedAt: Date;
+
+   @Column()
+  userId: String; 
 }
