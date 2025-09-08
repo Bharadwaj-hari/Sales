@@ -23,9 +23,10 @@ Accounts
 
 5.Sub order Entity will all suborder
   -> create sub order
-  ->
 
 6.After creating split order 
 -> Attaching the payment details
 ->Extracting the data from the uploaded document
 ->Send the request for approval
+
+7.

@@ -18,4 +18,5 @@ export class Approval {
   
   @JoinColumn({ name: 'salesOrderId' })
   salesOrder: OrderSplit | null;
+
 }

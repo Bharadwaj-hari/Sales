@@ -14,6 +14,7 @@ interface OrderSplitModalProps {
   orderDate: string;
   onSuccess?: () => void;
   originalMaterials: Array<{
+    grand_total: number;
     materialCode: string;
     quantity: number;
     pricePerWp: number;
@@ -33,14 +34,14 @@ interface PaymentTerm {
   Payment_Terms_Explanation: string;
 }
 
-const OrderSplitModal: React.FC<OrderSplitModalProps> = ({ 
-  isOpen, 
-  onClose, 
-  orderId, 
-  customerName, 
+const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
+  isOpen,
+  onClose,
+  orderId,
+  customerName,
   orderDate,
   onSuccess,
-  originalMaterials 
+  originalMaterials
 }) => {
   const [formData, setFormData] = useState({
     originalOrderId: orderId,
@@ -48,26 +49,26 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     shipTo: '',
     billTo: '',
     paymentTerm: '',
-    comments: ''
+    comments: ' '
   });
   const navigate = useNavigate();
 
   const [materialItems, setMaterialItems] = useState<MaterialItem[]>([
     { materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }
   ]);
-  
+
   const { splitOrder } = useSalesStore();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remainingMaterials, setRemainingMaterials] = useState(originalMaterials);
-  
+
   // Payment term search state
   const [paymentTermSearch, setPaymentTermSearch] = useState('');
   const [paymentTerms, setPaymentTerms] = useState<PaymentTerm[]>([]);
   const [filteredPaymentTerms, setFilteredPaymentTerms] = useState<PaymentTerm[]>([]);
   const [showPaymentTermsDropdown, setShowPaymentTermsDropdown] = useState(false);
   const [isLoadingPaymentTerms, setIsLoadingPaymentTerms] = useState(false);
-  
+
   // Material search state
   const [materialSearch, setMaterialSearch] = useState<string[]>([]);
   const [showMaterialDropdown, setShowMaterialDropdown] = useState<boolean[]>([]);
@@ -77,17 +78,18 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const materialDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Initialize state arrays based on materialItems length
-  useEffect(()=>{let materials=originalMaterials.map((v)=>{
-    return{
-      materialCode:v.materialCode,
-      quantity:0,
-      pricePerWp:v.pricePerWp,
-      totalValue:0
-    }
-  })
-  setMaterialItems(materials);
-    
-  },[originalMaterials])
+  useEffect(() => {
+    let materials = originalMaterials.map((v) => {
+      return {
+        materialCode: v.materialCode,
+        quantity: 0,
+        pricePerWp: v.pricePerWp,
+        totalValue: 0
+      }
+    })
+    setMaterialItems(materials);
+
+  }, [originalMaterials])
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -138,7 +140,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    
+
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
       document.body.style.overflow = 'hidden';
@@ -146,7 +148,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       setMaterialItems([{ materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
       setRemainingMaterials(originalMaterials);
     }
-    
+
     return () => {
       document.removeEventListener('keydown', handleEscape);
       document.body.style.overflow = 'unset';
@@ -165,7 +167,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     const newSearches = [...materialSearch];
     newSearches[index] = value;
     setMaterialSearch(newSearches);
-    
+
     // Show dropdown if there's text in the search
     const newDropdownStates = [...showMaterialDropdown];
     newDropdownStates[index] = value.length > 0;
@@ -175,7 +177,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const handleMaterialSelect = (index: number, materialCode: string) => {
     const selectedMaterial = originalMaterials.find(m => m.materialCode === materialCode);
     if (!selectedMaterial) return;
-    
+
     const newMaterials = [...materialItems];
     newMaterials[index] = {
       ...newMaterials[index],
@@ -184,36 +186,36 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       quantity: 0,
       totalValue: 0
     };
-    
+
     setMaterialItems(newMaterials);
-    
+
     // Reset search and hide dropdown
     const newSearches = [...materialSearch];
     newSearches[index] = '';
     setMaterialSearch(newSearches);
-    
+
     const newDropdownStates = [...showMaterialDropdown];
     newDropdownStates[index] = false;
     setShowMaterialDropdown(newDropdownStates);
-    
+
     updateRemainingMaterials(newMaterials);
   };
 
   const handleMaterialChange = (index: number, field: keyof MaterialItem, value: string | number) => {
     const newMaterials = [...materialItems];
-    
+
     if (field === 'quantity' || field === 'pricePerWp') {
       newMaterials[index] = {
         ...newMaterials[index],
         [field]: value
       };
-      
+
       // Calculate total value if quantity or price changes
       const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
       const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
       newMaterials[index].totalValue = quantity * pricePerWp;
     }
-    
+
     setMaterialItems(newMaterials);
     updateRemainingMaterials(newMaterials);
   };
@@ -223,36 +225,19 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       const allocatedQty = materials
         .filter(item => item.materialCode === original.materialCode)
         .reduce((sum, item) => sum + item.quantity, 0);
-      
+
       return {
         ...original,
         quantity: original.quantity - allocatedQty
       };
     });
-    
+
     setRemainingMaterials(newRemaining);
   };
 
-  const addMaterialItem = () => {
-    setMaterialItems([...materialItems, { materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
-    setMaterialSearch([...materialSearch, '']);
-    setShowMaterialDropdown([...showMaterialDropdown, false]);
-  };
+ 
 
-  const removeMaterialItem = (index: number) => {
-    if (materialItems.length === 1) return; // Don't remove the last item
-    
-    const newMaterials = materialItems.filter((_, i) => i !== index);
-    setMaterialItems(newMaterials);
-    
-    const newSearches = materialSearch.filter((_, i) => i !== index);
-    setMaterialSearch(newSearches);
-    
-    const newDropdownStates = showMaterialDropdown.filter((_, i) => i !== index);
-    setShowMaterialDropdown(newDropdownStates);
-    
-    updateRemainingMaterials(newMaterials);
-  };
+  
 
   const getAvailableQuantity = (materialCode: string): number => {
     const material = remainingMaterials.find(m => m.materialCode === materialCode);
@@ -301,10 +286,10 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-end bg-opacity-50">
-      <div 
+      <div
         className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
-        style={{right: 0}}
+        style={{ right: 0 }}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
@@ -320,10 +305,10 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
             </svg>
           </button>
         </div>
-        
+
         {/* Error Message */}
-       
-        
+
+
         {/* Form Content */}
         <form onSubmit={handleSubmit} className="p-6">
           {/* Customer Info */}
@@ -344,7 +329,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Ship from
               </label>
-              <select 
+              <select
                 name="shipFrom"
                 value={formData.shipFrom}
                 onChange={handleChange}
@@ -362,7 +347,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Ship to
               </label>
-              <select 
+              <select
                 name="shipTo"
                 value={formData.shipTo}
                 onChange={handleChange}
@@ -383,7 +368,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Bill To
               </label>
-              <select 
+              <select
                 name="billTo"
                 value={formData.billTo}
                 onChange={handleChange}
@@ -437,25 +422,25 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </div>
 
           {/* Materials Section */}
-          
-            <div>  
+
+          <div>
             {materialItems.map((item, index) => (
               <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md relative">
-                
-                
+
+
                 <div className="col-span-5 relative">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Material Code
                   </label>
-                      <div
-                        className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        
-                      >
-                      {originalMaterials[index].materialCode}
-                      </div>
-                      
+                  <div
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+
+                  >
+                    {originalMaterials[index].materialCode}
+                  </div>
+
                 </div>
-                
+
                 <div className="col-span-3">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Quantity
@@ -469,7 +454,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     required
                     min="1"
                     max={item.materialCode ? getAvailableQuantity(item.materialCode) + item.quantity : undefined}
-                    disabled={isLoading }
+                    disabled={isLoading}
                   />
                   {item.materialCode && (
                     <p className="text-xs text-gray-500 mt-1">
@@ -477,7 +462,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     </p>
                   )}
                 </div>
-                
+
                 <div className="col-span-2">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Price/Wp
@@ -494,7 +479,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     disabled={isLoading}
                   />
                 </div>
-                
+
                 <div className="col-span-2">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Total Value
@@ -511,7 +496,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </div>
 
           {/* Remaining Materials Summary */}
-          <div className="mb-6 border rounded-md p-4">
+          {/* <div className="mb-6 border rounded-md p-4">
             <h4 className="text-lg font-semibold text-gray-800 mb-3">Remaining Materials in Original Order</h4>
             <div className="grid grid-cols-1 gap-2">
               {remainingMaterials.map((material, index) => (
@@ -528,10 +513,10 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 </div>
               ))}
             </div>
-          </div>
+          </div> */}
 
           {/* Comment Section */}
-          <div className="mb-6">
+          {/* <div className="mb-6">
             <label className="block text-sm font-semibold text-gray-700 mb-1">
               Comment
             </label>
@@ -544,11 +529,40 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               placeholder="Add any additional comments here..."
               disabled={isLoading}
             />
+          </div> */}
+
+
+
+
+
+          <div className="mb-6 bg-gray-50 p-4 rounded-md border">
+            <h4 className="text-lg font-semibold text-gray-800 mb-3">Order Value Summary</h4>
+            <div className="flex justify-between items-center p-3 bg-white rounded-md shadow-sm">
+              <div className="flex-1 text-center border-r">
+                <div className="text-sm font-medium text-gray-600">Total Order Value</div>
+                  
+                <div className="text-lg font-bold text-gray-800">{originalMaterials[0]?.grand_total}</div>
+              </div>
+              <div className="flex-1 text-center border-r">
+                <div className="text-sm font-medium text-gray-600">Current Order Value</div>
+                <div className="flex justify-center items-baseline gap-2">
+
+                  <span className="text-lg font-bold text-gray-800">{materialItems?.reduce((total, item) => total + (item.pricePerWp * item.quantity), 0).toFixed(2)}</span>
+                </div>
+              </div>
+              <div className="flex-1 text-center">
+                <div className="text-sm font-medium text-gray-600">Pending Order Value</div>
+                <div className="flex justify-center items-baseline gap-2">
+
+                  <span className="text-lg font-bold text-gray-800">{originalMaterials[0]?.grand_total - materialItems?.reduce((total, item) => total + (item.pricePerWp * item.quantity), 0)}</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Action Buttons */}
           <div className="flex justify-end space-x-4 pt-4">
-            <button 
+            <button
               type="button"
               onClick={onClose}
               className="px-6 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
@@ -556,36 +570,14 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
             >
               Cancel
             </button>
-            <button 
+            <button
               type="submit"
               className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:bg-blue-400 disabled:cursor-not-allowed"
-              disabled={isLoading || materialItems.some(item => !item.materialCode || item.quantity <= 0)}
+              disabled={isLoading}
             >
               {isLoading ? 'Creating...' : 'Create Sub Order'}
             </button>
           </div>
-
-
-          
-<div className="mb-6 bg-gray-50 p-4 rounded-md border">
-  <h4 className="text-lg font-semibold text-gray-800 mb-3">Order Value Summary</h4>
-  <div className="grid grid-cols-3 gap-4 text-center">
-    <div className="p-3 bg-white rounded-md shadow-sm">
-      <div className="text-sm font-medium text-gray-600 mb-1">Total Order Value</div>
-      <div className="text-xl font-bold text-gray-800">¥30,00,000</div>
-    </div>
-    <div className="p-3 bg-white rounded-md shadow-sm">
-      <div className="text-sm font-medium text-gray-600 mb-1">Current Order Value</div>
-      <div className="text-lg font-semibold text-blue-600 mb-1">15</div>
-      <div className="text-md font-bold text-gray-800">¥10,00,000</div>
-    </div>
-    <div className="p-3 bg-white rounded-md shadow-sm">
-      <div className="text-sm font-medium text-gray-600 mb-1">Pending Order Value</div>
-      <div className="text-lg font-semibold text-amber-600 mb-1">35</div>
-      <div className="text-md font-bold text-gray-800">¥20,00,000</div>
-    </div>
-  </div>
-</div>
         </form>
       </div>
     </div>

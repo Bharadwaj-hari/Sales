@@ -28,16 +28,16 @@ export class OrderSplit {
   @Column({ type: 'jsonb', nullable: true }) 
   materials: Record<string, any>;
 
-@Column({ type: 'int', nullable: true })
-quantity?: number;
+  @Column({ type: 'int', nullable: true })
+  quantity?: number;
 
 
- @Column('decimal', { default: 0 })
-pricePerWp: number;
+  @Column('decimal', { default: 0 })
+   pricePerWp: number;
 
 
   @Column('decimal',{ default: 0 })
-  totalValue: number;
+   totalValue: number;
 
   @CreateDateColumn()
   createdAt: Date;

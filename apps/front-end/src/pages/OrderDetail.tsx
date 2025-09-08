@@ -6,6 +6,7 @@ import { useSalesStore } from "store/sales.store";
 import OrderSplitModal from "./OrderSplitModel";
 import SubOrdersDashboard from "./SubOrderList";
 import { getAccountInformation } from "../Service/sales.service";
+import ActivityTimeline, { ActivityItem } from "./activity";
 
 export default function OrderDetailsCard() {
   const [showModal, setShowModal] = useState(false);
@@ -30,7 +31,54 @@ export default function OrderDetailsCard() {
     fetchOrderDetails();
   }, [id]);
 
-
+const items: ActivityItem[] = [
+  {
+    id: 1,
+    at: "08/25/2025 02:30 PM",
+    user: { name: "Kavya Kadapatti", initials: "KK", color: "ring-emerald-500" },
+    kind: "created",
+    title: "created this",
+  },
+  {
+    id: 2,
+    at: "08/26/2025 09:46 AM",
+    user: { name: "Shashank K", initials: "SK", color: "ring-green-500" },
+    kind: "status",
+    title: "Status changed from New to In Progress",
+    meta: "Assignee set to darshan hegde",
+  },
+  {
+    id: 3,
+    at: "08/28/2025 09:49 AM",
+    user: { name: "darshan hegde", initials: "DH", color: "ring-sky-500" },
+    kind: "assignment",
+    title: "Assignee changed from darshan hegde to Bharadwaj Haribal",
+  },
+  {
+    id: 4,
+    at: "08/28/2025 11:21 AM",
+    user: { name: "darshan hegde", initials: "DH", color: "ring-sky-500" },
+    kind: "dates",
+    title: "Finish date set to 08/28/2025",
+    meta: "Start date set to 08/28/2025 • Duration set to 1 day",
+  },
+  {
+    id: 5,
+    at: "09/02/2025 10:32 AM",
+    user: { name: "darshan hegde", initials: "DH", color: "ring-sky-500" },
+    kind: "status",
+    title: "Status changed from In Progress to Closed",
+  },
+  {
+    id: 6,
+    at: "08/25/2025 03:10 PM",
+    user: { name: "Shashank K", initials: "SK", color: "ring-green-500" },
+    kind: "system",
+    body:
+      "Updated automatically by changing values within child work package ",
+    link: { href: "#1155", label: "#1155" },
+  },
+];
 
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id)
@@ -214,15 +262,18 @@ export default function OrderDetailsCard() {
               return {
                 materialCode: v.material_code,
                 quantity: v.quantity,
+                grand_total:orderData.grand_total
 
               }
             })}
 
             onClose={() => setShowModal(false)} isOpen={showModal} />}
+             
+              
         </div>
       </div>
 
-
+ <div className="flex justify-between py-1"><ActivityTimeline items={items} newestAtBottom  className="bg-white p-4"/></div>
     </div>
   );
 }
