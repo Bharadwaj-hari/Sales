@@ -71,7 +71,8 @@ const [masterOrderQuantity,setMasterOrderQuantity] = useState('');
 // Update local states when selectedApproval changes
 useEffect(() => {
   if (selectedApproval) {
-   // console.log("Selected approval data:", selectedApproval); // <-- log the full object
+    console.log("Selected approval data:", selectedApproval); // <-- log the full object
+    console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
 
     // Update states for all fields
     setStatus(selectedApproval.status || 'Pending');
@@ -88,11 +89,11 @@ useEffect(() => {
     setBgAmount(selectedApproval.bgAmount || '');
     setValidFrom(selectedApproval.validFrom || '');
     setValidTo(selectedApproval.validTo || '');
-    setOrderDate(selectedApproval.details.subOrder.orderDate);
-    setTotalValue(selectedApproval.details.subOrder.totalValue)
-    setQuantity(selectedApproval.details.subOrder.products[0].quantity);
-    setMasterOrderTotalValue(selectedApproval.details.masterOrder.totalValue);
-    setMasterOrderQuantity(selectedApproval.details.masterOrder.quantity);
+    setOrderDate(selectedApproval.details.order.orderDate);
+    setTotalValue(selectedApproval.details.order.totalValue)
+    setQuantity(selectedApproval.details.order.products[0].quantity);
+    setMasterOrderTotalValue(selectedApproval.details.order.totalValue);
+    setMasterOrderQuantity(selectedApproval.details.order.products[0].quantity);
     
   }
 }, [selectedApproval]);

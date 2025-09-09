@@ -1,11 +1,14 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 
 export class UploadDocumentDto {
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  orderSplitId: string;   // string UUID
+  orderSplitId?: string;   
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  userId: string;         // string UUID or alphanumeric
+  opportunityId?: string;  
+
+  @IsString()
+  userId: string;          
 }

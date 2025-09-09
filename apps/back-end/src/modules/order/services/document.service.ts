@@ -22,52 +22,53 @@ export class DocumentService {
   /**
    * Upload multiple files AND automatically extract invoice data
    */
-  async uploadFiles(
-    files: Express.Multer.File[],
-    uploadDto: UploadDocumentDto,
-  ): Promise<{ documents: Document[]; extractionResults: any[] }> {
-    const { orderSplitId, userId } = uploadDto;
+async uploadFiles(
+  files: Express.Multer.File[],
+  uploadDto: UploadDocumentDto,
+): Promise<{ documents: Document[]; extractionResults: any[] }> {
+  const { orderSplitId, opportunityId, userId } = uploadDto;
 
-    // Validate order split
-    const orderSplit = await this.orderSplitRepository.findOne({
-      where: { id: orderSplitId },
-    });
-    if (!orderSplit) {
-      throw new NotFoundException(`OrderSplit with ID ${orderSplitId} not found`);
-    }
+  let orderSplit: OrderSplit | null = null;
 
-    const uploadedDocs: Document[] = [];
 
-    for (const file of files) {
-      // Upload to storage
-      const fileKey = await this.storageService.uploadFile('orders', `${orderSplitId}`, file);
 
-      // Save document metadata in DB
-      const document = this.documentRepository.create({
-        fileName: file.originalname,
-        fileUrl: fileKey,
-        mimeType: file.mimetype,
-        size: file.size,
-        orderSplit,
-        userId,
-      });
-
-      uploadedDocs.push(await this.documentRepository.save(document));
-    }
-
-    // --- AUTOMATIC EXTRACTION ---
-    let extractionResults: any = null;
-    try {
-      extractionResults = await extractInvoiceDetails(files);
-      if (!extractionResults || !Array.isArray(extractionResults.data)) {
-        throw new BadRequestException('Extraction returned invalid data');
-      }
-    } catch (err) {
-      console.error('❌ Extraction failed:', err.message || err);
-    }
-
-    return { documents: uploadedDocs, extractionResults: extractionResults?.data || [] };
+  if (!orderSplitId && !opportunityId) {
+    throw new BadRequestException('Either orderSplitId or opportunityId must be provided');
   }
+
+  const uploadedDocs: Document[] = [];
+
+  for (const file of files) {
+    const storagePath = orderSplitId ? `${orderSplitId}` : `opportunity_${opportunityId}`;
+    const fileKey = await this.storageService.uploadFile('orders', storagePath, file);
+
+    const document = this.documentRepository.create({
+      fileName: file.originalname,
+      fileUrl: fileKey,
+      mimeType: file.mimetype,
+      size: file.size,
+      orderSplit,
+      opportunityId: opportunityId || null,
+      userId,
+    });
+
+    uploadedDocs.push(await this.documentRepository.save(document));
+  }
+
+  // --- AUTOMATIC EXTRACTION ---
+  let extractionResults: any = null;
+  try {
+    extractionResults = await extractInvoiceDetails(files);
+    if (!extractionResults || !Array.isArray(extractionResults.data)) {
+      throw new BadRequestException('Extraction returned invalid data');
+    }
+  } catch (err) {
+    console.error('❌ Extraction failed:', err.message || err);
+  }
+
+  return { documents: uploadedDocs, extractionResults: extractionResults?.data || [] };
+}
+
 
   /**
    * Fetch documents with signed URLs

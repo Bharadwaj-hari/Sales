@@ -21,6 +21,9 @@ export class Document {
   @ManyToOne(() => OrderSplit, (orderSplit) => orderSplit.documents, { onDelete: 'CASCADE' })
   orderSplit: OrderSplit;
 
+  @Column({ nullable: true })
+  opportunityId: string;
+
   @CreateDateColumn()
   uploadedAt: Date;
 

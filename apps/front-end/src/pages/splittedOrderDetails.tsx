@@ -125,6 +125,11 @@ export default function SubOrderFullDetails() {
   
   const [subOrderData, setSubOrderData] = useState<SubOrderData | null>(null);
   const [editData, setEditData] = useState<SubOrderData | null>(null);
+  const [originalTotal, setOriginalTotal] = useState<number | null>(null);
+const [lineItemChanged, setLineItemChanged] = useState(false);
+const [totalValueChanged, setTotalValueChanged] = useState(false);
+
+
 
 
   const navigate=useNavigate()
@@ -166,24 +171,73 @@ export default function SubOrderFullDetails() {
   // Handle edit button click
   const handleEdit = () => {
     setEditData(subOrderData);
+    setOriginalTotal(subOrderData?.subOrder.totalValue || 0);
     setIsEditing(true);
   };
 
+  console.log('subOrderData',subOrderData);
+
   // Handle save button click
-  const handleSave = () => {
-    if (editData) {
-      setSubOrderData(editData);
-      setIsEditing(false);
-      toast.success("Changes saved successfully!");
+const handleSave = async () => {
+  if (editData) {
+    if (lineItemChanged && totalValueChanged) {
+      toast.warn("⚠️ Only one type of request (Line Item OR Price Change) can be sent at a time.");
+      return;
     }
-  };
+
+    setSubOrderData(editData);
+    setIsEditing(false);
+
+    let requestType: string | null = null;
+
+    if (totalValueChanged) {
+      requestType = "PRICE CHANGE";
+    }
+    if (lineItemChanged) {
+      requestType = "LINE ITEM";
+    }
+
+    if (requestType) {
+      try {
+        await sendApprovalRequest({
+          orderSplitId,
+          requestType,
+          requestedBy: user.id,
+          status: "Pending",
+          customer: editData.subOrder.customer,
+          orderAmount: editData.subOrder.totalValue.toString(),
+          orderId: editData.subOrder.id,
+          details: editData,
+        });
+        toast.success(`${requestType} approval request sent successfully!`);
+      } catch (error: any) {
+        toast.error(error.response?.data?.message || "Failed to send approval request");
+      }
+    }
+
+    // reset
+    setLineItemChanged(false);
+    setTotalValueChanged(false);
+    setOriginalTotal(null);
+
+    toast.success("Changes saved successfully!");
+  }
+};
+
 
   // Handle cancel button click
-  const handleCancel = () => {
-    setEditData(subOrderData);
-    setIsEditing(false);
-    toast.info("Changes discarded");
-  };
+ // Handle cancel button click
+const handleCancel = () => {
+  setEditData(subOrderData);
+  setIsEditing(false);
+
+  // 🔑 Reset change flags
+  setLineItemChanged(false);
+  setTotalValueChanged(false);
+  setOriginalTotal(null);
+
+  toast.info("Changes discarded");
+};
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length || !orderSplitId || !user?.id) return;
@@ -223,45 +277,61 @@ export default function SubOrderFullDetails() {
     toast.success("Extracted data saved!");
   };
 
-  const handleSendRequestForApproval = async () => {
-    if (isEditingExtracted) {
-      handleExtractedSave();
-    }
+ const handleSendRequestForApproval = async () => {
+  if (isEditingExtracted) {
+    handleExtractedSave();
+  }
 
-    if (!orderSplitId || !user?.id || !subOrderData) {
-      toast.error("Missing order or user information");
-      return;
-    }
+  if (!orderSplitId || !user?.id || !subOrderData) {
+    toast.error("Missing order or user information");
+    return;
+  }
 
-    const details = {
-      subOrder: editData?.subOrder,
-      masterOrder: editData?.masterOrder,
-      delivery: editData?.delivery,
-      payment: editData?.payment,
-      extractedData: editExtractedData || extractedData || {},
-    };
-
-    try {
-      await sendApprovalRequest({
-        orderSplitId,
-        requestType: "PAYMENT",
-        requestedBy: user.id,
-        status: "Pending",
+  // Construct payload with only required fields
+  const payload = {
+    orderSplitId,
+    requestType: "PAYMENT",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: subOrderData.subOrder.customer,
+    orderAmount: subOrderData.subOrder.totalValue.toString(),
+    orderId: subOrderData.subOrder.id,
+    details: {
+      subOrder: {
         customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-        details,
-      });
-
-      toast.success("Approval request sent successfully!");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to send approval request");
-    }
+        orderDate: subOrderData.subOrder.orderDate,
+        totalValue: subOrderData.subOrder.totalValue,
+        quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+        expectedDeliveryDate: subOrderData.delivery.shipTo, // or use a proper field if exists
+      },
+      masterOrder: {
+        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+        customer: subOrderData.masterOrder.customer,
+        salesPerson: selectedOrder.opportunity?.owner?.name || "N/A",
+        totalValue: subOrderData.masterOrder.totalValue,
+        quantity: subOrderData.masterOrder.quantity,
+        crdd: subOrderData.masterOrder.orderDate, // or replace with proper CRDD field if exists
+      }
+    },
   };
+
+  try {
+    await sendApprovalRequest(payload);
+    toast.success("Approval request sent successfully!");
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || "Failed to send approval request");
+  }
+};
+
 
   const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
     setEditData(prev => {
       if (!prev) return prev;
+
+      if (section === 'subOrder' && field === 'totalValue') {
+  setTotalValueChanged(true);
+}
+
       
       if (section === 'subOrder' && field.startsWith('products.')) {
         const parts = field.split('.');
@@ -302,6 +372,7 @@ export default function SubOrderFullDetails() {
   };
 
   const handleAddLineItem = () => {
+      setLineItemChanged(true);
     setEditData(prev => {
       if (!prev) return prev;
       
@@ -333,6 +404,7 @@ export default function SubOrderFullDetails() {
   };
 
   const handleRemoveLineItem = (index: number) => {
+      setLineItemChanged(true);
     setEditData(prev => {
       if (!prev) return prev;
       
@@ -415,41 +487,31 @@ export default function SubOrderFullDetails() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-sm">
           <div>
             <div className="text-gray-500">Order ID</div>
-            <div>{subOrderData.subOrder.id}</div>
+            {/* <div>{subOrderData.subOrder.id}</div>*/ }  
           </div>
           <div>
             <div className="text-gray-500">Customer</div>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editData?.subOrder.customer || ""}
-                onChange={(e) => handleInputChange('subOrder', 'customer', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.subOrder.customer}</div>
-            )}
+             <div>{subOrderData.subOrder.customer}</div>
           </div>
           <div>
             <div className="text-gray-500">Order date</div>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editData?.subOrder.orderDate || ""}
-                onChange={(e) => handleInputChange('subOrder', 'orderDate', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.subOrder.orderDate}</div>
-            )}
+            <div>{subOrderData.subOrder.orderDate}</div>
           </div>
           <div>
             <div className="text-gray-500">Total Value</div>
             {isEditing ? (
-              <div>₹{editData?.subOrder.totalValue.toLocaleString("en-IN")}</div>
-            ) : (
-              <div>₹{subOrderData.subOrder.totalValue.toLocaleString("en-IN")}</div>
-            )}
+  <input
+    type="text"
+    value={editData?.subOrder.totalValue}
+    onChange={(e) => handleInputChange('subOrder', 'totalValue', e.target.value)}
+    disabled={lineItemChanged}
+    className={`border rounded p-1 w-full 
+      ${lineItemChanged ? "bg-gray-100 cursor-not-allowed" : ""}`}
+  />
+) : (
+  <div>₹{subOrderData.subOrder.totalValue}</div>
+)}
+
           </div>
         </div>
       </div>
@@ -459,18 +521,22 @@ export default function SubOrderFullDetails() {
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
           {isEditing && (
-            <button 
-              onClick={handleAddLineItem}
-              className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
-            >
-              Add Line Item
-            </button>
-          )}
+  <button 
+    onClick={handleAddLineItem}
+    disabled={totalValueChanged}
+    className={`px-3 py-1 text-sm border rounded 
+      ${totalValueChanged ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
+  >
+    Add Line Item
+  </button>
+)}
+
+        
         </div>
         
         {editData?.subOrder.products.map((product, index) => (
           <div key={index} className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm mb-4 p-3 border rounded-md">
-            <div onClick={() => navigateToBom(product.code as string)}>
+            <div>
               <div className="text-gray-500">Product Code</div>
               {isEditing ? (
                 <input
@@ -481,7 +547,7 @@ export default function SubOrderFullDetails() {
                   className="border rounded p-1 w-full"
                 />
               ) : (
-                <div className="text-blue-600 underline cursor-pointer">
+                <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code as string)}>
                   {product.code}
                 </div>
               )}
@@ -641,20 +707,12 @@ export default function SubOrderFullDetails() {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
           <div>
             <div className="text-gray-500">Payment Term</div>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editData?.payment.term || ""}
-                onChange={(e) => handleInputChange('payment', 'term', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.payment.term}</div>
-            )}
+              <div>{subOrderData.payment.term}</div> 
           </div>
           <div>
             <div className="text-gray-500">Billed To</div>
-            {isEditing ? (
+              <div>{subOrderData.payment.billedTo}</div>
+            {/*isEditing ? (
               <input
                 type="text"
                 value={editData?.payment.billedTo || ""}
@@ -663,11 +721,12 @@ export default function SubOrderFullDetails() {
               />
             ) : (
               <div>{subOrderData.payment.billedTo}</div>
-            )}
+            )*/}
           </div>
           <div>
             <div className="text-gray-500">Payment Type</div>
-            {isEditing ? (
+             <div>{subOrderData.payment.type}</div>
+            {/*isEditing ? (
               <input
                 type="text"
                 value={editData?.payment.type || ""}
@@ -676,11 +735,12 @@ export default function SubOrderFullDetails() {
               />
             ) : (
               <div>{subOrderData.payment.type}</div>
-            )}
+            )*/}
           </div>
           <div>
             <div className="text-gray-500">LC/BC Number</div>
-            {isEditing ? (
+             <div>{subOrderData.payment.lcNumber}</div>
+            {/*isEditing ? (
               <input
                 type="text"
                 value={editData?.payment.lcNumber || ""}
@@ -689,11 +749,12 @@ export default function SubOrderFullDetails() {
               />
             ) : (
               <div>{subOrderData.payment.lcNumber}</div>
-            )}
+            )*/}
           </div>
           <div>
             <div className="text-gray-500">Validity date</div>
-            {isEditing ? (
+             <div>{subOrderData.payment.validity}</div>
+            {/*isEditing ? (
               <input
                 type="text"
                 value={editData?.payment.validity || ""}
@@ -702,7 +763,7 @@ export default function SubOrderFullDetails() {
               />
             ) : (
               <div>{subOrderData.payment.validity}</div>
-            )}
+            )*/}
           </div>
         </div>
 
@@ -723,7 +784,10 @@ export default function SubOrderFullDetails() {
 
           <div className="flex justify-between py-1">
             <span className="font-medium text-gray-600">Received amount</span>
-            {isEditing ? (
+              <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
+                ₹{subOrderData.payment.received.toLocaleString("en-IN")}
+              </span>
+            {/*isEditing ? (
               <input
                 type="number"
                 value={editData?.payment.received || 0}
@@ -734,7 +798,7 @@ export default function SubOrderFullDetails() {
               <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
                 ₹{subOrderData.payment.received.toLocaleString("en-IN")}
               </span>
-            )}
+            )*/}
           </div>
 
           <div className="flex justify-between py-1">
