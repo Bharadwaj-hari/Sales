@@ -1,13 +1,20 @@
 import { useState, useEffect } from "react";
 import Stepper from "../components/common/Stepper/Stepper";
-import Comment from "../assets/Comment icon.png";
-import axios from "axios";
 import { toast } from "react-toastify";
 import { useAuthStore } from "../store/auth.store";
-import { api } from "../Service/api.service"; 
-import { useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
+import { useSalesStore } from "../store/sales.store";
+
+interface Product {
+  code: string;
+  name: string;
+  wattPeak: string;
+  quantity: number;
+  pricePerWp: number;
+  totalValue: number;
+}
 
 interface SubOrderData {
   subOrder: {
@@ -15,13 +22,7 @@ interface SubOrderData {
     customer: string;
     orderDate: string;
     totalValue: number;
-    product: {
-      code: string;
-      name: string;
-      wattPeak: string;
-      quantity: number;
-      pricePerWp: number;
-    };
+    products: Product[];
   };
   masterOrder: {
     id: string;
@@ -47,10 +48,71 @@ interface SubOrderData {
   };
 }
 
+function transformOrder(master: any, sub: any): SubOrderData {
+  // Get materials from subOrder or use lineItems from master
+  const materials = sub.materials || master.lineItems || [];
+  
+  // Transform materials into products
+  const products = materials.map((material: any) => {
+    const productCode = material?.materialCode || "200100093050";
+    const productName = material?.name || master.module_type || "M10";
+    const wattPeak = material?.wattPeak || (master.total_watt_peak_order ? `${master.total_watt_peak_order} kW` : "8134.16 kW");
+    
+    const quantity = material?.quantity || Number(material?.quantity) || 0;
+    const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || 0;
+    const totalValue = material?.totalValue || (quantity * pricePerWp);
+
+    return {
+      code: productCode,
+      name: productName,
+      wattPeak: wattPeak,
+      quantity: quantity,
+      pricePerWp: pricePerWp,
+      totalValue: totalValue
+    };
+  });
+
+  // Calculate total value of all products
+  const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
+
+  return {
+    subOrder: {
+      id: sub.id || "N/A",
+      customer: master.opportunity?.account?.account_name || "Shashank",
+      orderDate: master.document_date || "2025-08-26",
+      totalValue: totalValue,
+      products: products,
+    },
+    masterOrder: {
+      id: master.quote_Id || "2345619",
+      customer: master.opportunity?.account?.account_name || "Shashank",
+      orderDate: master.document_date || "2025-08-26",
+      product: `${master.module_type} (${products[0]?.code || "N/A"})`,
+      quantity: Number(master.lineItems?.[0]?.quantity) || 18878,
+      totalValue: Number(master.total_price) || 97609920,
+    },
+    delivery: {
+      incoterm: master.incoterms || "CIF",
+      shipFrom: sub.shipFrom || master.ship_from || "Kolkata",
+      shipTo: sub.shipTo || master.ship_to || "East India",
+    },
+    payment: {
+      term: sub.paymentTerm || master.payment_term_cost || "Z002",
+      billedTo: sub.billTo || master.opportunity?.account?.bill_to_name || "Darshan",
+      type: "LC", // Default value
+      lcNumber: "0997877657", // Default value
+      validity: "09/12/2025", // Default value
+      totalAmount: totalValue,
+      received: 0, // Default value
+    },
+  };
+}
+
 export default function SubOrderFullDetails() {
   const { uploadFile, uploading, extractedData } = useDocumentStore();
   const [isEditing, setIsEditing] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
+  const selectedOrder = useSalesStore((state) => state.orderSelected);
+  const getSalesOrderDetails = useSalesStore((state) => state.getDataPerOrder);
   const [isLoading, setIsLoading] = useState(false);
   const [showExtractedData, setShowExtractedData] = useState(false);
   const user = useAuthStore((state) => state.user);
@@ -58,51 +120,48 @@ export default function SubOrderFullDetails() {
   const [isEditingExtracted, setIsEditingExtracted] = useState(false);
   const [editExtractedData, setEditExtractedData] = useState<any>(null);
   const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
-  const [subOrderData, setSubOrderData] = useState<SubOrderData>({
-    subOrder: {
-      id: "00016509-1",
-      customer: "Adani Solar",
-      orderDate: "18/07/2025",
-      totalValue: 500000,
-      product: {
-        code: "098665",
-        name: "Hypersol",
-        wattPeak: "450 kW",
-        quantity: 19399,
-        pricePerWp: 600,
-      },
-    },
-    masterOrder: {
-      id: "00016509",
-      customer: "Adani Solar",
-      orderDate: "12/07/2025",
-      product: "Hypersol (098665)",
-      quantity: 19399,
-      totalValue: 3379419,
-    },
-    delivery: {
-      incoterm: "CIF",
-      shipFrom: "Chennai",
-      shipTo: "Jaipur",
-    },
-    payment: {
-      term: "Z002",
-      billedTo: "Adani Solar Jharkhand (00876)",
-      type: "LC",
-      lcNumber: "0997877657",
-      validity: "09/12/2025",
-      totalAmount: 6401670000,
-      received: 3401670000,
-    },
-  });
+  const location = useLocation();
+  const { splitId } = location.state || {};
+  
+  const [subOrderData, setSubOrderData] = useState<SubOrderData | null>(null);
+  const [editData, setEditData] = useState<SubOrderData | null>(null);
 
-  const [editData, setEditData] = useState<SubOrderData>(subOrderData);
+
+  const navigate=useNavigate()
+  const navigateToBom = (material_id: string) => {
+    navigate('/bom/' + material_id)
+
+  }
 
   useEffect(() => {
-  if (extractedData) {
-    setEditExtractedData(extractedData);
-  }
-}, [extractedData]);
+    const fetchOrderDetails = async () => {
+      if (selectedOrder) {
+        try {
+          setIsLoading(true);
+          await getSalesOrderDetails(selectedOrder.opportunity.opportunity_id);
+        } catch (error: any) {
+          toast.error(error.message);
+        } finally {
+          setIsLoading(false);
+        }
+      }
+    };
+    fetchOrderDetails();
+  }, []);
+
+  useEffect(() => {
+    if (selectedOrder && splitId) {
+      const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
+      
+      if (currentSubOrder) {
+        const output = transformOrder(selectedOrder, currentSubOrder);
+        setSubOrderData(output);
+        setEditData(output);
+      } else {
+        toast.error("No suborder found for the given splitId");
+      }
+    }
+  }, [selectedOrder, splitId]);
 
   // Handle edit button click
   const handleEdit = () => {
@@ -112,47 +171,18 @@ export default function SubOrderFullDetails() {
 
   // Handle save button click
   const handleSave = () => {
-    setSubOrderData(editData);
-    setIsEditing(false);
+    if (editData) {
+      setSubOrderData(editData);
+      setIsEditing(false);
+      toast.success("Changes saved successfully!");
+    }
   };
 
   // Handle cancel button click
   const handleCancel = () => {
     setEditData(subOrderData);
     setIsEditing(false);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setFile(e.target.files[0]);
-    }
-  };
-
-  // Handle input changes for editable fields
-  const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
-    setEditData(prev => {
-      if (section === 'subOrder' && field.startsWith('product.')) {
-        const productField = field.split('.')[1];
-        return {
-          ...prev,
-          subOrder: {
-            ...prev.subOrder,
-            product: {
-              ...prev.subOrder.product,
-              [productField]: value
-            }
-          }
-        };
-      }
-      
-      return {
-        ...prev,
-        [section]: {
-          ...prev[section],
-          [field]: value
-        }
-      };
-    });
+    toast.info("Changes discarded");
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -169,7 +199,12 @@ export default function SubOrderFullDetails() {
     }
   };
 
-  // Reset extracted data display when component mounts or when extractedData changes
+  useEffect(() => {
+    if (extractedData) {
+      setEditExtractedData(extractedData);
+    }
+  }, [extractedData]);
+
   useEffect(() => {
     if (!extractedData) {
       setShowExtractedData(false);
@@ -177,65 +212,157 @@ export default function SubOrderFullDetails() {
   }, [extractedData]);
 
   const handleExtractedChange = (field: string, value: string) => {
-  setEditExtractedData((prev: any) => ({
-    ...prev,
-    [field]: value,
-  }));
-};
-
-
-const handleExtractedSave = () => {
-  // API call or state update for saving extracted data
-  setIsEditingExtracted(false);
-  toast.success("Extracted data saved!");
-};
-
-const handleSendRequestForApproval = async () => {
-  if (isEditingExtracted) {
-    handleExtractedSave();
-  }
-
-  if (!orderSplitId || !user?.id) {
-    toast.error("Missing order or user information");
-    return;
-  }
-
-  const details = {
-    subOrder: editData.subOrder,
-    masterOrder: editData.masterOrder,
-    delivery: editData.delivery,
-    payment: editData.payment,
-    extractedData: editExtractedData || extractedData || {},
+    setEditExtractedData((prev: any) => ({
+      ...prev,
+      [field]: value,
+    }));
   };
 
-  try {
-    await sendApprovalRequest({
-      orderSplitId,
-      requestType: "PAYMENT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(),
-      orderId: subOrderData.subOrder.id,
-      details,
+  const handleExtractedSave = () => {
+    setIsEditingExtracted(false);
+    toast.success("Extracted data saved!");
+  };
+
+  const handleSendRequestForApproval = async () => {
+    if (isEditingExtracted) {
+      handleExtractedSave();
+    }
+
+    if (!orderSplitId || !user?.id || !subOrderData) {
+      toast.error("Missing order or user information");
+      return;
+    }
+
+    const details = {
+      subOrder: editData?.subOrder,
+      masterOrder: editData?.masterOrder,
+      delivery: editData?.delivery,
+      payment: editData?.payment,
+      extractedData: editExtractedData || extractedData || {},
+    };
+
+    try {
+      await sendApprovalRequest({
+        orderSplitId,
+        requestType: "PAYMENT",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: subOrderData.subOrder.customer,
+        orderAmount: subOrderData.subOrder.totalValue.toString(),
+        orderId: subOrderData.subOrder.id,
+        details,
+      });
+
+      toast.success("Approval request sent successfully!");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
+    }
+  };
+
+  const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
+    setEditData(prev => {
+      if (!prev) return prev;
+      
+      if (section === 'subOrder' && field.startsWith('products.')) {
+        const parts = field.split('.');
+        const productIndex = parseInt(parts[1]);
+        const productField = parts[2];
+        
+        const updatedProducts = [...prev.subOrder.products];
+        updatedProducts[productIndex] = {
+          ...updatedProducts[productIndex],
+          [productField]: value
+        };
+        
+        // Recalculate total value
+        const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
+        
+        return {
+          ...prev,
+          subOrder: {
+            ...prev.subOrder,
+            products: updatedProducts,
+            totalValue: totalValue
+          },
+          payment: {
+            ...prev.payment,
+            totalAmount: totalValue
+          }
+        };
+      }
+      
+      return {
+        ...prev,
+        [section]: {
+          ...prev[section],
+          [field]: value
+        }
+      };
     });
-
-    toast.success("Approval request sent successfully!");
-  } catch (error: any) {
-    toast.error(error.response?.data?.message || "Failed to send approval request");
-  }
-};
-
-
-  // Dummy extracted data from the image
-  const dummyExtractedData = {
-    paymentType: "LC",
-    lcNumber: "0997877657",
-    amount: "5000000",
-    pendingAmount: "+20,00,000",
-    dateOfIssue: "09/11/2025",
-    latestShipmentDate: "09/12/2025"
   };
+
+  const handleAddLineItem = () => {
+    setEditData(prev => {
+      if (!prev) return prev;
+      
+      const newProduct: Product = {
+        code: "NEW001",
+        name: "New Product",
+        wattPeak: "0 kW",
+        quantity: 0,
+        pricePerWp: 0,
+        totalValue: 0
+      };
+      
+      const updatedProducts = [...prev.subOrder.products, newProduct];
+      const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
+      console.log(updatedProducts)
+      return {
+        ...prev,
+        subOrder: {
+          ...prev.subOrder,
+          products: updatedProducts,
+          totalValue: totalValue
+        },
+        payment: {
+          ...prev.payment,
+          totalAmount: totalValue
+        }
+      };
+    });
+  };
+
+  const handleRemoveLineItem = (index: number) => {
+    setEditData(prev => {
+      if (!prev) return prev;
+      
+      const updatedProducts = [...prev.subOrder.products];
+      updatedProducts.splice(index, 1);
+      
+      const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
+      
+      return {
+        ...prev,
+        subOrder: {
+          ...prev.subOrder,
+          products: updatedProducts,
+          totalValue: totalValue
+        },
+        payment: {
+          ...prev.payment,
+          totalAmount: totalValue
+        }
+      };
+    });
+  };
+
+  if (isLoading) {
+    return <div className="p-6">Loading suborder details...</div>;
+  }
+
+  if (!subOrderData) {
+    return <div className="p-6">No suborder data available</div>;
+  }
 
   return (
     <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
@@ -281,12 +408,6 @@ const handleSendRequestForApproval = async () => {
                 >
                   Edit
                 </button>
-                <button className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
-                  Generate Performa Invoice
-                </button>
-                <button className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
-                  Create SO
-                </button>
               </>
             )}
           </div>
@@ -301,7 +422,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.subOrder.customer}
+                value={editData?.subOrder.customer || ""}
                 onChange={(e) => handleInputChange('subOrder', 'customer', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -314,7 +435,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.subOrder.orderDate}
+                value={editData?.subOrder.orderDate || ""}
                 onChange={(e) => handleInputChange('subOrder', 'orderDate', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -325,12 +446,7 @@ const handleSendRequestForApproval = async () => {
           <div>
             <div className="text-gray-500">Total Value</div>
             {isEditing ? (
-              <input
-                type="number"
-                value={editData.subOrder.totalValue}
-                onChange={(e) => handleInputChange('subOrder', 'totalValue', Number(e.target.value))}
-                className="border rounded p-1 w-full"
-              />
+              <div>₹{editData?.subOrder.totalValue.toLocaleString("en-IN")}</div>
             ) : (
               <div>₹{subOrderData.subOrder.totalValue.toLocaleString("en-IN")}</div>
             )}
@@ -342,72 +458,103 @@ const handleSendRequestForApproval = async () => {
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
-          <button className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
-            Add Line Item
-          </button>
+          {isEditing && (
+            <button 
+              onClick={handleAddLineItem}
+              className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
+            >
+              Add Line Item
+            </button>
+          )}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">Product Code</div>
-            <div className="text-blue-600 underline cursor-pointer">
-              {subOrderData.subOrder.product.code}
+        
+        {editData?.subOrder.products.map((product, index) => (
+          <div key={index} className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm mb-4 p-3 border rounded-md">
+            <div onClick={() => navigateToBom(product.code as string)}>
+              <div className="text-gray-500">Product Code</div>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={product.code}
+                  
+                  onChange={(e) => handleInputChange('subOrder', `products.${index}.code`, e.target.value)}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div className="text-blue-600 underline cursor-pointer">
+                  {product.code}
+                </div>
+              )}
             </div>
-            <div className="text-xs italic text-blue-400">
-              Click here to view BOM details
+            <div>
+              <div className="text-gray-500">Product Name</div>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={product.name}
+                  onChange={(e) => handleInputChange('subOrder', `products.${index}.name`, e.target.value)}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div>{product.name}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-gray-500">Watt Peak</div>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={product.wattPeak}
+                  onChange={(e) => handleInputChange('subOrder', `products.${index}.wattPeak`, e.target.value)}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div>{product.wattPeak}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-gray-500">Quantity</div>
+              {isEditing ? (
+                <input
+                  type="number"
+                  value={product.quantity}
+                  onChange={(e) => handleInputChange('subOrder', `products.${index}.quantity`, Number(e.target.value))}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div>{product.quantity}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-gray-500">Price Per Wp</div>
+              {isEditing ? (
+                <input
+                  type="number"
+                  value={product.pricePerWp}
+                  onChange={(e) => handleInputChange('subOrder', `products.${index}.pricePerWp`, Number(e.target.value))}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div>{product.pricePerWp}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-gray-500">Total Value</div>
+              <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
+              {isEditing && (
+                <button 
+                  onClick={() => handleRemoveLineItem(index)}
+                  className="mt-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
+                >
+                  Remove
+                </button>
+              )}
             </div>
           </div>
-          <div>
-            <div className="text-gray-500">Product Name</div>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editData.subOrder.product.name}
-                onChange={(e) => handleInputChange('subOrder', 'product.name', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.subOrder.product.name}</div>
-            )}
-          </div>
-          <div>
-            <div className="text-gray-500">Watt Peak</div>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editData.subOrder.product.wattPeak}
-                onChange={(e) => handleInputChange('subOrder', 'product.wattPeak', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.subOrder.product.wattPeak}</div>
-            )}
-          </div>
-          <div>
-            <div className="text-gray-500">Quantity</div>
-            {isEditing ? (
-              <input
-                type="number"
-                value={editData.subOrder.product.quantity}
-                onChange={(e) => handleInputChange('subOrder', 'product.quantity', Number(e.target.value))}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.subOrder.product.quantity}</div>
-            )}
-          </div>
-          <div>
-            <div className="text-gray-500">Sales Price Per Wp</div>
-            {isEditing ? (
-              <input
-                type="number"
-                value={editData.subOrder.product.pricePerWp}
-                onChange={(e) => handleInputChange('subOrder', 'product.pricePerWp', Number(e.target.value))}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.subOrder.product.pricePerWp}</div>
-            )}
-          </div>
+        ))}
+        
+        <div className="text-xs italic text-blue-400 mt-2">
+          Click on product code to view BOM details
         </div>
       </div>
 
@@ -451,7 +598,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.delivery.incoterm}
+                value={editData?.delivery.incoterm || ""}
                 onChange={(e) => handleInputChange('delivery', 'incoterm', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -464,7 +611,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.delivery.shipFrom}
+                value={editData?.delivery.shipFrom || ""}
                 onChange={(e) => handleInputChange('delivery', 'shipFrom', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -477,7 +624,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.delivery.shipTo}
+                value={editData?.delivery.shipTo || ""}
                 onChange={(e) => handleInputChange('delivery', 'shipTo', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -497,7 +644,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.payment.term}
+                value={editData?.payment.term || ""}
                 onChange={(e) => handleInputChange('payment', 'term', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -510,7 +657,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.payment.billedTo}
+                value={editData?.payment.billedTo || ""}
                 onChange={(e) => handleInputChange('payment', 'billedTo', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -523,7 +670,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.payment.type}
+                value={editData?.payment.type || ""}
                 onChange={(e) => handleInputChange('payment', 'type', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -536,7 +683,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.payment.lcNumber}
+                value={editData?.payment.lcNumber || ""}
                 onChange={(e) => handleInputChange('payment', 'lcNumber', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -549,7 +696,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="text"
-                value={editData.payment.validity}
+                value={editData?.payment.validity || ""}
                 onChange={(e) => handleInputChange('payment', 'validity', e.target.value)}
                 className="border rounded p-1 w-full"
               />
@@ -564,12 +711,9 @@ const handleSendRequestForApproval = async () => {
           <div className="flex justify-between py-1">
             <span className="font-medium text-gray-600">Total order amount</span>
             {isEditing ? (
-              <input
-                type="number"
-                value={editData.payment.totalAmount}
-                onChange={(e) => handleInputChange('payment', 'totalAmount', Number(e.target.value))}
-                className="border rounded p-1 w-40 text-right"
-              />
+              <span className="font-bold text-gray-900 text-lg">
+                ₹{editData?.payment.totalAmount.toLocaleString("en-IN")}
+              </span>
             ) : (
               <span className="font-bold text-gray-900 text-lg">
                 ₹{subOrderData.payment.totalAmount.toLocaleString("en-IN")}
@@ -582,7 +726,7 @@ const handleSendRequestForApproval = async () => {
             {isEditing ? (
               <input
                 type="number"
-                value={editData.payment.received}
+                value={editData?.payment.received || 0}
                 onChange={(e) => handleInputChange('payment', 'received', Number(e.target.value))}
                 className="border rounded p-1 w-40 text-right"
               />
@@ -604,7 +748,7 @@ const handleSendRequestForApproval = async () => {
 
           <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
 
-          <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-150 h-32 flex flex-col items-center justify-center">
+          <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-[80%] h-32 flex flex-col items-center justify-center">
             <input
               type="file"
               className="hidden"
@@ -621,154 +765,139 @@ const handleSendRequestForApproval = async () => {
             <p className="text-gray-500 mt-2">Or drag & drop your document</p>
           </div>
 
-     
-{showExtractedData && extractedData && (
-  <div className="mt-6 bg-white p-4 rounded shadow-sm">
-    <div className="flex justify-between items-center mb-4">
-      <h3 className="font-medium text-blue-800">Extracted Data</h3>
+          {showExtractedData && extractedData && (
+            <div className="mt-6 bg-white p-4 rounded shadow-sm">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-medium text-blue-800">Extracted Data</h3>
 
-      {isEditingExtracted ? (
-        <div className="flex gap-2">
-          <button
-            onClick={handleExtractedSave}
-            className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
-          >
-            Save Extracted Data
-          </button>
-          <button
-            onClick={() => setIsEditingExtracted(false)}
-            className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-          >
-            Cancel
-          </button>
-        </div>
-      ) : (
-        <div className="flex gap-2">
-          <button
-            onClick={() => setIsEditingExtracted(true)}
-            className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-          >
-            Edit
-          </button>
-          <button
-            onClick={handleSendRequestForApproval}
-            className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-          >
-            Send Request for Approval
-          </button>
-        </div>
-      )}
-    </div>
+                {isEditingExtracted ? (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleExtractedSave}
+                      className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
+                    >
+                      Save Extracted Data
+                    </button>
+                    <button
+                      onClick={() => setIsEditingExtracted(false)}
+                      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setIsEditingExtracted(true)}
+                      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={handleSendRequestForApproval}
+                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+                    >
+                      Send Request for Approval
+                    </button>
+                  </div>
+                )}
+              </div>
 
-    {/* Data grid (same as before) */}
-    <div className="flex gap-8 text-sm">
-      {/* Left side */}
-      <div className="flex-1 space-y-3">
-        {/* Payment Type */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-500 font-medium">Payment Type</span>
-          {isEditingExtracted ? (
-            <input
-              type="text"
-              value={editExtractedData?.paymentType || ""}
-              onChange={(e) => handleExtractedChange("paymentType", e.target.value)}
-              className="border rounded p-1 w-40 text-right"
-            />
-          ) : (
-            <span>{extractedData.paymentType}</span>
+              <div className="flex gap-8 text-sm">
+                <div className="flex-1 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Payment Type</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="text"
+                        value={editExtractedData?.paymentType || ""}
+                        onChange={(e) => handleExtractedChange("paymentType", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData.paymentType}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">LC Number</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="text"
+                        value={editExtractedData?.lcNumber || ""}
+                        onChange={(e) => handleExtractedChange("lcNumber", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData.lcNumber}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Date of Issue</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="date"
+                        value={editExtractedData?.dateOfIssue || ""}
+                        onChange={(e) => handleExtractedChange("dateOfIssue", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData.dateOfIssue}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="w-px bg-gray-300"></div>
+
+                <div className="flex-1 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Amount</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="number"
+                        value={editExtractedData?.amount || ""}
+                        onChange={(e) => handleExtractedChange("amount", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>₹{extractedData.amount}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Latest Shipment Date</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="date"
+                        value={editExtractedData?.latestShipmentDate || ""}
+                        onChange={(e) => handleExtractedChange("latestShipmentDate", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData.latestShipmentDate}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Pending Amount</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="number"
+                        value={editExtractedData?.pendingAmount || ""}
+                        onChange={(e) => handleExtractedChange("pendingAmount", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span className="font-semibold text-red-500">
+                        ₹{extractedData.pendingAmount}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
-        </div>
-
-        {/* LC Number */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-500 font-medium">LC Number</span>
-          {isEditingExtracted ? (
-            <input
-              type="text"
-              value={editExtractedData?.lcNumber || ""}
-              onChange={(e) => handleExtractedChange("lcNumber", e.target.value)}
-              className="border rounded p-1 w-40 text-right"
-            />
-          ) : (
-            <span>{extractedData.lcNumber}</span>
-          )}
-        </div>
-
-        {/* Date of Issue */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-500 font-medium">Date of Issue</span>
-          {isEditingExtracted ? (
-            <input
-              type="date"
-              value={editExtractedData?.dateOfIssue || ""}
-              onChange={(e) => handleExtractedChange("dateOfIssue", e.target.value)}
-              className="border rounded p-1 w-40 text-right"
-            />
-          ) : (
-            <span>{extractedData.dateOfIssue}</span>
-          )}
-        </div>
-      </div>
-
-      {/* Divider */}
-      <div className="w-px bg-gray-300"></div>
-
-      {/* Right side */}
-      <div className="flex-1 space-y-3">
-        {/* Amount */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-500 font-medium">Amount</span>
-          {isEditingExtracted ? (
-            <input
-              type="number"
-              value={editExtractedData?.amount || ""}
-              onChange={(e) => handleExtractedChange("amount", e.target.value)}
-              className="border rounded p-1 w-40 text-right"
-            />
-          ) : (
-            <span>₹{extractedData.amount}</span>
-          )}
-        </div>
-
-        {/* Latest Shipment Date */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-500 font-medium">Latest Shipment Date</span>
-          {isEditingExtracted ? (
-            <input
-              type="date"
-              value={editExtractedData?.latestShipmentDate || ""}
-              onChange={(e) => handleExtractedChange("latestShipmentDate", e.target.value)}
-              className="border rounded p-1 w-40 text-right"
-            />
-          ) : (
-            <span>{extractedData.latestShipmentDate}</span>
-          )}
-        </div>
-
-        {/* Pending Amount */}
-        <div className="flex justify-between items-center">
-          <span className="text-gray-500 font-medium">Pending Amount</span>
-          {isEditingExtracted ? (
-            <input
-              type="number"
-              value={editExtractedData?.pendingAmount || ""}
-              onChange={(e) => handleExtractedChange("pendingAmount", e.target.value)}
-              className="border rounded p-1 w-40 text-right"
-            />
-          ) : (
-            <span className="font-semibold text-red-500">
-              ₹{extractedData.pendingAmount}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  </div>
-)}
-
-
-
-
         </div>
       </div>
 
@@ -776,11 +905,8 @@ const handleSendRequestForApproval = async () => {
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-blue-800 mb-4">Activity</h3>
         
-        {/* Activity Items */}
         <div className="space-y-1">
-          {/* Activity Item 1 */}
           <div className="flex items-start justify-between gap-3 relative">
-            {/* Vertical line connector */}
             <div className="absolute left-4 top-8 w-0.5 h-8 bg-gray-300"></div>
             <div className="flex items-start gap-3 flex-1">
               <div className="relative">
@@ -795,9 +921,7 @@ const handleSendRequestForApproval = async () => {
             <div className="text-xs text-gray-500 whitespace-nowrap">On 12/09/2025 • 48h ago</div>
           </div>
 
-          {/* Activity Item 2 */}
           <div className="flex items-start justify-between gap-3 relative">
-            {/* Vertical line connector */}
             <div className="absolute left-4 top-8 w-0.5 h-8 bg-gray-300"></div>
             <div className="flex items-start gap-3 flex-1">
               <div className="relative">
@@ -812,7 +936,6 @@ const handleSendRequestForApproval = async () => {
             <div className="text-xs text-gray-500 whitespace-nowrap">On 12/09/2025 • 48h ago</div>
           </div>
 
-          {/* Activity Item 3 */}
           <div className="flex items-start justify-between gap-3 relative">
             <div className="flex items-start gap-3 flex-1">
               <div className="relative">
@@ -828,7 +951,6 @@ const handleSendRequestForApproval = async () => {
           </div>
         </div>
 
-        {/* Comment Input */}
         <div className="mt-6 pt-4 border-t border-gray-200">
           <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
           <div className="flex gap-2">
@@ -843,16 +965,9 @@ const handleSendRequestForApproval = async () => {
           </div>
         </div>
 
-        {/* Sort Option */}
-        <div className="mt-4 flex justify-end">
-          <div className="text-xs text-gray-500 flex items-center gap-1">
-            <span>Newest on top</span>
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </div>
-        </div>
-      </div>
+       </div>
+
+      
     </div>
   );
 }
