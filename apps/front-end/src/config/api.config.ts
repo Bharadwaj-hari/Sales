@@ -3,6 +3,7 @@ const AUTH_BASE_URL = '/auth'
 const USER_BASE_URL = '/users'
 const CONFIGURATION_BASE_URL = '/configuration'
 const SALES_BASE_URL="/sales"
+const ACTIVITY_BASE_URL = "/activities";
 
 export const AUTH_API_ENDPOINTS = {
 
@@ -50,6 +51,26 @@ export const  SALES_API={
       GET_ORDERS: SALES_BASE_URL,
       GET_BOM_DETAILS: SALES_BASE_URL+'/bom/',
       GET_ORDER_DETAILS: SALES_BASE_URL+'/order/',
-      SPLIT_ORDER:SALES_BASE_URL+'/order/split'
+      SPLIT_ORDER:SALES_BASE_URL+'/order/split',
+      GET_ACCOUNT_INFORMATION:SALES_BASE_URL+'/order/account/',
+      GET_PAYMENT_TERMS:SALES_BASE_URL+'/order/getPaymentTerms/'
 
 }
+
+
+const APPROVAL_BASE_URL = '/approvals';
+
+export const APPROVAL_API_ENDPOINTS = {
+  GET_APPROVALS: `${APPROVAL_BASE_URL}`,
+GET_APPROVAL_BY_ID: (id: string) => `/approvals/request/${id}`,
+  UPDATE_STATUS: (id: string, status: string) => `${APPROVAL_BASE_URL}/${id}/${status}`,
+   CREATE_APPROVAL: `${APPROVAL_BASE_URL}`,
+};
+
+
+export const ACTIVITY_API_ENDPOINTS = {
+  CREATE_ACTIVITY: `${ACTIVITY_BASE_URL}`, 
+  GET_ACTIVITIES: `${ACTIVITY_BASE_URL}`,  
+  GET_ACTIVITIES_BY_RELATION: (relationId: string) =>
+    `${ACTIVITY_BASE_URL}/relation/${relationId}`, 
+};

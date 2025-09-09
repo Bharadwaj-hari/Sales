@@ -1,13 +1,16 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn,  PrimaryColumn,Column, CreateDateColumn, ManyToOne, OneToMany } from 'typeorm';
 import { Quote } from './quote.entity';
+import { Approval } from './approval.entity';
+import { PaymentDetails } from './paymentDetails.entity';
+import { Document } from './document.entity';
 
 
 @Entity()
 export class OrderSplit {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @PrimaryColumn({ type: 'varchar' })
+  id: string; // <-- string type
 
-  @ManyToOne(() => Quote, Quote => Quote.splitOrders)
+  @ManyToOne(() => Quote, quote => quote.splitOrders)
   originalOrder: Quote;
 
   @Column()
@@ -22,16 +25,16 @@ export class OrderSplit {
   @Column()
   paymentTerm: string;
 
-  @Column()
-  materialCode: string;
+  @Column({ type: 'jsonb', nullable: true }) 
+  materials: Record<string, any>;
 
-  @Column('decimal')
-  quantity: number;
+  @Column({ type: 'int', nullable: true })
+  quantity?: number;
 
-  @Column('decimal')
+  @Column('decimal', { default: 0 })
   pricePerWp: number;
 
-  @Column('decimal')
+  @Column('decimal', { default: 0 })
   totalValue: number;
 
   @CreateDateColumn()
@@ -40,6 +43,12 @@ export class OrderSplit {
   @Column({ default: true })
   isActive: boolean;
 
-  @Column({default:true})
-  comments:string;
+  @Column({ default: true })
+  comments: string;
+
+  @OneToMany(() => PaymentDetails, paymentDetails => paymentDetails.orderSplit, { cascade: true })
+  paymentDetails: PaymentDetails[];
+
+  @OneToMany(() => Document, document => document.orderSplit, { cascade: true })
+  documents: Document[];
 }

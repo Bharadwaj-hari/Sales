@@ -1,15 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
-const SubOrdersTable = ({subOrders}) => {
-  // Sub orders data
-//   const subOrders = [
-//     { soNumber: '00016509-1', totalQuantity: 50, paymentStatus: 'Paid', deliveryDate: '12/08/2025', status: '' },
-//     { soNumber: '00016509-2', totalQuantity: 50, paymentStatus: 'Payment Pending', deliveryDate: '•', status: '10/08/2025' },
-//     { soNumber: '00016509-3', totalQuantity: 50, paymentStatus: 'Partial Paid', deliveryDate: '09/08/2025', status: '' }
-//   ];
+const SubOrdersTable = ({ subOrders }) => {
+  const navigate = useNavigate();
 
-  // Function to determine payment status styling
-  const getPaymentStatusStyle = (status) => {
+  const getPaymentStatusStyle = (status: string) => {
     switch (status) {
       case 'Paid':
         return 'bg-green-100 text-green-800';
@@ -22,6 +17,12 @@ const SubOrdersTable = ({subOrders}) => {
     }
   };
 
+  const handleRowClick = (order: any) => {
+    navigate(`/details/${order.id}`, {
+      state: { splitId: order.id }, // pass split order ID
+    });
+  };
+
   return (
     <div className="bg-white p-4 rounded-md shadow-sm border border-gray-200">
       <h3 className="font-medium text-blue-800 mb-4 text-lg">Sub Orders</h3>
@@ -32,31 +33,45 @@ const SubOrdersTable = ({subOrders}) => {
             <tr className="bg-gray-50">
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SO Number</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Quantity</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment Status</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Delivery date</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment Term</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created Date</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {subOrders.map((order, index) => (
-              <tr key={index} className="hover:bg-gray-50">
-                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{order.soNumber||"-"}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{order.quantity}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-sm">
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getPaymentStatusStyle(order.paymentStatus)}`}>
-                    {/* {order.paymentStatus} */}
-                  </span>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
-                  {order.deliveryDate === '•' ? (
-                    <span className="text-gray-400">•</span>
-                  ) : (
-                    order.deliveryDate
-                  )}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{order.status}</td>
-              </tr>
-            ))}
+            {subOrders.map((order, index) => {
+              const totalQty = order.materials?.reduce(
+                (sum, m) => sum + (m.quantity || 0),
+                0
+              );
+              return (
+                <tr
+                  key={order.id || index}
+                  className="hover:bg-gray-50 cursor-pointer"
+                  onClick={() => handleRowClick(order)}
+                >
+                  <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                    {order.soNumber || order.id?.slice(0, 8) || "-"}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                    {totalQty || "-"}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-sm">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getPaymentStatusStyle(order.paymentTerm)}`}
+                    >
+                      {order.paymentTerm || "—"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                    {new Date(order.createdAt).toLocaleDateString("en-IN")}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                    {order.isActive ? "Active" : "Inactive"}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

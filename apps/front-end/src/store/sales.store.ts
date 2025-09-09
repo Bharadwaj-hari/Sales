@@ -1,105 +1,125 @@
-import { toast } from 'react-toastify';
-import { orderSplitService } from 'Service/order-split.service';
-import { getOrderDetails, getSalesData, SalesQueryParams, SalesResponse } from '../Service/sales.service';
+import { toast } from "react-toastify";
+import { orderSplitService } from "Service/order-split.service";
+import {
+  getOrderDetails,
+  getSalesData,
+  SalesQueryParams,
+  SalesResponse,
+} from "../Service/sales.service";
 
-import { create } from 'zustand';
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+
 interface SalesState {
   data: SalesResponse | null;
   loading: boolean;
   error: string | null;
   filters: SalesQueryParams;
   statusOptions: string[];
-  orderSelected:any|null;
-  
+  orderSelected: any | null;
+
   // Actions
   fetchSalesData: (params?: Partial<SalesQueryParams>) => Promise<void>;
   fetchStatusOptions: () => Promise<void>;
   updateFilters: (filters: Partial<SalesQueryParams>) => void;
   resetFilters: () => void;
-  getDataPerOrder:(orderId:string)=>Promise<void>
-  splitOrder:(order:any)=>Promise<void>
+  getDataPerOrder: (orderId: string) => Promise<void>;
+  splitOrder: (order: any) => Promise<any>;
 }
 
 const initialFilters: SalesQueryParams = {
   page: 1,
   limit: 10,
-  sortBy: 'orderDate',
-  order: 'DESC',
-  search: '',
-  startDate: '',
-  endDate: '',
-  status: '',
+  sortBy: "orderDate",
+  order: "DESC",
+  search: "",
+  startDate: "",
+  endDate: "",
+  status: "",
 };
 
-export const useSalesStore = create<SalesState>((set, get) => ({
-  data: null,
-  loading: false,
-  error: null,
-  filters: initialFilters,
-  statusOptions: [],
-  orderSelected:null,
+export const useSalesStore = create<SalesState>()(
+  persist(
+    (set, get) => ({
+      data: null,
+      loading: false,
+      error: null,
+      filters: initialFilters,
+      statusOptions: [],
+      orderSelected: null,
 
-  fetchSalesData: async (params = {}) => {
-    try {
-      set({ loading: true, error: null });
-      
-      const currentFilters = get().filters;
-      const mergedFilters = { ...currentFilters, ...params };
-      
-      // Update filters with new values
-      set({ filters: mergedFilters });
-    
-      const response = await getSalesData(mergedFilters);
-      set({ data: response.data, loading: false });
-    } catch (error) {
-      set({ 
-        error: error instanceof Error ? error.message : 'Failed to fetch sales data',
-        loading: false 
-      });
+      fetchSalesData: async (params = {}) => {
+        try {
+          set({ loading: true, error: null });
+
+          const currentFilters = get().filters;
+          const mergedFilters = { ...currentFilters, ...params };
+
+          // Update filters with new values
+          set({ filters: mergedFilters });
+
+          const response = await getSalesData(mergedFilters);
+          set({ data: response.data, loading: false });
+        } catch (error: any) {
+          set({
+            error:
+              error instanceof Error
+                ? error.message
+                : "Failed to fetch sales data",
+            loading: false,
+          });
+        }
+      },
+
+      fetchStatusOptions: async () => {
+        try {
+          const options = ["Success", "Failed", "Pending"];
+          set({ statusOptions: options });
+        } catch (error) {
+          console.error("Failed to fetch status options:", error);
+        }
+      },
+
+      updateFilters: (newFilters) => {
+        const currentFilters = get().filters;
+        const updatedFilters = { ...currentFilters, ...newFilters, page: 1 }; // Reset to page 1 when filters change
+
+        set({ filters: updatedFilters });
+        get().fetchSalesData(updatedFilters);
+      },
+
+      getDataPerOrder: async (orderId: string) => {
+        try {
+          let orderSelected = await getOrderDetails(orderId);
+          set({ orderSelected: orderSelected.data });
+        } catch (error: any) {
+          console.log(error);
+          toast.error(error.message);
+        }
+      },
+
+      resetFilters: () => {
+        set({ filters: initialFilters });
+        get().fetchSalesData(initialFilters);
+      },
+
+      splitOrder: async (order: any) => {
+        try {
+          let d = await orderSplitService({ ...order });
+          return d;
+        } catch (error: any) {
+          toast.error(error.message);
+        }
+      },
+    }),
+    {
+      name: "sales-store", // storage key
+      storage: createJSONStorage(() => sessionStorage), // 🔹 use sessionStorage
+      partialize: (state) => ({
+        filters: state.filters,
+        data:state.data,
+        orderSelected: state.orderSelected,
+      }), // only persist what you want
     }
-  },
-
-  fetchStatusOptions: async () => {
-    try {
-      const options = ['Success', 'Failed', 'Pending'];
-      set({ statusOptions: options });
-    } catch (error) {
-      console.error('Failed to fetch status options:', error);
-    }
-  },
-
-  updateFilters: (newFilters) => {
-    const currentFilters = get().filters;
-    const updatedFilters = { ...currentFilters, ...newFilters, page: 1 }; // Reset to page 1 when filters change
-    
-    set({ filters: updatedFilters });
-    get().fetchSalesData(updatedFilters);
-  },
-
-  getDataPerOrder:async(orderId: string)=> {
-    try {
-        let orderSelected=await getOrderDetails(orderId)
-        set({ orderSelected: orderSelected.data }); 
-    } catch (error) {
-        console.log(error);
-      toast.error(error.message);
-    }
-  },
-
-  resetFilters: () => {
-    set({ filters: initialFilters });
-    get().fetchSalesData(initialFilters);
-  },
-
-
-  splitOrder:async(order:any)=>{
-        
-    try {
-        let d=await orderSplitService({...order});
-        toast.success("Order Split Successfully waiting For Approval");
-    } catch (error) {
-      toast.error(error.message);
-    }
-  }
-
-}));
+  )
+);
