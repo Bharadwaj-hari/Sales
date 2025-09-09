@@ -25,8 +25,10 @@ const SubOrdersTable = ({subOrders}) => {
 
   const navigate=useNavigate();
 
-  const handleRowClick = (soNumber=1) => {
-    navigate(`/details/${soNumber}`);
+  const handleRowClick = (order) => {
+    navigate(`/details/${order.id}`,{
+      state: { splitId:order.id }, // ✅ state passed
+    });
   };
 
   return (
@@ -46,7 +48,7 @@ const SubOrdersTable = ({subOrders}) => {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {subOrders.map((order, index) => (
-              <tr key={index} className="hover:bg-gray-50" onClick={(e) => {handleRowClick(order.soNumber)}}>
+              <tr key={index} className="hover:bg-gray-50" onClick={(e) => {handleRowClick(order)}}>
                 <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{order.soNumber||"-"}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{order.quantity}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-sm">

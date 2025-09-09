@@ -10,6 +10,8 @@ import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
 import { getBomData } from 'src/util/extended/Material/api.bom';
 import { SalesQueryDto } from '../dto/sales-query.dto';
 import { getCustomerData, getPaymentTerm } from 'src/util/extended/User/api.user';
+import { EditQuotationHeaderDto, EditQuotationItemDto, EditQuotationPartnerDto } from '../dto/edit.so.dto';
+import { editHeader, editItemQuantitySAP, editShipToPartySAP } from 'src/util/extended/SalesOrder/api.editSo';
 
 
 @Injectable()
@@ -88,7 +90,7 @@ export class SalesService {
   }
 
  // sales.service.ts
-async getSalesTableData(queryDto: SalesQueryDto) {
+  async getSalesTableData(queryDto: SalesQueryDto) {
     const {
       page = 1,
       limit = 10,
@@ -213,7 +215,7 @@ async getDataPerOrder(orderId:string){
 
 
 
-async getDataOfUserFromSap(opportunityId:string){
+ async getDataOfUserFromSap(opportunityId:string){
 
     let account=await this.quoteRepository.findOne({
         where: { opportunity: {opportunity_id:opportunityId} },
@@ -229,9 +231,22 @@ async getDataOfUserFromSap(opportunityId:string){
 
 }
 
-async getPaymentTerms(paymentTerm:string){
+  async getPaymentTerms(paymentTerm:string){
       return getPaymentTerm(paymentTerm)
-}
+   }
+
+
+  async editOrderItem(dto: EditQuotationItemDto) {
+    return await editItemQuantitySAP(dto)
+  }
+
+  async editHeaderItem(dto: EditQuotationHeaderDto) {
+    return await editHeader(dto)
+  }
+
+  async editShiptoParty(dto: EditQuotationPartnerDto) {
+    return await editShipToPartySAP(dto)
+  }
 
 
 }
