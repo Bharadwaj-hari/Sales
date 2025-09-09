@@ -90,7 +90,7 @@ useEffect(() => {
     setValidTo(selectedApproval.validTo || '');
     setOrderDate(selectedApproval.details.subOrder.orderDate);
     setTotalValue(selectedApproval.details.subOrder.totalValue)
-    setQuantity(selectedApproval.details.subOrder.product.quantity);
+    setQuantity(selectedApproval.details.subOrder.products[0].quantity);
     setMasterOrderTotalValue(selectedApproval.details.masterOrder.totalValue);
     setMasterOrderQuantity(selectedApproval.details.masterOrder.quantity);
     

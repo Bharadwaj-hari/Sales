@@ -90,7 +90,7 @@ export class SalesService {
   }
 
  // sales.service.ts
-async getSalesTableData(queryDto: SalesQueryDto) {
+  async getSalesTableData(queryDto: SalesQueryDto) {
     const {
       page = 1,
       limit = 10,

@@ -87,6 +87,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
         totalValue: 0
       }
     })
+
+    console.log(materials)
     setMaterialItems(materials);
 
   }, [originalMaterials])
@@ -145,7 +147,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       document.addEventListener('keydown', handleEscape);
       document.body.style.overflow = 'hidden';
       // Reset materials when modal opens
-      setMaterialItems([{ materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
+      // setMaterialItems([{ materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
       setRemainingMaterials(originalMaterials);
     }
 
@@ -264,9 +266,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       // Prepare the request data
       const requestData = {
         ...formData,
-        materials: materialItems.filter(
-          (item) => item.materialCode && item.quantity > 0
-        ),
+        materials: materialItems,
       };
 
     const newSplitOrder = await splitOrder(requestData);
@@ -444,7 +444,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
                 <div className="col-span-3">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Quantity
+                    Quantity 
+                    (in MW)
                   </label>
                   <input
                     type="number"
@@ -457,11 +458,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     max={item.materialCode ? getAvailableQuantity(item.materialCode) + item.quantity : undefined}
                     disabled={isLoading}
                   />
-                  {item.materialCode && (
+                  {/* {item.materialCode && (
                     <p className="text-xs text-gray-500 mt-1">
                       Available: {getAvailableQuantity(item.materialCode) + item.quantity}
                     </p>
-                  )}
+                  )} */}
                 </div>
 
                 <div className="col-span-2">
@@ -536,7 +537,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
 
 
-          <div className="mb-6 bg-gray-50 p-4 rounded-md border">
+          {/* <div className="mb-6 bg-gray-50 p-4 rounded-md border">
             <h4 className="text-lg font-semibold text-gray-800 mb-3">Order Value Summary</h4>
             <div className="flex justify-between items-center p-3 bg-white rounded-md shadow-sm">
               <div className="flex-1 text-center border-r">
@@ -559,7 +560,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 </div>
               </div>
             </div>
-          </div>
+          </div> */}
 
           {/* Action Buttons */}
           <div className="flex justify-end space-x-4 pt-4">
