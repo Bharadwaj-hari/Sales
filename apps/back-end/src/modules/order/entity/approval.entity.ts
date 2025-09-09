@@ -8,8 +8,13 @@ export class Approval {
  @PrimaryColumn()
   requestId: number;
 
-  @Column()
-  orderSplitId: string;
+ @Column({ nullable: true })
+orderSplitId: string;
+
+@Column({ nullable: true })
+opportunityId: string;
+
+
 
   @Column({ type: 'varchar', length: 100 })
   requestType: string;

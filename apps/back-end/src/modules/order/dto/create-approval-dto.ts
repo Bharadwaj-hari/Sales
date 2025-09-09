@@ -2,9 +2,13 @@
 import { IsString, IsOptional, IsUUID, IsIn ,IsNotEmpty,IsObject} from 'class-validator';
 
 export class CreateApprovalDto {
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  orderSplitId: string;
+  orderSplitId?: string;
+
+  @IsOptional()
+  @IsString()
+  opportunityId?: string;
 
   @IsNotEmpty()
   @IsString()
