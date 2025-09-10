@@ -392,8 +392,8 @@ const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!prev) return prev;
       
       const newProduct: Product = {
-        code: "NEW001",
-        name: "New Product",
+        code: "",
+        name: "",
         wattPeak: "0 Wp",
         quantity: 0,
         pricePerWp: 0,
