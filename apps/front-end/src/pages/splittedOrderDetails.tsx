@@ -122,6 +122,8 @@ export default function SubOrderFullDetails() {
   const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
   const location = useLocation();
   const { splitId } = location.state || {};
+
+  console.log(splitId)
   
   const [subOrderData, setSubOrderData] = useState<SubOrderData | null>(null);
   const [editData, setEditData] = useState<SubOrderData | null>(null);
@@ -163,7 +165,7 @@ const [totalValueChanged, setTotalValueChanged] = useState(false);
         setSubOrderData(output);
         setEditData(output);
       } else {
-        toast.error("No suborder found for the given splitId");
+        // toast.error("No suborder found for the given splitId");
       }
     }
   }, [selectedOrder, splitId]);
@@ -486,7 +488,7 @@ const handleCancel = () => {
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-sm">
           <div>
-            <div className="text-gray-500">Order ID</div>
+            <div className="text-gray-500">So Number</div>
             {/* <div>{subOrderData.subOrder.id}</div>*/ }  
           </div>
           <div>
