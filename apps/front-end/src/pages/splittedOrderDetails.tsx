@@ -916,7 +916,7 @@ export default function SubOrderFullDetails() {
         </div>
       </div>
 
-      {/* Comment Input */}
+      {/* Comment Input 
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-blue-800 mb-4">Activity</h3>
         
@@ -979,7 +979,7 @@ export default function SubOrderFullDetails() {
             </button>
           </div>
         </div>
-      </div>
+      </div>*/}
     </div>
   );
 }
