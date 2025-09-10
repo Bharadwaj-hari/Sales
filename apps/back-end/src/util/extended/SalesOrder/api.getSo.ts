@@ -64,7 +64,7 @@ export async function authGetCSRFToken(quationNumber): Promise<{ csrfToken: stri
 export async function getSoDetails(soNumber:string){
       let url=process.env.SAP_API+"/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder"+"('"+soNumber+"')";
       let response= await fetch(url,{
-        mathod:'GET'
+        method:'GET'
       })
       if(response.ok && response.status==200){
               return response.json();

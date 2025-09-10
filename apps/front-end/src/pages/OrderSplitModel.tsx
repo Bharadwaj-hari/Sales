@@ -646,7 +646,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
                 <div className="col-span-3">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Quantity (in MW)
+                    Quantity 
                   </label>
                   <input
                     type="number"
@@ -659,9 +659,9 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     max={getAvailableQuantity(item.materialCode) + item.quantity}
                     disabled={isLoading}
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  {/* <p className="text-xs text-gray-500 mt-1">
                     Available: {getAvailableQuantity(item.materialCode) + item.quantity} MW
-                  </p>
+                  </p> */}
                 </div>
 
                 <div className="col-span-2">
