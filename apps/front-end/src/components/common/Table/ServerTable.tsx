@@ -124,7 +124,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                   {columns.map((column) => (
                     <td
                       key={column.id}
-                      className={`px-6 py-4 whitespace-nowrap text-sm text-gray-900 ${getAlignmentClass(
+                      className={`px-6 py-4 whitespace-nowrap hover:cursor-pointer text-sm text-gray-900 ${getAlignmentClass(
                         column.align
                       )}`}
                       onClick={()=>{
