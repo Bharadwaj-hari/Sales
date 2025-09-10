@@ -55,6 +55,8 @@ function transformOrder(master: any): OrderData {
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
     const totalValue = quantity * pricePerWp;
+  
+
 
     return {
       code: productCode,
@@ -108,6 +110,7 @@ export default function OrderDetailsCard() {
   const [isEditingExtracted, setIsEditingExtracted] = useState(false);
   const [editExtractedData, setEditExtractedData] = useState<any>(null);
   const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
+   const [approvalRequested, setApprovalRequested] = useState(false);
   
   const [orderDataTransformed, setOrderDataTransformed] = useState<OrderData | null>(null);
   const [editData, setEditData] = useState<OrderData | null>(null);
@@ -305,40 +308,41 @@ const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     toast.success("Extracted data saved!");
   };
 
-  const handleSendRequestForApproval = async () => {
-    if (isEditingExtracted) {
-      handleExtractedSave();
-    }
+const handleSendRequestForApproval = async () => {
+  if (isEditingExtracted) {
+    handleExtractedSave();
+  }
 
-    if (!id || !user?.id || !orderDataTransformed) {
-      toast.error("Missing order or user information");
-      return;
-    }
+  if (!id || !user?.id || !orderDataTransformed) {
+    toast.error("Missing order or user information");
+    return;
+  }
 
-    const details = {
-      order: editData?.order,
-      delivery: editData?.delivery,
-      payment: editData?.payment,
-      extractedData: editExtractedData || extractedData || {},
-    };
-
-    try {
-      await sendApprovalRequest({
-       opportunityId: orderData.opportunity.opportunity_id, 
-        requestType: "PAYMENT",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: orderDataTransformed.order.customer,
-        orderAmount: orderDataTransformed.order.totalValue.toString(),
-        orderId: orderDataTransformed.order.id,
-        details,
-      });
-
-      toast.success("Approval request sent successfully!");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to send approval request");
-    }
+  const details = {
+    order: editData?.order,
+    delivery: editData?.delivery,
+    payment: editData?.payment,
+    extractedData: editExtractedData || extractedData || {},
   };
+
+  try {
+    await sendApprovalRequest({
+      opportunityId: orderData.opportunity.opportunity_id, 
+      requestType: "PAYMENT",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: orderDataTransformed.order.customer,
+      orderAmount: orderDataTransformed.order.totalValue.toString(),
+      orderId: orderDataTransformed.order.id,
+      details,
+    });
+
+    setApprovalRequested(true); // ✅ Hide buttons, show confirmation
+    toast.success("Approval request sent successfully!");
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || "Failed to send approval request");
+  }
+};
 
   const handleInputChange = (section: keyof OrderData, field: string, value: any) => {
     setEditData(prev => {
@@ -820,20 +824,29 @@ const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setIsEditingExtracted(true)}
-                      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={handleSendRequestForApproval}
-                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-                    >
-                      Send Request for Approval
-                    </button>
-                  </div>
+                <div className="flex gap-2 mt-4">
+  {approvalRequested ? (
+    <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center">
+      ✅ Approval request has been sent successfully and is pending review.
+    </div>
+  ) : (
+    <>
+      <button
+        onClick={handleSendRequestForApproval}
+        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+      >
+        Send Request for Approval
+      </button>
+      <button
+        onClick={() => setShowExtractedData(false)}
+        className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
+      >
+        Cancel
+      </button>
+    </>
+  )}
+</div>
+
                 )}
               </div>
 
