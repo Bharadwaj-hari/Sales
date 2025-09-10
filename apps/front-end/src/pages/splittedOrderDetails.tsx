@@ -122,22 +122,19 @@ export default function SubOrderFullDetails() {
   const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
   const location = useLocation();
   const { splitId } = location.state || {};
+  const [approvalRequested, setApprovalRequested] = useState(false);
 
   console.log(splitId)
   
   const [subOrderData, setSubOrderData] = useState<SubOrderData | null>(null);
   const [editData, setEditData] = useState<SubOrderData | null>(null);
   const [originalTotal, setOriginalTotal] = useState<number | null>(null);
-const [lineItemChanged, setLineItemChanged] = useState(false);
-const [totalValueChanged, setTotalValueChanged] = useState(false);
-
-
-
+  const [lineItemChanged, setLineItemChanged] = useState(false);
+  const [totalValueChanged, setTotalValueChanged] = useState(false);
 
   const navigate=useNavigate()
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id)
-
   }
 
   useEffect(() => {
@@ -180,66 +177,64 @@ const [totalValueChanged, setTotalValueChanged] = useState(false);
   console.log('subOrderData',subOrderData);
 
   // Handle save button click
-const handleSave = async () => {
-  if (editData) {
-    if (lineItemChanged && totalValueChanged) {
-      toast.warn("⚠️ Only one type of request (Line Item OR Price Change) can be sent at a time.");
-      return;
-    }
+  const handleSave = async () => {
+    if (editData) {
+      if (lineItemChanged && totalValueChanged) {
+        toast.warn("⚠️ Only one type of request (Line Item OR Price Change) can be sent at a time.");
+        return;
+      }
 
-    setSubOrderData(editData);
+      setSubOrderData(editData);
+      setIsEditing(false);
+
+      let requestType: string | null = null;
+
+      if (totalValueChanged) {
+        requestType = "PRICE CHANGE";
+      }
+      if (lineItemChanged) {
+        requestType = "LINE ITEM";
+      }
+
+      if (requestType) {
+        try {
+          await sendApprovalRequest({
+            orderSplitId,
+            requestType,
+            requestedBy: user.id,
+            status: "Pending",
+            customer: editData.subOrder.customer,
+            orderAmount: editData.subOrder.totalValue.toString(),
+            orderId: editData.subOrder.id,
+            details: editData,
+          });
+          toast.success(`${requestType} approval request sent successfully!`);
+        } catch (error: any) {
+          toast.error(error.response?.data?.message || "Failed to send approval request");
+        }
+      }
+
+      // reset
+      setLineItemChanged(false);
+      setTotalValueChanged(false);
+      setOriginalTotal(null);
+
+      toast.success("Changes saved successfully!");
+    }
+  };
+
+  // Handle cancel button click
+  const handleCancel = () => {
+    setEditData(subOrderData);
     setIsEditing(false);
 
-    let requestType: string | null = null;
-
-    if (totalValueChanged) {
-      requestType = "PRICE CHANGE";
-    }
-    if (lineItemChanged) {
-      requestType = "LINE ITEM";
-    }
-
-    if (requestType) {
-      try {
-        await sendApprovalRequest({
-          orderSplitId,
-          requestType,
-          requestedBy: user.id,
-          status: "Pending",
-          customer: editData.subOrder.customer,
-          orderAmount: editData.subOrder.totalValue.toString(),
-          orderId: editData.subOrder.id,
-          details: editData,
-        });
-        toast.success(`${requestType} approval request sent successfully!`);
-      } catch (error: any) {
-        toast.error(error.response?.data?.message || "Failed to send approval request");
-      }
-    }
-
-    // reset
+    // 🔑 Reset change flags
     setLineItemChanged(false);
     setTotalValueChanged(false);
     setOriginalTotal(null);
 
-    toast.success("Changes saved successfully!");
-  }
-};
-
-
-  // Handle cancel button click
- // Handle cancel button click
-const handleCancel = () => {
-  setEditData(subOrderData);
-  setIsEditing(false);
-
-  // 🔑 Reset change flags
-  setLineItemChanged(false);
-  setTotalValueChanged(false);
-  setOriginalTotal(null);
-
-  toast.info("Changes discarded");
-};
+    toast.info("Changes discarded");
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length || !orderSplitId || !user?.id) return;
@@ -279,61 +274,60 @@ const handleCancel = () => {
     toast.success("Extracted data saved!");
   };
 
- const handleSendRequestForApproval = async () => {
-  if (isEditingExtracted) {
-    handleExtractedSave();
-  }
+  const handleSendRequestForApproval = async () => {
+    if (isEditingExtracted) {
+      handleExtractedSave();
+    }
 
-  if (!orderSplitId || !user?.id || !subOrderData) {
-    toast.error("Missing order or user information");
-    return;
-  }
+    if (!orderSplitId || !user?.id || !subOrderData) {
+      toast.error("Missing order or user information");
+      return;
+    }
 
-  // Construct payload with only required fields
-  const payload = {
-    orderSplitId,
-    requestType: "PAYMENT",
-    requestedBy: user.id,
-    status: "Pending",
-    customer: subOrderData.subOrder.customer,
-    orderAmount: subOrderData.subOrder.totalValue.toString(),
-    orderId: subOrderData.subOrder.id,
-    details: {
-      subOrder: {
-        customer: subOrderData.subOrder.customer,
-        orderDate: subOrderData.subOrder.orderDate,
-        totalValue: subOrderData.subOrder.totalValue,
-        quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-        expectedDeliveryDate: subOrderData.delivery.shipTo, // or use a proper field if exists
+    // Construct payload with only required fields
+    const payload = {
+      orderSplitId,
+      requestType: "PAYMENT",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: {
+        subOrder: {
+          customer: subOrderData.subOrder.customer,
+          orderDate: subOrderData.subOrder.orderDate,
+          totalValue: subOrderData.subOrder.totalValue,
+          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+          expectedDeliveryDate: subOrderData.delivery.shipTo, // or use a proper field if exists
+        },
+        masterOrder: {
+          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+          customer: subOrderData.masterOrder.customer,
+          salesPerson: selectedOrder.opportunity?.owner?.name || "N/A",
+          totalValue: subOrderData.masterOrder.totalValue,
+          quantity: subOrderData.masterOrder.quantity,
+          crdd: subOrderData.masterOrder.orderDate, // or replace with proper CRDD field if exists
+        }
       },
-      masterOrder: {
-        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-        customer: subOrderData.masterOrder.customer,
-        salesPerson: selectedOrder.opportunity?.owner?.name || "N/A",
-        totalValue: subOrderData.masterOrder.totalValue,
-        quantity: subOrderData.masterOrder.quantity,
-        crdd: subOrderData.masterOrder.orderDate, // or replace with proper CRDD field if exists
-      }
-    },
+    };
+
+    try {
+      await sendApprovalRequest(payload);
+      setApprovalRequested(true);
+      toast.success("Approval request sent successfully!");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
+    }
   };
-
-  try {
-    await sendApprovalRequest(payload);
-    toast.success("Approval request sent successfully!");
-  } catch (error: any) {
-    toast.error(error.response?.data?.message || "Failed to send approval request");
-  }
-};
-
 
   const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
     setEditData(prev => {
       if (!prev) return prev;
 
       if (section === 'subOrder' && field === 'totalValue') {
-  setTotalValueChanged(true);
-}
-
+        setTotalValueChanged(true);
+      }
       
       if (section === 'subOrder' && field.startsWith('products.')) {
         const parts = field.split('.');
@@ -374,7 +368,7 @@ const handleCancel = () => {
   };
 
   const handleAddLineItem = () => {
-      setLineItemChanged(true);
+    setLineItemChanged(true);
     setEditData(prev => {
       if (!prev) return prev;
       
@@ -406,7 +400,7 @@ const handleCancel = () => {
   };
 
   const handleRemoveLineItem = (index: number) => {
-      setLineItemChanged(true);
+    setLineItemChanged(true);
     setEditData(prev => {
       if (!prev) return prev;
       
@@ -502,18 +496,17 @@ const handleCancel = () => {
           <div>
             <div className="text-gray-500">Total Value</div>
             {isEditing ? (
-  <input
-    type="text"
-    value={editData?.subOrder.totalValue}
-    onChange={(e) => handleInputChange('subOrder', 'totalValue', e.target.value)}
-    disabled={lineItemChanged}
-    className={`border rounded p-1 w-full 
-      ${lineItemChanged ? "bg-gray-100 cursor-not-allowed" : ""}`}
-  />
-) : (
-  <div>₹{subOrderData.subOrder.totalValue}</div>
-)}
-
+              <input
+                type="text"
+                value={editData?.subOrder.totalValue}
+                onChange={(e) => handleInputChange('subOrder', 'totalValue', e.target.value)}
+                disabled={lineItemChanged}
+                className={`border rounded p-1 w-full 
+                  ${lineItemChanged ? "bg-gray-100 cursor-not-allowed" : ""}`}
+              />
+            ) : (
+              <div>₹{subOrderData.subOrder.totalValue}</div>
+            )}
           </div>
         </div>
       </div>
@@ -523,17 +516,15 @@ const handleCancel = () => {
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
           {isEditing && (
-  <button 
-    onClick={handleAddLineItem}
-    disabled={totalValueChanged}
-    className={`px-3 py-1 text-sm border rounded 
-      ${totalValueChanged ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
-  >
-    Add Line Item
-  </button>
-)}
-
-        
+            <button 
+              onClick={handleAddLineItem}
+              disabled={totalValueChanged}
+              className={`px-3 py-1 text-sm border rounded 
+                ${totalValueChanged ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
+            >
+              Add Line Item
+            </button>
+          )}
         </div>
         
         {editData?.subOrder.products.map((product, index) => (
@@ -714,58 +705,18 @@ const handleCancel = () => {
           <div>
             <div className="text-gray-500">Billed To</div>
               <div>{subOrderData.payment.billedTo}</div>
-            {/*isEditing ? (
-              <input
-                type="text"
-                value={editData?.payment.billedTo || ""}
-                onChange={(e) => handleInputChange('payment', 'billedTo', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.payment.billedTo}</div>
-            )*/}
           </div>
           <div>
             <div className="text-gray-500">Payment Type</div>
              <div>{subOrderData.payment.type}</div>
-            {/*isEditing ? (
-              <input
-                type="text"
-                value={editData?.payment.type || ""}
-                onChange={(e) => handleInputChange('payment', 'type', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.payment.type}</div>
-            )*/}
           </div>
           <div>
             <div className="text-gray-500">LC/BC Number</div>
              <div>{subOrderData.payment.lcNumber}</div>
-            {/*isEditing ? (
-              <input
-                type="text"
-                value={editData?.payment.lcNumber || ""}
-                onChange={(e) => handleInputChange('payment', 'lcNumber', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.payment.lcNumber}</div>
-            )*/}
           </div>
           <div>
             <div className="text-gray-500">Validity date</div>
              <div>{subOrderData.payment.validity}</div>
-            {/*isEditing ? (
-              <input
-                type="text"
-                value={editData?.payment.validity || ""}
-                onChange={(e) => handleInputChange('payment', 'validity', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.payment.validity}</div>
-            )*/}
           </div>
         </div>
 
@@ -789,18 +740,6 @@ const handleCancel = () => {
               <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
                 ₹{subOrderData.payment.received.toLocaleString("en-IN")}
               </span>
-            {/*isEditing ? (
-              <input
-                type="number"
-                value={editData?.payment.received || 0}
-                onChange={(e) => handleInputChange('payment', 'received', Number(e.target.value))}
-                className="border rounded p-1 w-40 text-right"
-              />
-            ) : (
-              <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
-                ₹{subOrderData.payment.received.toLocaleString("en-IN")}
-              </span>
-            )*/}
           </div>
 
           <div className="flex justify-between py-1">
@@ -852,22 +791,32 @@ const handleCancel = () => {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setIsEditingExtracted(true)}
-                      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={handleSendRequestForApproval}
-                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-                    >
-                      Send Request for Approval
-                    </button>
-                  </div>
+                  // FIXED: Only show buttons if approval hasn't been requested yet
+                  !approvalRequested && (
+                    <div className="flex gap-2 mt-4">
+                      <button
+                        onClick={handleSendRequestForApproval}
+                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+                      >
+                        Send Request for Approval
+                      </button>
+                      <button
+                        onClick={() => setShowExtractedData(false)}
+                        className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )
                 )}
               </div>
+
+              {/* Show success message if approval has been requested */}
+              {approvalRequested && (
+                <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center mb-4">
+                  ✅ Approval request has been sent successfully and is pending review.
+                </div>
+              )}
 
               <div className="flex gap-8 text-sm">
                 <div className="flex-1 space-y-3">
@@ -967,7 +916,7 @@ const handleCancel = () => {
         </div>
       </div>
 
-      {/* Comment Input */}
+      {/* Comment Input 
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-blue-800 mb-4">Activity</h3>
         
@@ -1030,10 +979,7 @@ const handleCancel = () => {
             </button>
           </div>
         </div>
-
-       </div>
-
-      
+      </div>*/}
     </div>
   );
 }
