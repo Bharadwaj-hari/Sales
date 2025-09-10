@@ -51,7 +51,7 @@ const SubOrdersTable = ({ subOrders }) => {
                   onClick={() => handleRowClick(order)}
                 >
                   <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                    { "-"}
+                    {order.soNumber || "-"}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
                     {totalQty || "-"}

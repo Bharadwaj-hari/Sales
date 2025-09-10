@@ -84,7 +84,7 @@ export function transformCustomerDataEnhanced(customerData: CustomerData[]) {
 
     // Create customer address object
     const customerAddress: CustomerAddress = {
-      value: customer.Sold_to_party,
+      value: customer.Sold_to_party.slice(3, customer.Sold_to_party.length),
       label: `${customer.Sold_to_party} - ${customer.Name}`,
       fullAddress: `${customer.Street}, ${customer.City}, ${customer.Country} - ${customer.Postal_Code}`,
       street: customer.Street,

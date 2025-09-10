@@ -123,7 +123,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
     "OrganizationDivision": "CD",
     "SalesGroup": "A01",
     "SalesOffice": "I001",
-    "SoldToParty": "00"+payload.SoldToParty,
+    "SoldToParty": payload.SoldToParty,
     "PurchaseOrderByShipToParty": payload.PurchaseOrderByShipToParty,
     "SDDocumentReason": "A01",
     "PurchaseOrderByCustomer": "TEST",
@@ -175,8 +175,9 @@ const SAP_BASE_URL = process.env.SAP_API ;
 
       
     }
-
-    return {success:true,response:response.status};
+    let responseD=await response.json();
+    
+    return {response:responseD};
   }
 
   

@@ -43,7 +43,7 @@ export class OrderSplitService {
       originalOrder,
     });
 
-    this.placeOrderFromRequest({
+    let {response}= await this.placeOrderFromRequest({
       originalOrderId,
       shipFrom:createOrderSplitDto.shipFrom,
       shipTo:createOrderSplitDto.shipTo,
@@ -52,7 +52,9 @@ export class OrderSplitService {
       materials:createOrderSplitDto.materials
     })
 
-    return await this.orderSplitRepository.save(orderSplit);
+     console.log(response)
+
+    return await this.orderSplitRepository.save({soNumber:response?.d.SalesOrder,...orderSplit});
   }
 
 
