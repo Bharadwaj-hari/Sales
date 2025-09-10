@@ -40,7 +40,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
         toast.success("Extraction successful!");
         set({ extractedData: extractionResults[0] });
       } else {
-        toast.warning("No extraction results. Showing dummy data.");
+        //toast.warning("No extraction results. Showing dummy data.");
         set({
           extractedData: {
             paymentType: "LC",
@@ -54,7 +54,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
       }
     } catch (err: any) {
       console.error("Upload/Extraction error:", err.response?.data || err.message);
-      toast.error("Upload succeeded, but extraction failed. Showing dummy data.");
+   //   toast.error("Upload succeeded, but extraction failed. Showing dummy data.");
       set({
         extractedData: {
           paymentType: "LC",

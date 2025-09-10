@@ -469,7 +469,7 @@ const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
               <>
                 <button 
                   onClick={handleSave}
-                  className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
+                  className="px-3 py-1 text-sm bg-[#0080F7] text-white rounded hover:bg-green-700"
                 >
                   Save
                 </button>
@@ -935,9 +935,9 @@ const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         </div>
       </div>
 
-      <div className="flex justify-between py-1">
+      {/*<div className="flex justify-between py-1">
         <ActivityTimeline items={items} newestAtBottom className="bg-white p-4"/>
-      </div>
+      </div>*/}
 
       {showModal && (
         <OrderSplitModal
