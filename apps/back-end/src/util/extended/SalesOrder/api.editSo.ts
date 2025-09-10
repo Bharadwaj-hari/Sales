@@ -66,7 +66,7 @@ export async function authGetCSRFToken(quationNumber): Promise<{ csrfToken: stri
   }
 }
 
-const SAP_BASE_URL = process.env.QUOTATION_API_SAP ;
+const SAP_BASE_URL = process.env.SAP_API ;
 
  async function makeSapRequest(url: string, method: string, payload: any,quationNumber:string): Promise<any>
   {
@@ -109,6 +109,12 @@ const SAP_BASE_URL = process.env.QUOTATION_API_SAP ;
     }
 
     return {success:true,response:response.status};
+  }
+
+
+  export function SapLineItemEdit(payload:any){
+            let url=SAP_BASE_URL+"sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrderItem"; 
+            return this.makeSapRequest(url,'POST',payload);
   }
 
   export async function editItemQuantitySAP(dto: EditQuotationItemDto) {

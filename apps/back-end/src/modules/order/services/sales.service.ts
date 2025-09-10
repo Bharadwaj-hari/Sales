@@ -222,7 +222,7 @@ async getDataPerOrder(orderId:string){
         relations: ['opportunity','opportunity.account'],
     });
 
-    if(!account){
+    if(account){
         return await getCustomerData('1000052'); 
     } else{
       return null;

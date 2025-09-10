@@ -5,6 +5,8 @@ import {
   IsOptional,
   ValidateNested,
   IsArray,
+  IsDateString,
+  IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -41,6 +43,44 @@ class MaterialDto {
   @IsNotEmpty()
   @IsNumber()
   totalValue: number;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
+class AdditionalDetailsDto {
+  @IsOptional()
+  @IsString()
+  requestedDeliveryDate?: string;
+
+  @IsOptional()
+  @IsString()
+  shippingCondition?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  completeDeliveryIsDefined?: boolean;
+
+  @IsOptional()
+  @IsString()
+  incotermsClassification?: string;
+
+  @IsOptional()
+  @IsString()
+  priceListType?: string;
+
+  @IsOptional()
+  @IsString()
+  salesGroup?: string;
+
+  @IsOptional()
+  @IsString()
+  salesOffice?: string;
+
+  @IsOptional()
+  @IsString()
+  sdDocumentReason?: string;
 }
 
 export class CreateOrderSplitDto {
@@ -71,7 +111,12 @@ export class CreateOrderSplitDto {
 
   @IsNotEmpty()
   @IsString()
-  originalOrderId: string; // 👈 should be string if you send `"2345619"`
+  originalOrderId: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AdditionalDetailsDto)
+  additionalDetails?: AdditionalDetailsDto;
 
   @IsOptional()
   @ValidateNested({ each: true })

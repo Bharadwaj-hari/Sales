@@ -126,7 +126,7 @@ export default function OrderDetailsCard() {
     const fetchOrderDetails = async () => {
       try {
         const response = await getAccountInformation(id.toString());
-        setAccount(response);
+        setAccount(response?.data);
       } catch (error) {
         console.error('Error fetching order details:', error);
       }
@@ -965,6 +965,7 @@ const handleSendRequestForApproval = async () => {
             };
           })}
           onClose={() => setShowModal(false)} 
+          accountInfo={account}
           isOpen={showModal} 
         />
       )}

@@ -18,6 +18,7 @@ interface Product {
 
 interface SubOrderData {
   subOrder: {
+    soNumber: string;
     id: string;
     customer: string;
     orderDate: string;
@@ -77,7 +78,7 @@ function transformOrder(master: any, sub: any): SubOrderData {
 
   return {
     subOrder: {
-      id: sub.id || "N/A",
+      id: sub.soNumber || "N/A",
       customer: master.opportunity?.account?.account_name || "Shashank",
       orderDate: master.document_date || "2025-08-26",
       totalValue: totalValue,
@@ -483,7 +484,7 @@ export default function SubOrderFullDetails() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-sm">
           <div>
             <div className="text-gray-500">So Number</div>
-            {/* <div>{subOrderData.subOrder.id}</div>*/ }  
+            <div>{subOrderData.subOrder.id || "-"}</div> 
           </div>
           <div>
             <div className="text-gray-500">Customer</div>

@@ -6,6 +6,7 @@ import { Quote } from '../entity/quote.entity';
 import { PaymentDetails } from '../entity/paymentDetails.entity';
 import { CreateOrderSplitDto } from '../dto/create-split.dto';
 import { v4 as uuidv4 } from 'uuid';
+import { createSaleSOrder } from 'src/util/extended/SalesOrder/api.createSo';
 
 @Injectable()
 export class OrderSplitService {
@@ -42,9 +43,73 @@ export class OrderSplitService {
       originalOrder,
     });
 
-    return await this.orderSplitRepository.save(orderSplit);
+    let {response}= await this.placeOrderFromRequest({
+      originalOrderId,
+      shipFrom:createOrderSplitDto.shipFrom,
+      shipTo:createOrderSplitDto.shipTo,
+      billTo:createOrderSplitDto.billTo,
+      paymentTerm:createOrderSplitDto.paymentTerm,
+      materials:createOrderSplitDto.materials
+    })
+
+     console.log(response)
+
+    return await this.orderSplitRepository.save({soNumber:response?.d.SalesOrder,...orderSplit});
   }
 
+
+ private async placeOrderFromRequest(reqBody: any) {
+  const {
+    originalOrderId,
+    shipFrom,
+    shipTo,
+    billTo,
+    paymentTerm,
+    comments,
+    materials,
+    additionalDetails
+  } = reqBody;
+
+  // Convert incoming materials into SAP format
+  const to_Item = materials.map((m) => ({
+    "Material": m.materialCode,
+    "RequestedQuantity": m.quantity.toString(),
+    "RequestedQuantityUnit": "EA",
+    "ProductionPlant": shipFrom || "1001",
+    "Amount": (m.quantity * m.pricePerWp).toString(),
+    "Currency": "INR",
+    "Description": m.description || ""
+  }));
+
+  // Build SAP payload with additional details
+  const payload = {
+    "SalesOrderType": "ZTES",
+    "SalesOrganization": "IN01",
+    "DistributionChannel": "DI",
+    "OrganizationDivision": "CD",
+    "SalesGroup": additionalDetails?.salesGroup || "A01",
+    "SalesOffice": additionalDetails?.salesOffice || "I001",
+    "SoldToParty": shipTo,
+    "PurchaseOrderByShipToParty": billTo,
+    "SDDocumentReason": additionalDetails?.sdDocumentReason || "A01",
+    "PurchaseOrderByCustomer": "TEST",
+    "CustomerPurchaseOrderDate": new Date().toISOString().split("T")[0],
+    "TransactionCurrency": "INR",
+    "PricingDate": new Date().toISOString().split("T")[0],
+    "RequestedDeliveryDate": additionalDetails?.requestedDeliveryDate || new Date().toISOString().split("T")[0],
+    "ShippingCondition": additionalDetails?.shippingCondition || "01",
+    "CompleteDeliveryIsDefined": additionalDetails?.completeDeliveryIsDefined || false,
+    "IncotermsClassification": additionalDetails?.incotermsClassification || "EXW",
+    "CustomerPaymentTerms": paymentTerm,
+    "PriceListType": additionalDetails?.priceListType || "01",
+    "to_Item": to_Item,
+    // 
+    
+    // "CustomerComment": comments || ""
+  };
+
+  return await createSaleSOrder(payload);
+}
   /**
    * Step 2: Attach payment details to a split order
    */

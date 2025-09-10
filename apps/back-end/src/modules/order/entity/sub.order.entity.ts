@@ -51,4 +51,7 @@ export class OrderSplit {
 
   @OneToMany(() => Document, document => document.orderSplit, { cascade: true })
   documents: Document[];
+
+  @Column({ nullable: true })
+  soNumber:string;
 }
