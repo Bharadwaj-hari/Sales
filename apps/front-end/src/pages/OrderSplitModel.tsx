@@ -48,7 +48,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     shipFrom: '',
     shipTo: '',
     billTo: '',
-    paymentTerm: '',
+    paymentTerm: 'Z001',
     comments: ' '
   });
   const navigate = useNavigate();
@@ -270,11 +270,13 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       };
 
     const newSplitOrder = await splitOrder(requestData);
-    console.log('newSplitOrder',newSplitOrder)
+    
     if (onSuccess) onSuccess();
-    onClose();
-
-      navigate(`/paymentDetails/${newSplitOrder.data.id}`);
+         onClose();
+         
+        navigate(`/details/${newSplitOrder.data.id}`, {
+                 state: { splitId: newSplitOrder.data.id }, // pass split order ID
+    });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create sub-order");
       console.error(err);
