@@ -40,7 +40,9 @@ export const useDocumentStore = create<DocumentState>((set) => ({
        // toast.success("Extraction successful!");
         set({ extractedData: extractionResults[0] });
       } else {
+
       //  toast.warning("No extraction results. Showing dummy data.");
+
         set({
           extractedData: {
             paymentType: "LC",
