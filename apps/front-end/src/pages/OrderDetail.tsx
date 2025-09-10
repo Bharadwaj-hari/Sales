@@ -123,7 +123,7 @@ export default function OrderDetailsCard() {
     const fetchOrderDetails = async () => {
       try {
         const response = await getAccountInformation(id.toString());
-        setAccount(response);
+        setAccount(response?.data);
       } catch (error) {
         console.error('Error fetching order details:', error);
       }
@@ -952,6 +952,7 @@ const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
             };
           })}
           onClose={() => setShowModal(false)} 
+          accountInfo={account}
           isOpen={showModal} 
         />
       )}
