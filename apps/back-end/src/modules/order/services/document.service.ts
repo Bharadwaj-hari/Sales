@@ -6,6 +6,7 @@ import { OrderSplit } from '../entity/sub.order.entity';
 import { UploadDocumentDto } from '../dto/upload.document.dto';
 import { StorageService } from 'src/util/file-upload/cloud-storage.service';
 import { extractInvoiceDetails } from 'src/util/extended/AI/extract.invoice';
+import { ApprovalService } from './approval.service';
 
 @Injectable()
 export class DocumentService {
@@ -17,6 +18,7 @@ export class DocumentService {
     private orderSplitRepository: Repository<OrderSplit>,
 
     private readonly storageService: StorageService,
+     private readonly approvalService: ApprovalService,
   ) {}
 
   /**
@@ -28,13 +30,14 @@ async uploadFiles(
 ): Promise<{ documents: Document[]; extractionResults: any[] }> {
   const { orderSplitId, opportunityId, userId } = uploadDto;
 
-  let orderSplit: OrderSplit | null = null;
-
-
-
   if (!orderSplitId && !opportunityId) {
     throw new BadRequestException('Either orderSplitId or opportunityId must be provided');
   }
+
+  // fetch OrderSplit if needed
+  const orderSplit = orderSplitId
+    ? await this.orderSplitRepository.findOne({ where: { id: orderSplitId } })
+    : null;
 
   const uploadedDocs: Document[] = [];
 
@@ -57,17 +60,29 @@ async uploadFiles(
 
   // --- AUTOMATIC EXTRACTION ---
   let extractionResults: any = null;
-  try {
-    extractionResults = await extractInvoiceDetails(files);
-    if (!extractionResults || !Array.isArray(extractionResults.data)) {
-      throw new BadRequestException('Extraction returned invalid data');
-    }
-  } catch (err) {
-    console.error('❌ Extraction failed:', err.message || err);
+  // in DocumentService.uploadFiles
+try {
+  extractionResults = await extractInvoiceDetails(files);
+
+  if (!extractionResults || !extractionResults.success) {
+    throw new BadRequestException('Extraction failed or returned invalid data');
   }
 
-  return { documents: uploadedDocs, extractionResults: extractionResults?.data || [] };
+  // attach extraction results to each uploaded doc
+  for (const doc of uploadedDocs) {
+    await this.documentRepository.update(
+      { id: doc.id },
+      { extractedData: extractionResults }
+    );
+  }
+} catch (err) {
+  console.error('❌ Extraction failed:', err.message || err);
 }
+
+
+  return { documents: uploadedDocs, extractionResults: extractionResults || {} };
+}
+
 
 
   /**
@@ -94,4 +109,26 @@ async uploadFiles(
   async getSignedUrl(path: string) {
     return await this.storageService.getSignedUrl(path);
   }
+
+async updateExtractedData(updateDto: any) {
+  const { documentId, ...extractedData } = updateDto;
+  console.log('updateExtractedData DTO:', updateDto);
+
+  const doc = await this.documentRepository.findOne({
+    where: { id: documentId },
+  });
+
+  if (!doc) {
+    throw new NotFoundException(`Document not found with id ${documentId}`);
+  }
+
+  doc.extractedData = {
+    ...(doc.extractedData || {}),
+    ...extractedData,
+  };
+
+  return await this.documentRepository.save(doc);
+}
+
+
 }

@@ -1,4 +1,4 @@
-import { Controller, Post, UseInterceptors, UploadedFiles, Body, Get, Param } from '@nestjs/common';
+import { Controller, Post, UseInterceptors, UploadedFiles, Body, Get, Param,Put } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { DocumentService } from '../services/document.service';
 import { UploadDocumentDto } from '../dto/upload.document.dto';
@@ -32,5 +32,10 @@ async getDocuments(@Param('orderSplitId') orderSplitId: string) { // string here
             return { "success": false, message: "Failed to get response" }
         }
     }
+
+  @Put('/extracted-data')
+  async updateExtractedData(@Body() updateDto: any) {
+    return await this.documentService.updateExtractedData(updateDto);
+  }
 
 }

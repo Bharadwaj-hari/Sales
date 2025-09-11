@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable ,  NotFoundException,InternalServerErrorException,} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Approval } from '../entity/approval.entity';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
+import { Document } from '../entity/document.entity';
+import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
 
 export interface ApprovalResponse {
   id: number;
@@ -25,6 +27,14 @@ export interface ApprovalResponse {
   paymentDate?: string;
   paymentDownloadUrl?: string; // For downloading uploaded file
    details?: any;
+   extractedData?:any;
+}
+
+interface LCData {
+  Lc_Number: string;
+  Lc_Amount: string;
+  Lc_currency: string;
+  Lc_expiry: string;
 }
 
 @Injectable()
@@ -34,19 +44,73 @@ export class ApprovalService {
     private approvalRepo: Repository<Approval>,
   ) {}
 
-  async createApproval(dto: CreateApprovalDto) {
-    const approval = this.approvalRepo.create(dto as any);
-    return this.approvalRepo.save(approval);
+async createApproval(dto: CreateApprovalDto) {
+  const approval = this.approvalRepo.create({
+    ...dto,
+    requestedBy: dto.requestedBy
+      ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
+      : undefined,
+  });
+
+  if (dto.orderSplitId) {
+    const docs = await this.approvalRepo.manager.find(Document, {
+      where: { orderSplit: { id: dto.orderSplitId } },
+      order: { uploadedAt: 'DESC' },
+    });
+
+    if (docs.length > 0) {
+      const latestDoc = docs[0];
+      approval.details = {
+        ...(approval.details || {}),
+        extractedData: latestDoc.extractedData || {},
+      };
+    }
   }
+
+  return this.approvalRepo.save(approval);
+}
+
 
   async getApprovalsForOrder(orderSplitId: string) {
     return this.approvalRepo.find({ where: { orderSplitId } });
   }
 
-  async updateStatus(requestId: number, status: 'APPROVED' | 'REJECTED') {
-    await this.approvalRepo.update({ requestId }, { status });
-    return this.approvalRepo.findOne({ where: { requestId } });
+// approval.service.ts
+async updateStatus(
+  requestId: number,
+  status: 'APPROVED' | 'REJECTED',
+  lcDataFromClient?: Partial<LCData> // Partial makes it optional from client
+) {
+  await this.approvalRepo.update({ requestId }, { status });
+  const approval = await this.approvalRepo.findOne({ where: { requestId } });
+
+  if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
+
+  try {
+    const salesOrder = (approval as any).salesOrderId;
+
+    // Build lcData with defaults for all required fields
+    const lcData: LCData = {
+      Lc_Number: lcDataFromClient?.Lc_Number || (approval as any).lcNumber || '',
+      Lc_Amount: lcDataFromClient?.Lc_Amount || (approval as any).lcAmount?.toString() || '0',
+      Lc_currency: lcDataFromClient?.Lc_currency || (approval as any).lcCurrency || 'USD',
+      Lc_expiry: lcDataFromClient?.Lc_expiry || (approval as any).lcExpiry || new Date().toISOString().split('T')[0],
+    };
+
+    if (status === 'APPROVED') {
+      const sapResponse = await updateSalesOrderLCStrictJSON(salesOrder, lcData);
+      console.log('SAP Update Response:', sapResponse);
+    } else {
+      console.log(`Skipping SAP update since status is ${status}`);
+    }
+  } catch (err) {
+    console.error('Error sending update to SAP:', err);
+    throw new InternalServerErrorException('Failed to update SAP Sales Order LC');
   }
+
+  return approval;
+}
+
 
 async getAllApprovals({
   page = 1,
@@ -77,7 +141,9 @@ async getAllApprovals({
       order?.paymentDetails?.[0]?.extractedData?.customerName ||
       'Unknown';
 
-    const orderId = (approval as any).orderId || '';
+  const orderId = (approval as any).orderId || '';
+  const payment = order?.paymentDetails?.[0];
+    const extracted = payment?.extractedData || {};
 
     const orderAmount =
       approval.orderAmount ||
@@ -85,25 +151,23 @@ async getAllApprovals({
         ? `¥${Number(order.totalValue).toLocaleString()}`
         : '¥0');
 
-    return {
-      id: approval.requestId,
-      orderId,
-      orderAmount,
-      customer: customerName,
-      requestType: approval.requestType,
-      requestedBy: approval.requestedBy?.email || 'Unknown', // ✅ safe access
-      requestedDate: approval.requestedDate
-        ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
-        : '',
-      status: statusMap[approval.status] ?? 'Pending',
-    };
-  });
-
   return {
-    approvals: formattedApprovals,
-    count,
+    id: approval.requestId,
+    orderId,
+    orderAmount,
+    customer: customerName,
+    requestType: approval.requestType,
+    requestedBy: approval.requestedBy?.email || 'Unknown', // ✅ safe access
+    requestedDate: approval.requestedDate
+      ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
+      : '',
+    status: statusMap[approval.status] ?? 'Pending',
+     details: approval.details || {},
+    paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
   };
-  
+});
+
+ return { approvals: formattedApprovals, count };
 }
 
 // src/modules/approval/services/approval.service.ts
@@ -174,6 +238,8 @@ async getAllApprovals({
     details: approval.details || {},
   };
 }
+
+
 
 
 }

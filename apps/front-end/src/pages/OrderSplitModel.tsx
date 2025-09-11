@@ -5,6 +5,7 @@ import { useSalesStore } from '../store/sales.store';
 import { getAccountInformation, getPaymentTerms } from '../Service/sales.service';
 import { useNavigate } from 'react-router-dom';
 import { debounce } from 'lodash';
+import { add } from '@dnd-kit/utilities';
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -118,7 +119,7 @@ const PlantCode=[
   }
 ]
 
-
+//
 const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   isOpen,
   onClose,
@@ -320,33 +321,39 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     }));
   };
 
+  console.log('additionalDetails',additionalDetails);
+
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError(null);
+  e.preventDefault();
+  setIsLoading(true);
+  setError(null);
 
-    try {
-      const requestData = {
-        ...formData,
-        materials: materialItems,
-        additionalDetails: showAdditionalDetails ? additionalDetails : undefined
-      };
+  try {
+    const requestData = {
+      ...formData,
+      materials: materialItems,
+      additionalDetails: {
+        ...additionalDetails,
+        requestedDeliveryDate: additionalDetails.requestedDeliveryDate,
+      }
+    };
 
-      const newSplitOrder = await splitOrder(requestData);
-      
-      if (onSuccess) onSuccess();
-      onClose();
-      
-      navigate(`/details/${newSplitOrder.data.id}`, {
-        state: { splitId: newSplitOrder.data.id },
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create sub-order");
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const newSplitOrder = await splitOrder(requestData);
+    
+    if (onSuccess) onSuccess();
+    onClose();
+    
+    navigate(`/details/${newSplitOrder.data.id}`, {
+      state: { splitId: newSplitOrder.data.id },
+    });
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Failed to create sub-order");
+    console.error(err);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
 
   if (!isOpen) return null;
 
