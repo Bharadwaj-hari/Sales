@@ -24,14 +24,15 @@ export class ApprovalController {
     return this.approvalService.getApprovalsForOrder(orderSplitId);
   }
 
-@Put(':id/:status')
-updateStatus(
-  @Param('id') id: string,
-  @Param('status') status: 'APPROVED' | 'REJECTED',
+// approval.controller.ts
+@Put(':id/status')
+async updateApprovalStatus(
+  @Param('id') id: number,
+  @Body() body: { status: 'APPROVED' | 'REJECTED'; lcData?: any }
 ) {
-  const requestId = Number(id); // convert string to number
-  return this.approvalService.updateStatus(requestId, status);
+  return this.approvalService.updateStatus(id, body.status, body.lcData);
 }
+
 
 @Get('request/:requestId')
 getApprovalById(@Param('requestId') requestId: string) {

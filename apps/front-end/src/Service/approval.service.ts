@@ -56,10 +56,11 @@ async getApprovalById(id: string): Promise<Approval | null> {
 
   async updateApprovalStatus(
     id: number,
-    status: "APPROVED" | "REJECTED"
+    status: "APPROVED" | "REJECTED",
+     lcData?: any
   ): Promise<Approval> {
     const res = await api.put<{ success: boolean; data: Approval }>(
-      APPROVAL_API_ENDPOINTS.UPDATE_STATUS(id.toString(), status),
+      APPROVAL_API_ENDPOINTS.UPDATE_STATUS(id.toString(), status, lcData),
       {}
     );
     return res;

@@ -52,16 +52,24 @@ const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 const [isPdfOpen, setIsPdfOpen] = useState(false);
 const [opportunityId,setOpportunityId] = useState('');
 const [CRDD,setCRDD]= useState('');
+const [lcCurrency,setLcCurrency] =useState('');
 
 
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
 
-  const handleApprove = async () => {
+const handleApprove = async () => {
   if (approvalId) {
-    await updateStatus(Number(approvalId), "APPROVED");
+    const lcData = {
+      Lc_Number: lcNumber,
+      Lc_Amount: lcAmount,
+      Lc_currency: lcCurrency, // or derive from selectedApproval
+      Lc_expiry: validTo,  // or validFrom depending
+    };
+    await updateStatus(Number(approvalId), "APPROVED", lcData);
   }
 };
+
 
 const handleReject = async () => {
   if (approvalId) {
@@ -100,22 +108,23 @@ useEffect(() => {
     setCustomer(selectedApproval.customer || '');
     setOrderAmount(selectedApproval.orderAmount || '');
     setPaymentRefNo(selectedApproval.paymentRefNo || '');
-    setPaymentDate(selectedApproval.details.extractedData.mandatory.date_of_issue.value);
+    setPaymentDate(selectedApproval.details.extractedData.mandatory?.date_of_issue.value || '');
     setPaymentMethod(docType || '');
-    setLcNumber(selectedApproval.details.extractedData.mandatory.lc_number.value);
-    setLcAmount(selectedApproval.details.extractedData.mandatory.balance_amount.value);
+    setLcNumber(selectedApproval.details.extractedData.mandatory?.lc_number.value);
+    setLcAmount(selectedApproval.details.extractedData.mandatory?.balance_amount.value);
     setBgNumber(selectedApproval.bgNumber || '');
     setBgAmount(selectedApproval.bgAmount || '');
     setValidFrom(selectedApproval.validFrom || '15/11/2025');
     setValidTo(selectedApproval.validTo || '09/07/2025');
-    setExpectedDeliveryDate(selectedApproval.details.subOrder.expectedDeliveryDate);
-    setQuantity(selectedApproval?.details?.subOrder.quantity || '');
+    setExpectedDeliveryDate(selectedApproval.details.subOrder?.expectedDeliveryDate);
+    setQuantity(selectedApproval?.details?.subOrder?.quantity || '');
     setMasterOrderQuantity(selectedApproval?.details?.masterOrder?.quantity || '');
     setOrderDate(selectedApproval?.details?.subOrder?.orderDate || '');
     setTotalValue(selectedApproval?.details?.subOrder?.totalValue || '');
     setMasterOrderTotalValue(selectedApproval?.details?.masterOrder?.totalValue || '');
-    setOpportunityId(selectedApproval?.details?.masterOrder.opportunityId || '');
-    setCRDD(selectedApproval?.details.masterOrder.crdd);
+    setOpportunityId(selectedApproval?.details?.masterOrder?.opportunityId || '');
+    setCRDD(selectedApproval?.details.masterOrder?.crdd);
+    setLcCurrency(selectedApproval.details.extractedData.mandatory?.currency.value || '');
   }
 }, [selectedApproval]);
 

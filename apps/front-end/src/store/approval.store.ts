@@ -55,10 +55,10 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
     }
   },
 
-   updateStatus: async (id: number, status: "APPROVED" | "REJECTED") => {
+   updateStatus: async (id: number, status: "APPROVED" | "REJECTED", lcData?: any) => {
     set({ loading: true });
     try {
-      const updated = await approvalService.updateApprovalStatus(id, status);
+      const updated = await approvalService.updateApprovalStatus(id, status,lcData);
       console.log('updated',updated)
 
       // update in approvals list

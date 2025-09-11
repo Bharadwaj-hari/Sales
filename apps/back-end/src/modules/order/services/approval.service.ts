@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable ,  NotFoundException,InternalServerErrorException,} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Approval } from '../entity/approval.entity';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Document } from '../entity/document.entity';
+import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
 
 export interface ApprovalResponse {
   id: number;
@@ -27,6 +28,13 @@ export interface ApprovalResponse {
   paymentDownloadUrl?: string; // For downloading uploaded file
    details?: any;
    extractedData?:any;
+}
+
+interface LCData {
+  Lc_Number: string;
+  Lc_Amount: string;
+  Lc_currency: string;
+  Lc_expiry: string;
 }
 
 @Injectable()
@@ -67,10 +75,42 @@ async createApproval(dto: CreateApprovalDto) {
     return this.approvalRepo.find({ where: { orderSplitId } });
   }
 
-  async updateStatus(requestId: number, status: 'APPROVED' | 'REJECTED') {
-    await this.approvalRepo.update({ requestId }, { status });
-    return this.approvalRepo.findOne({ where: { requestId } });
+// approval.service.ts
+async updateStatus(
+  requestId: number,
+  status: 'APPROVED' | 'REJECTED',
+  lcDataFromClient?: Partial<LCData> // Partial makes it optional from client
+) {
+  await this.approvalRepo.update({ requestId }, { status });
+  const approval = await this.approvalRepo.findOne({ where: { requestId } });
+
+  if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
+
+  try {
+    const salesOrder = (approval as any).salesOrderId;
+
+    // Build lcData with defaults for all required fields
+    const lcData: LCData = {
+      Lc_Number: lcDataFromClient?.Lc_Number || (approval as any).lcNumber || '',
+      Lc_Amount: lcDataFromClient?.Lc_Amount || (approval as any).lcAmount?.toString() || '0',
+      Lc_currency: lcDataFromClient?.Lc_currency || (approval as any).lcCurrency || 'USD',
+      Lc_expiry: lcDataFromClient?.Lc_expiry || (approval as any).lcExpiry || new Date().toISOString().split('T')[0],
+    };
+
+    if (status === 'APPROVED') {
+      const sapResponse = await updateSalesOrderLCStrictJSON(salesOrder, lcData);
+      console.log('SAP Update Response:', sapResponse);
+    } else {
+      console.log(`Skipping SAP update since status is ${status}`);
+    }
+  } catch (err) {
+    console.error('Error sending update to SAP:', err);
+    throw new InternalServerErrorException('Failed to update SAP Sales Order LC');
   }
+
+  return approval;
+}
+
 
 async getAllApprovals({
   page = 1,
