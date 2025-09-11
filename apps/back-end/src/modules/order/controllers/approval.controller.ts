@@ -14,9 +14,9 @@ export class ApprovalController {
     return this.approvalService.createApproval(dto);
   }
 
-    @Get()
-  getAll() {
-    return this.approvalService.getAllApprovals();
+    @Post('/get-approvals')
+  getAll(@Body() dto:any) {
+    return this.approvalService.getAllApprovals({ page: dto.page, limit: dto.limit });
   }
 
   @Get(':orderSplitId')
