@@ -1,19 +1,28 @@
 // src/pages/ApprovalsTable.tsx
 import React, { useState, useEffect } from 'react';
-import VikiTable, { TableColumn } from "../../components/common/Table/custom_table_approval_listing";
+import { ServerTable } from "../../components/common/Table/ServerTable"; // Adjust import path
 import { useNavigate } from 'react-router-dom';
 import { useApprovalStore } from '../../store/approval.store';
 
 const ApprovalsTable: React.FC = () => {
-  const { approvals, loading, fetchApprovals } = useApprovalStore();
+  const { 
+    approvals, 
+    loading, 
+    totalCount,
+    currentPage,
+    pageSize,
+    fetchApprovals,
+    setPage,
+    setPageSize
+  } = useApprovalStore();
+  
   const [searchTerm, setSearchTerm] = useState('');
-  const [refreshTable, setRefreshTable] = useState(0);
   const [activeFilter, setActiveFilter] = useState<'all' | 'payment' | 'lineItemEdit' | 'priceChange'>('all');
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetchApprovals(); // ✅ fetch via store
-  }, [fetchApprovals]);
+    fetchApprovals(currentPage, pageSize);
+  }, [fetchApprovals, currentPage, pageSize]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -24,41 +33,63 @@ const ApprovalsTable: React.FC = () => {
     }
   };
 
- /* const handleRowClick = (row: any) => {
-    navigate(`/approvals/${row.id}`);
-  };*/
+  const handleRowClick = (row: any) => {
+    let typeRoute = 'payment';
+    
+    if (row.requestType?.toLowerCase().includes('line item') || 
+        row.requestType?.toLowerCase().includes('edit')) {
+      typeRoute = 'line-item';
+    } else if (row.requestType?.toLowerCase().includes('price') || 
+              row.requestType?.toLowerCase().includes('change')) {
+      typeRoute = 'price-change';
+    }
+    
+    navigate(`/approvals/${typeRoute}/${row.id}`);
+  };
 
-  // In ApprovalsTable.tsx
-const handleRowClick = (row: any) => {
-  // Determine the route based on requestType
-  let typeRoute = 'payment'; // default
-  
-  if (row.requestType?.toLowerCase().includes('line item') || 
-      row.requestType?.toLowerCase().includes('edit')) {
-    typeRoute = 'line-item';
-  } else if (row.requestType?.toLowerCase().includes('price') || 
-            row.requestType?.toLowerCase().includes('change')) {
-    typeRoute = 'price-change';
-  }
-  
-  navigate(`/approvals/${typeRoute}/${row.id}`);
-};
-
-  const columns: TableColumn[] = [
-    { key: 'id', label: 'Requested Id', sortable: true, initialWidth: 120 },
-    { key: 'orderId', label: 'Order ID', sortable: true, initialWidth: 100 },
-    { key: 'orderAmount', label: 'Order Amount', sortable: true, initialWidth: 130 },
-    { key: 'customer', label: 'Customer', sortable: true, initialWidth: 150 },
-    { key: 'requestType', label: 'Request Type', sortable: true, initialWidth: 140 },
-    { key: 'requestedBy', label: 'Requested By', sortable: true, initialWidth: 150 },
-    { key: 'requestedDate', label: 'Requested Date', sortable: true, type: 'date', initialWidth: 130 },
-  //  { key: 'approver', label: 'Approver', sortable: true, initialWidth: 150 },
+  const columns = [
     {
-      key: 'status',
+      id: 'id',
+      label: 'Requested Id',
+      width: '10%',
+    },
+    {
+      id: 'orderId',
+      label: 'Order ID',
+      width: '10%',
+    },
+    {
+      id: 'customer',
+      label: 'Customer',
+      width: '20%',
+    },
+    {
+      id: 'orderAmount',
+      label: 'Amount',
+      width: '15%',
+      align: 'right' as const,
+    },
+    {
+      id: 'requestType',
+      label: 'Type',
+      width: '10%',
+    },
+    {
+      id: 'requestedBy',
+      label: 'Requested By',
+      width: '15%',
+      format: (value: any) => value ? value.split('@')[0] : 'Unknown',
+    },
+    {
+      id: 'requestedDate',
+      label: 'Date',
+      width: '10%',
+    },
+    {
+      id: 'status',
       label: 'Status',
-      sortable: true,
-      initialWidth: 120,
-      render: (value) => (
+      width: '10%',
+      format: (value: any) => (
         <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(value)}`}>
           {value}
         </span>
@@ -67,40 +98,38 @@ const handleRowClick = (row: any) => {
   ];
 
   // Filter data based on search term and active filter
-const filteredData = approvals
-  .map(item => ({
-    ...item,
-    requestedBy: item.requestedBy ? item.requestedBy.split('@')[0] : 'Unknown',
-  }))
-  .filter(item => {
-    // First apply search filter
-    const matchesSearch = columns.some(col =>
-      String(item[col.key as keyof typeof item]).toLowerCase().includes(searchTerm.toLowerCase())
-    );
-    
-    if (!matchesSearch) return false;
-    
-    // Then apply type filter
-    if (activeFilter === 'all') return true;
-    
-    // Assuming the requestType field contains the type information
-    const requestType = String(item.requestType || '').toLowerCase();
-    
-    switch (activeFilter) {
-      case 'payment':
-        return requestType.includes('payment');
-      case 'lineItemEdit':
-        return requestType.includes('line item') || requestType.includes('edit');
-      case 'priceChange':
-        return requestType.includes('price') || requestType.includes('change');
-      default:
-        return true;
-    }
-  });
+  const filteredData = approvals
+    .filter(item => {
+      // First apply search filter
+      const matchesSearch = columns.some(col =>
+        String(item[col.id as keyof typeof item]).toLowerCase().includes(searchTerm.toLowerCase())
+      );
+      
+      if (!matchesSearch) return false;
+      
+      // Then apply type filter
+      if (activeFilter === 'all') return true;
+      
+      const requestType = String(item.requestType || '').toLowerCase();
+      
+      switch (activeFilter) {
+        case 'payment':
+          return requestType.includes('payment');
+        case 'lineItemEdit':
+          return requestType.includes('line item') || requestType.includes('edit');
+        case 'priceChange':
+          return requestType.includes('price') || requestType.includes('change');
+        default:
+          return true;
+      }
+    });
 
-  const handleSearch = () => setRefreshTable(prev => prev + 1);
   const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleSearch();
+    if (e.key === 'Enter') {
+      // Refresh data when Enter is pressed in search
+      fetchApprovals(1, pageSize);
+      setPage(1);
+    }
   };
 
   const getButtonClass = (filterType: typeof activeFilter) => {
@@ -111,7 +140,7 @@ const filteredData = approvals
     }`;
   };
 
-  if (loading) {
+  if (loading && approvals.length === 0) {
     return <div className="p-6 text-gray-600">Loading approvals...</div>;
   }
 
@@ -121,7 +150,33 @@ const filteredData = approvals
         <h2 className="text-2xl font-bold text-gray-800">Approvals</h2>
         
         <div className="flex items-center space-x-4">
-          {/* Filter buttons - now placed next to search */}
+          {/* Filter buttons */}
+          <div className="flex space-x-2">
+            <button
+              onClick={() => setActiveFilter('all')}
+              className={getButtonClass('all')}
+            >
+              All
+            </button>
+            <button
+              onClick={() => setActiveFilter('payment')}
+              className={getButtonClass('payment')}
+            >
+              Payment
+            </button>
+            <button
+              onClick={() => setActiveFilter('lineItemEdit')}
+              className={getButtonClass('lineItemEdit')}
+            >
+              Line Item
+            </button>
+            <button
+              onClick={() => setActiveFilter('priceChange')}
+              className={getButtonClass('priceChange')}
+            >
+              Price Change
+            </button>
+          </div>
           
           <div className="relative">
             <input
@@ -141,15 +196,16 @@ const filteredData = approvals
         </div>
       </div>
 
-      <VikiTable
-        key={refreshTable}
-        data={filteredData}
+      <ServerTable
         columns={columns}
-        title=""
-        pageSize={10}
-        striped={true}
-        hoverEffect={true}
-        actionButton={null}
+        data={filteredData}
+        total={totalCount}
+        page={currentPage}
+        pageSize={pageSize}
+        loading={loading}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+        emptyMessage="No approval requests found"
         onRowClick={handleRowClick}
       />
     </div>
