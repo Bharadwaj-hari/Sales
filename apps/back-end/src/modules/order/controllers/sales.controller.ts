@@ -99,6 +99,17 @@ export class SalesController {
       return { success: false, data: [] };
     }
   }*/
+
+
+
+    @Get('/soDetails/:soNumber')
+    async getAsyncSoDetails(@Param('soNumber') soNumber:string){
+             try{
+                      return {success:true,data:await this.salesService.getSubOrderDetailsForSo(soNumber)}
+             }catch{
+                return {success:false,data:"unable to get so details"}
+             }
+    }
  
 
 
