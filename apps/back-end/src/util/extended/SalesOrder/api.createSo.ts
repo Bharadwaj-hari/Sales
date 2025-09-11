@@ -4,7 +4,7 @@ import { EditQuotationHeaderDto, EditQuotationItemDto, EditQuotationPartnerDto }
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 
-export async function authGetCSRFToken(quationNumber): Promise<{ csrfToken: string, etag:string,cookies: string }> {
+export async function authGetCSRFToken(): Promise<{ csrfToken: string, etag:string,cookies: string }> {
   let username = process.env.SAP_API_USERNAME?.toString();
   let password = process.env.SAP_API_PASSWORD?.toString();
 
@@ -23,7 +23,7 @@ export async function authGetCSRFToken(quationNumber): Promise<{ csrfToken: stri
   };
 
   try {
-    let url=process.env.QUOTATION_API_SAP+"/A_SalesQuotation"+"('"+quationNumber+"')"
+    let url=process.env.SAP_API+"/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder"
     console.log(url)
     const response = await fetch(url, requestOptions);
 
@@ -66,11 +66,12 @@ export async function authGetCSRFToken(quationNumber): Promise<{ csrfToken: stri
   }
 }
 
-const SAP_BASE_URL = process.env.QUOTATION_API_SAP ;
+const SAP_BASE_URL = process.env.SAP_API ;
 
- async function makeSapRequest(url: string, method: string, payload: any,quationNumber:string): Promise<any>
+ export async function createSaleSOrder(  payload: any): Promise<any>
   {
-    const { csrfToken, cookies,etag } = await authGetCSRFToken(quationNumber);
+    const { csrfToken, cookies,etag } = await authGetCSRFToken();
+    
     const username = process.env.SAP_API_USERNAME;
     const password = process.env.SAP_API_PASSWORD;
 
@@ -82,21 +83,86 @@ const SAP_BASE_URL = process.env.QUOTATION_API_SAP ;
     const headers = {
       'Authorization': `Basic ${base64Credentials}`,
       'x-csrf-token': csrfToken,
-      'If-Match':etag,
       'Content-Type': 'application/json',
       'Cookie': cookies.replace("path=/", ""),
       'Accept': 'application/json'
     };
+    // let products:any=await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE,{method:"GET"});
+    
+    let products=null;
+   
+    let items=payload.to_Item.map((v)=>{
 
+          let product=products?.find((v2)=>v2.Material==v.Material)[0];
+          return {
+            "Material": v.Material ||"202040703950",
+            "RequestedQuantity": v.RequestedQuantity||"2",
+            "RequestedQuantityUnit": "EA",
+            "ProductionPlant": "1001",
+            "to_PricingElement": [
+                {
+                    "ConditionType": product?.Condition_Type ||"ZEWP",
+                    "ConditionRateValue":product?.Amount     || "14.00",  //Fixed
+                    "ConditionQuantity": "1",
+                    "ConditionQuantityUnit": "W"
+                },
+                {
+                    "ConditionType": "ZMDR",
+                    "ConditionRateValue": v.Amount, //Flexible
+                    "ConditionQuantity": "1",
+                    "ConditionQuantityUnit": "W"
+                }
+            ]
+        }  
+    })
+    
+    let body={
+    "SalesOrderType": "ZTES",
+    "SalesOrganization": "IN01",
+    "DistributionChannel": "DI",
+    "OrganizationDivision": "CD",
+    "SalesGroup": "A01",
+    "SalesOffice": "I001",
+    "SoldToParty": payload.SoldToParty,
+    "PurchaseOrderByShipToParty": payload.PurchaseOrderByShipToParty,
+    "SDDocumentReason": "A01",
+    "PurchaseOrderByCustomer": "TEST",
+    "CustomerPurchaseOrderDate": `${payload.CustomerPurchaseOrderDate}T00:00:00`,
+    "TransactionCurrency": "INR",
+    "PricingDate":`${payload.CustomerPurchaseOrderDate}T00:00:00`,
+    "RequestedDeliveryDate": `${payload.RequestedDeliveryDate}T00:00:00`,
+    "ShippingCondition": "01",
+    "CompleteDeliveryIsDefined": false,
+    "IncotermsClassification": `${payload.IncotermsClassification}`,
+    "CustomerPaymentTerms":`${payload.CustomerPaymentTerms}`,
+    "PriceListType": "01",
+    "to_Item": [
+         ...items
+    ],
+    "to_Partner": [
+        {
+            "PartnerFunction": "VE",
+            "Customer": "4000076"
+        }
+    ]
+
+    }
+
+
+
+   let url=process.env.SAP_API+API_ROUTES.SALES_ORDER.GET
+
+    console.log("this.is sap so req body",body);
     const response = await fetch(url, {
-      method,
+      method:"POST",
       headers,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
       redirect: 'follow'
     });
-    console.log("Order Edit API ----------------",response)
+    console.log("Order CREATE API ----------------",response)
     if (!response.ok) {
-        
+      let responseD=await response.json();
+      console.log(responseD);
       throw new HttpException(
         {
           status: 'error',
@@ -106,82 +172,12 @@ const SAP_BASE_URL = process.env.QUOTATION_API_SAP ;
         },
         HttpStatus.BAD_GATEWAY
       );
-    }
 
-    return {success:true,response:response.status};
-  }
-
-  export async function editItemQuantitySAP(dto: EditQuotationItemDto) {
-    console.log(dto)
-    const url = `${SAP_BASE_URL}/A_SalesQuotationItem(SalesQuotation='${dto.SalesQuotation}',SalesQuotationItem='${dto.SalesQuotationItem}')`;
-    const payload = { 
-        RequestedQuantity: dto.RequestedQuantity,
-        Material:(dto.Material as any) };
-    console.log("passed data to edit ",dto)
-    try {
-      const result = await makeSapRequest(url, 'PATCH', payload,dto.SalesQuotation);
-      return {
-        status: 'success',
-        data: result,
-        timestamp: new Date().toISOString()
-      };
-    } catch (error) {
-      throw new HttpException(
-        {
-          status: 'error',
-          message: error.message,
-          timestamp: new Date().toISOString()
-        },
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR
-      );
+      
     }
+    let responseD=await response.json();
+    
+    return {response:responseD};
   }
 
   
-
-  export async function editHeader(dto: EditQuotationHeaderDto)  {
-    const url = `${SAP_BASE_URL}/A_SalesQuotation('${dto.SalesQuotation}')`;
-    const payload = { ...dto };
-    delete payload.SalesQuotation; // Remove the identifier from payload
-
-    try {
-      const result = await makeSapRequest(url, 'PATCH', payload,dto.SalesQuotation);
-      return {
-        status: 'success',
-        data: result,
-        timestamp: new Date().toISOString()
-      };
-    } catch (error) {
-      throw new HttpException(
-        {
-          status: 'error',
-          message: error.message,
-          timestamp: new Date().toISOString()
-        },
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
-  }
-
-  export async function editShipToPartySAP(dto: EditQuotationPartnerDto)  {
-    const url = `${SAP_BASE_URL}/A_SalesQuotationPartner(SalesQuotation='${dto.SalesQuotation}',PartnerFunction='SH')`;
-    const payload = { Customer: dto.Customer };
-
-    try {
-      const result = await makeSapRequest(url, 'PATCH', payload,dto.SalesQuotation);
-      return {
-        status: 'success',
-        data: result,
-        timestamp: new Date().toISOString()
-      };
-    } catch (error) {
-      throw new HttpException(
-        {
-          status: 'error',
-          message: error.message,
-          timestamp: new Date().toISOString()
-        },
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR
-      );
-    }
-  }

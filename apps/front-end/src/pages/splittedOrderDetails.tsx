@@ -18,11 +18,13 @@ interface Product {
 
 interface SubOrderData {
   subOrder: {
+    soNumber: string;
     id: string;
     customer: string;
     orderDate: string;
     totalValue: number;
     products: Product[];
+    requestedDeliveryDate:string;
   };
   masterOrder: {
     id: string;
@@ -89,11 +91,12 @@ function transformOrder(master: any, sub: any): SubOrderData {
 
   return {
     subOrder: {
-      id: sub.id || "N/A",
+      id: sub.soNumber || "N/A",
       customer: master.opportunity?.account?.account_name || "Shashank",
       orderDate: master.document_date || "2025-08-26",
       totalValue: totalValue,
       products: products,
+      requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
     },
     masterOrder: {
       id: master.quote_Id || "2345619",
@@ -213,6 +216,25 @@ useEffect(() => {
 }, [approvals, orderSplitId]);
 
 
+useEffect(() => {
+  if (!extractedData) {
+    setEditExtractedData({
+      paymentType: "",
+      lcNumber: "",
+      dateOfIssue: "",
+      amount: "",
+      latestShipmentDate: "",
+      pendingAmount: "",
+    });
+    setShowExtractedData(true); // show inputs even if extraction failed
+  } else {
+    setEditExtractedData(extractedData);
+    setShowExtractedData(true);
+  }
+}, [extractedData]);
+
+
+
 
 
 
@@ -222,6 +244,7 @@ useEffect(() => {
       
       if (currentSubOrder) {
         const output = transformOrder(selectedOrder, currentSubOrder);
+        console.log('output',output);
         setSubOrderData(output);
         setEditData(output);
       } else {
@@ -388,7 +411,7 @@ const handleExtractedSave = async () => {
         orderDate: subOrderData.subOrder.orderDate,
         totalValue: subOrderData.subOrder.totalValue,
         quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-        expectedDeliveryDate: subOrderData.delivery.shipTo,
+        expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
       },
       masterOrder: {
         opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
@@ -574,7 +597,7 @@ const handleExtractedSave = async () => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-sm">
           <div>
             <div className="text-gray-500">So Number</div>
-            {/* <div>{subOrderData.subOrder.id}</div>*/ }  
+            <div>{subOrderData.subOrder.id || "-"}</div> 
           </div>
           <div>
             <div className="text-gray-500">Customer</div>

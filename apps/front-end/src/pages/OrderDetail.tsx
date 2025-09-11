@@ -65,7 +65,7 @@ function transformOrder(master: any): OrderData {
       totalValue: totalValue
     };
   });
-
+//
   const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
 
   return {
@@ -125,7 +125,8 @@ export default function OrderDetailsCard() {
     const fetchOrderDetails = async () => {
       try {
         const response = await getAccountInformation(id.toString());
-        setAccount(response);
+        console.log('sales response',response)
+        setAccount(response?.data);
       } catch (error) {
         console.error('Error fetching order details:', error);
       }
@@ -164,6 +165,7 @@ const latestApproval = paymentApprovals[0]; // Most recent
   useEffect(() => {
     if (orderData) {
       const output = transformOrder(orderData);
+      console.log('output',orderData);
       setOrderDataTransformed(output);
       setEditData(output);
     }
@@ -1092,6 +1094,7 @@ const handleExtractedSave = async () => {
             };
           })}
           onClose={() => setShowModal(false)} 
+          accountInfo={account}
           isOpen={showModal} 
         />
       )}

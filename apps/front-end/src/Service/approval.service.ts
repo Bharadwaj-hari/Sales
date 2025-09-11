@@ -28,11 +28,10 @@ export interface Approval {
 }
 
 export const approvalService = {
-  async getApprovals(): Promise<Approval[]> {
-    const res = await api.get<{ success: boolean; data: Approval[] }>(
-      APPROVAL_API_ENDPOINTS.GET_APPROVALS
+  async getApprovals(page:number,limit:number): Promise<Approval[]> {
+    const res = await api.post<{ success: boolean; data: Approval[] }>(
+      APPROVAL_API_ENDPOINTS.GET_APPROVALS,{page,limit}
     );
-    console.log('approval res',res)
     return res ;
   },
 
@@ -53,6 +52,17 @@ async getApprovalById(id: string): Promise<Approval | null> {
     );
     return res;
 
+  },
+
+  async updateApprovalStatus(
+    id: number,
+    status: "APPROVED" | "REJECTED"
+  ): Promise<Approval> {
+    const res = await api.put<{ success: boolean; data: Approval }>(
+      APPROVAL_API_ENDPOINTS.UPDATE_STATUS(id.toString(), status),
+      {}
+    );
+    return res;
   },
 
 

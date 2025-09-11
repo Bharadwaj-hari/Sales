@@ -2,6 +2,7 @@
 const BASE_URLS ={
     DISTRIBUTOR:'/',
     PRODUCT:'/',
+    SALES:process.env.SAP_API
     
 }
 
@@ -27,6 +28,7 @@ export const API_ROUTES = {
     SALES_ORDER:{
           CREATE:'/A_SalesOrder',
           EDIT:'/A_SalesOrder',
+          GET:'/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder',
           ADD_LINE_ITEMS:'/API_SALES_ORDER_SRV/A_SalesOrderItem'
     },
     GET_BOM_DATA:{
@@ -38,7 +40,12 @@ export const API_ROUTES = {
 
     GET_PAYMENT_TERM:{
         GET:"https://vslo2cpaymentterms-184727826362.asia-south1.run.app/"
+    },
+    GET_MATERIAL_PRICE_INFO:{
+        GET_PRICE:'https://vslo2cmaterialpricing-5rknzqggma-el.a.run.app/'
     }
+
+    
 
 
 

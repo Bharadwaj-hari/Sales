@@ -1,5 +1,5 @@
 // src/modules/approval/approval.controller.ts
-import { Controller, Post, Body, Get, Param, Patch } from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, Put } from '@nestjs/common';
 import { ApprovalService } from '../services/approval.service';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Public } from 'metadata.decorator';
@@ -14,9 +14,9 @@ export class ApprovalController {
     return this.approvalService.createApproval(dto);
   }
 
-    @Get()
-  getAll() {
-    return this.approvalService.getAllApprovals();
+    @Post('/get-approvals')
+  getAll(@Body() dto:any) {
+    return this.approvalService.getAllApprovals({ page: dto.page, limit: dto.limit });
   }
 
   @Get(':orderSplitId')
@@ -24,7 +24,7 @@ export class ApprovalController {
     return this.approvalService.getApprovalsForOrder(orderSplitId);
   }
 
-@Patch(':id/:status')
+@Put(':id/:status')
 updateStatus(
   @Param('id') id: string,
   @Param('status') status: 'APPROVED' | 'REJECTED',
@@ -37,6 +37,8 @@ updateStatus(
 getApprovalById(@Param('requestId') requestId: string) {
   return this.approvalService.getApprovalById(Number(requestId));
 }
+
+
 
 
 }

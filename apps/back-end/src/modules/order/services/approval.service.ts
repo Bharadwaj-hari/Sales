@@ -72,10 +72,18 @@ async createApproval(dto: CreateApprovalDto) {
     return this.approvalRepo.findOne({ where: { requestId } });
   }
 
-async getAllApprovals(): Promise<ApprovalResponse[]> {
-  const approvals = await this.approvalRepo.find({
+async getAllApprovals({
+  page = 1,
+  limit = 10,
+}: {
+  page?: number;
+  limit?: number;
+} = {}): Promise<{ approvals: ApprovalResponse[]; count: number }> {
+  const [approvals, count] = await this.approvalRepo.findAndCount({
     relations: ['salesOrder', 'salesOrder.paymentDetails', 'requestedBy'], // include user
     order: { requestedDate: 'DESC' },
+    skip: (page - 1) * limit,
+    take: limit,
   });
 
   const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
@@ -84,24 +92,24 @@ async getAllApprovals(): Promise<ApprovalResponse[]> {
     Pending: 'Pending',
   };
 
- return approvals.map((approval) => {
-  const order = approval.salesOrder;
+  const formattedApprovals = approvals.map((approval) => {
+    const order = approval.salesOrder;
 
-  const customerName =
-    approval.customer ||
-    order?.billTo ||
-    order?.paymentDetails?.[0]?.extractedData?.customerName ||
-    'Unknown';
+    const customerName =
+      approval.customer ||
+      order?.billTo ||
+      order?.paymentDetails?.[0]?.extractedData?.customerName ||
+      'Unknown';
 
   const orderId = (approval as any).orderId || '';
   const payment = order?.paymentDetails?.[0];
     const extracted = payment?.extractedData || {};
 
-  const orderAmount =
-    approval.orderAmount ||
-    (order?.totalValue
-      ? `¥${Number(order.totalValue).toLocaleString()}`
-      : '¥0');
+    const orderAmount =
+      approval.orderAmount ||
+      (order?.totalValue
+        ? `¥${Number(order.totalValue).toLocaleString()}`
+        : '¥0');
 
   return {
     id: approval.requestId,
@@ -119,6 +127,7 @@ async getAllApprovals(): Promise<ApprovalResponse[]> {
   };
 });
 
+ return { approvals: formattedApprovals, count };
 }
 
 // src/modules/approval/services/approval.service.ts

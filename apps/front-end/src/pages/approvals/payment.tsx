@@ -7,6 +7,7 @@ import PDFViewerSidebar from '../../components/common/pdfFileView/pdfView';
 import { useDocumentStore } from "../../store/document.store";
 
 
+
 interface PaymentApprovalProps {
   approvalId: string;
   orderId: string;
@@ -27,7 +28,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
 //  approvalId = "00016509",
 }) => {
  const { id: approvalId } = useParams<{ id: string }>();
-const { selectedApproval, fetchApprovalById, loading } = useApprovalStore();
+const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
   const { signedUrl, fetchSignedUrl } = useDocumentStore();
 const [orderId, setOrderId] = useState('ORD-502');
 const [customer, setCustomer] = useState('SunRise Energy');
@@ -46,20 +47,37 @@ const [totalValue,setTotalValue]= useState('');
 const [quantity,setQuantity]= useState('');
 const [masterOrderTotalValue,setMasterOrderTotalValue] = useState('');
 const [masterOrderQuantity,setMasterOrderQuantity] = useState('');
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [isPdfOpen, setIsPdfOpen] = useState(false);
+const [expectedDeliveryDate,setExpectedDeliveryDate]=useState('');
+const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+const [isPdfOpen, setIsPdfOpen] = useState(false);
+const [opportunityId,setOpportunityId] = useState('');
+const [CRDD,setCRDD]= useState('');
 
 
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
 
-  const handleApprove = () => setStatus('Approved');
-  const handleReject = () => setStatus('Rejected');
+  const handleApprove = async () => {
+  if (approvalId) {
+    await updateStatus(Number(approvalId), "APPROVED");
+  }
+};
+
+const handleReject = async () => {
+  if (approvalId) {
+    await updateStatus(Number(approvalId), "REJECTED");
+  }
+};
 
   // Determine which fields to show based on payment method
-  const isLC = paymentMethod === 'LC';
-  const isBG = paymentMethod === 'BG';
-  const isCash = paymentMethod === 'Cash';
+  // Determine which fields to show
+const docType = selectedApproval?.details?.extractedData?.doc_type || paymentMethod;
+
+const isLC = docType === 'LC';
+const isBG = docType === 'BG';
+const isCash = docType === 'Cash';
+
+ 
 
   useEffect(() => {
   if (approvalId) {
@@ -73,6 +91,7 @@ useEffect(() => {
   if (selectedApproval) {
     console.log("Selected approval data:", selectedApproval); // <-- log the full object
     console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
+    console.log('selectedApproval.details.orderId',selectedApproval.orderId);
 
     // Update states for all fields
     setStatus(selectedApproval.status || 'Pending');
@@ -81,20 +100,22 @@ useEffect(() => {
     setCustomer(selectedApproval.customer || '');
     setOrderAmount(selectedApproval.orderAmount || '');
     setPaymentRefNo(selectedApproval.paymentRefNo || '');
-    setPaymentDate(selectedApproval.paymentDate || '');
-    setPaymentMethod(selectedApproval.paymentMethod || '');
-    setLcNumber(selectedApproval.lcNumber || '');
-    setLcAmount(selectedApproval.lcAmount || '');
+    setPaymentDate(selectedApproval.details.extractedData.mandatory.date_of_issue.value);
+    setPaymentMethod(docType || '');
+    setLcNumber(selectedApproval.details.extractedData.mandatory.lc_number.value);
+    setLcAmount(selectedApproval.details.extractedData.mandatory.balance_amount.value);
     setBgNumber(selectedApproval.bgNumber || '');
     setBgAmount(selectedApproval.bgAmount || '');
-    setValidFrom(selectedApproval.validFrom || '');
-    setValidTo(selectedApproval.validTo || '');
-    setOrderDate(selectedApproval.details.order.orderDate);
-    setTotalValue(selectedApproval.details.order.totalValue)
-    setQuantity(selectedApproval.details.order.products[0].quantity);
-    setMasterOrderTotalValue(selectedApproval.details.order.totalValue);
-    setMasterOrderQuantity(selectedApproval.details.order.products[0].quantity);
-    
+    setValidFrom(selectedApproval.validFrom || '15/11/2025');
+    setValidTo(selectedApproval.validTo || '09/07/2025');
+    setExpectedDeliveryDate(selectedApproval.details.subOrder.expectedDeliveryDate);
+    setQuantity(selectedApproval?.details?.subOrder.quantity || '');
+    setMasterOrderQuantity(selectedApproval?.details?.masterOrder?.quantity || '');
+    setOrderDate(selectedApproval?.details?.subOrder?.orderDate || '');
+    setTotalValue(selectedApproval?.details?.subOrder?.totalValue || '');
+    setMasterOrderTotalValue(selectedApproval?.details?.masterOrder?.totalValue || '');
+    setOpportunityId(selectedApproval?.details?.masterOrder.opportunityId || '');
+    setCRDD(selectedApproval?.details.masterOrder.crdd);
   }
 }, [selectedApproval]);
 
@@ -157,6 +178,7 @@ useEffect(() => {
             <p className="text-sm text-gray-600">{approvalId}</p>
             */}
              <p className="text-sm text-gray-600">SO Number</p>
+             <p className="text-sm text-gray-600">{orderId}</p>
 
           </div>
           <div className="pl-4 pr-6">
@@ -178,7 +200,7 @@ useEffect(() => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Expected Delivery date</p>
-            <p className="text-sm text-gray-600">{quantity}</p>
+            <p className="text-sm text-gray-600">{expectedDeliveryDate}</p>
           </div>
         </div>
 
@@ -203,6 +225,7 @@ useEffect(() => {
             <p className="text-sm text-gray-600">{approvalId}</p>
             */}
              <p className="text-sm text-gray-600">Opportunity ID</p>
+              <p className="text-sm text-gray-600">{opportunityId}</p>
 
           </div>
           <div className="pl-4 pr-6">
@@ -224,7 +247,7 @@ useEffect(() => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">CRDD</p>
-            <p className="text-sm text-gray-600">{quantity}</p>
+            <p className="text-sm text-gray-600">{CRDD}</p>
           </div>
         </div>
 
