@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Approval } from '../entity/approval.entity';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
+import { Document } from '../entity/document.entity';
 
 export interface ApprovalResponse {
   id: number;
@@ -25,6 +26,7 @@ export interface ApprovalResponse {
   paymentDate?: string;
   paymentDownloadUrl?: string; // For downloading uploaded file
    details?: any;
+   extractedData?:any;
 }
 
 @Injectable()
@@ -34,10 +36,32 @@ export class ApprovalService {
     private approvalRepo: Repository<Approval>,
   ) {}
 
-  async createApproval(dto: CreateApprovalDto) {
-    const approval = this.approvalRepo.create(dto as any);
-    return this.approvalRepo.save(approval);
+async createApproval(dto: CreateApprovalDto) {
+  const approval = this.approvalRepo.create({
+    ...dto,
+    requestedBy: dto.requestedBy
+      ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
+      : undefined,
+  });
+
+  if (dto.orderSplitId) {
+    const docs = await this.approvalRepo.manager.find(Document, {
+      where: { orderSplit: { id: dto.orderSplitId } },
+      order: { uploadedAt: 'DESC' },
+    });
+
+    if (docs.length > 0) {
+      const latestDoc = docs[0];
+      approval.details = {
+        ...(approval.details || {}),
+        extractedData: latestDoc.extractedData || {},
+      };
+    }
   }
+
+  return this.approvalRepo.save(approval);
+}
+
 
   async getApprovalsForOrder(orderSplitId: string) {
     return this.approvalRepo.find({ where: { orderSplitId } });
@@ -70,6 +94,8 @@ async getAllApprovals(): Promise<ApprovalResponse[]> {
     'Unknown';
 
   const orderId = (approval as any).orderId || '';
+  const payment = order?.paymentDetails?.[0];
+    const extracted = payment?.extractedData || {};
 
   const orderAmount =
     approval.orderAmount ||
@@ -88,6 +114,8 @@ async getAllApprovals(): Promise<ApprovalResponse[]> {
       ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
       : '',
     status: statusMap[approval.status] ?? 'Pending',
+     details: approval.details || {},
+    paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
   };
 });
 
@@ -161,6 +189,8 @@ async getAllApprovals(): Promise<ApprovalResponse[]> {
     details: approval.details || {},
   };
 }
+
+
 
 
 }

@@ -24,6 +24,7 @@ export interface Approval {
   validTo: string;
   paymentDownloadUrl: string;
   comment?: string;
+   details?: any;  
 }
 
 export const approvalService = {
@@ -45,6 +46,14 @@ async getApprovalById(id: string): Promise<Approval | null> {
     return null;
   }
 },
+
+ async getApprovalsForOrder(orderSplitId: string): Promise<Approval[]> {
+    const res = await api.get<{ success: boolean; data: Approval[] }>(
+      `${APPROVAL_API_ENDPOINTS.GET_APPROVALS}?orderSplitId=${orderSplitId}`
+    );
+    return res;
+
+  },
 
 
 

@@ -20,6 +20,7 @@ export const useApprovalStore = create<ApprovalState>((set) => ({
     set({ loading: true });
     try {
       const data = await approvalService.getApprovals();
+      console.log('approval data',data);
       set({ approvals: data });
     } catch (error) {
       console.error("Error fetching approvals:", error);
