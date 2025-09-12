@@ -6,7 +6,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ActivityService } from '../services/acitivity.services';
+import { ActivityService } from '../services/acitivity.service';
 import { CreateActivityDto } from '../dto/create-activity.dto';
 import { JwtAuthGuard } from '../../../auth/jwt/jwt-auth.guard';
 
