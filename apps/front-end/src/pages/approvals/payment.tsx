@@ -260,7 +260,7 @@ useEffect(() => {
 
            <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
-            <p className="text-sm text-gray-600">{orderDate}</p>
+            <p className="text-sm text-gray-600"> </p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
