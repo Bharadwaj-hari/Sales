@@ -38,6 +38,7 @@ export async function updateSalesOrderLCStrictJSON(
 
     const url = process.env.SAP_API+`/sap/opu/odata/sap/ZODATA_SO_UPDATE_LC_SRV/so_update_lcSet(Sales_order='${salesOrder}')`;
 
+    console.log('url',url);
    const response = await fetch(url, {
   method: 'PUT',
   headers: headers,
@@ -55,6 +56,7 @@ let responseData: any = null;
 // Some SAP updates return 204 No Content (empty body)
 if (response.status !== 204) {
   const text = await response.text();
+  console.log('text',text);
   if (text) {
     try {
       responseData = JSON.parse(text);
