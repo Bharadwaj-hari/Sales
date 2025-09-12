@@ -1,6 +1,7 @@
 // src/store/approvalStore.ts
 import { create } from "zustand";
 import { approvalService, Approval } from "../Service/approval.service";
+import { toast } from "react-toastify";
 
 interface ApprovalState {
   approvals: Approval[];
@@ -11,12 +12,12 @@ interface ApprovalState {
   pageSize: number;
   fetchApprovals: (page: number, limit: number) => Promise<void>;
   fetchApprovalById: (id: string) => Promise<void>;
-  sendApprovalRequest: (payload: any) => Promise<void>;
+  updateStatus: (id: number, status: "APPROVED" | "REJECTED") => Promise<void>;
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
 }
 
-export const useApprovalStore = create<ApprovalState>((set) => ({
+export const useApprovalStore = create<ApprovalState>((set,get) => ({
   approvals: [],
   selectedApproval: null,
   loading: false,
@@ -53,6 +54,34 @@ export const useApprovalStore = create<ApprovalState>((set) => ({
       set({ loading: false });
     }
   },
+
+   updateStatus: async (id: number, status: "APPROVED" | "REJECTED", lcData?: any) => {
+    set({ loading: true });
+    try {
+      const updated = await approvalService.updateApprovalStatus(id, status,lcData);
+      console.log('updated',updated)
+
+      // update in approvals list
+      const { approvals } = get();
+      const updatedApprovals = approvals.map((a) =>
+        a.id === id ? { ...a, status: updated.status } : a
+      );
+
+      set({
+        approvals: updatedApprovals,
+        selectedApproval: updated,
+        loading: false,
+      });
+
+      // ✅ show toast
+      toast.success(`Approval status updated to ${status}`);
+    } catch (err) {
+      console.error("Failed to update status:", err);
+      toast.error("Failed to update approval status");
+      set({ loading: false });
+    }
+  },
+
 
   fetchApprovalById: async (id: number) => {
     set({ loading: true });

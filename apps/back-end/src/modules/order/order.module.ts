@@ -27,5 +27,6 @@ import { ApprovalController } from './controllers/approval.controller';
   ])],
   providers: [SalesService,OrderSplitService,ApprovalService],
   controllers: [SalesController,ApprovalController],
+  exports: [ApprovalService],
 })
 export class OrderModule {}

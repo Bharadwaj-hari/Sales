@@ -11,13 +11,13 @@ export const extractInvoiceDetails = async (files: Express.Multer.File[]) => {
         continue;
       }
 
-      form.append('file', file.buffer, {
+      form.append('LC_Document', file.buffer, {
         filename: file.originalname,
         contentType: file.mimetype,
       });
     }
-   console.log(process.env.VIKI_AI_BASE_URL+"/extractdatatracer")
-    const response = await axios.post(process.env.VIKI_AI_BASE_URL+"/extractdatatracer", form, {
+   console.log(process.env.VIKI_AI_BASE_URL+"/extract-lc")
+    const response = await axios.post(process.env.VIKI_AI_BASE_URL+"/extract-lc", form, {
       headers: form.getHeaders(),
       timeout: 60000,
     });
