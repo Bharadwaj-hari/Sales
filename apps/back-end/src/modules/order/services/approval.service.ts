@@ -5,6 +5,7 @@ import { Approval } from '../entity/approval.entity';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Document } from '../entity/document.entity';
 import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
+import { addLineItemsSoNumber } from 'src/util/extended/SalesOrder/api.addLineItems';
 
 export interface ApprovalResponse {
   id: number;
@@ -71,6 +72,9 @@ async createApproval(dto: CreateApprovalDto) {
 }
 
 
+
+
+
   async getApprovalsForOrder(orderSplitId: string) {
     return this.approvalRepo.find({ where: { orderSplitId } });
   }
@@ -79,7 +83,7 @@ async createApproval(dto: CreateApprovalDto) {
 async updateStatus(
   requestId: number,
   status: 'APPROVED' | 'REJECTED',
-  lcDataFromClient?: Partial<LCData> // Partial makes it optional from client
+  lcDataFromClient?: Partial<LCData>,
 ) {
   await this.approvalRepo.update({ requestId }, { status });
   const approval = await this.approvalRepo.findOne({ where: { requestId } });
@@ -87,7 +91,9 @@ async updateStatus(
   if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
 
   try {
+
     const salesOrder = (approval as any).salesOrderId;
+
 
     // Build lcData with defaults for all required fields
     const lcData: LCData = {
@@ -109,6 +115,13 @@ async updateStatus(
   }
 
   return approval;
+}
+
+
+async lineItemApprovals(dto:any){
+     let data=await addLineItemsSoNumber('10001710');
+     console.log(data);
+     return data;
 }
 
 

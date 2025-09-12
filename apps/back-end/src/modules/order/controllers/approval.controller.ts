@@ -28,10 +28,21 @@ export class ApprovalController {
 @Put(':id/status')
 async updateApprovalStatus(
   @Param('id') id: number,
-  @Body() body: { status: 'APPROVED' | 'REJECTED'; lcData?: any }
+  @Body() body: { status: 'APPROVED' | 'REJECTED'; type?:any;data?:any,lcData?: any }
 ) {
-  return this.approvalService.updateStatus(id, body.status, body.lcData);
+  
+  if(body.type=="LINE_ITEM_EDIT"){
+    return this.approvalService.lineItemApprovals(body.data);
+  }
+  return this.approvalService.updateStatus(
+    id,
+    body.status, 
+    body.lcData
+  );
 }
+
+
+
 
 
 @Get('request/:requestId')
