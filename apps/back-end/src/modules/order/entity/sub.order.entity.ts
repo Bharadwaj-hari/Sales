@@ -51,4 +51,12 @@ export class OrderSplit {
 
   @OneToMany(() => Document, document => document.orderSplit, { cascade: true })
   documents: Document[];
+
+  @Column({ nullable: true })
+  soNumber:string;
+
+  // src/entity/sub.order.entity.ts
+@Column({ type: 'date', nullable: true })
+requestedDeliveryDate?: string;
+
 }

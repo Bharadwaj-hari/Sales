@@ -12,6 +12,7 @@ import { SalesQueryDto } from '../dto/sales-query.dto';
 import { getCustomerData, getPaymentTerm } from 'src/util/extended/User/api.user';
 import { EditQuotationHeaderDto, EditQuotationItemDto, EditQuotationPartnerDto } from '../dto/edit.so.dto';
 import { editHeader, editItemQuantitySAP, editShipToPartySAP } from 'src/util/extended/SalesOrder/api.editSo';
+import { getSoDetails } from 'src/util/extended/SalesOrder/api.getSo';
 
 
 @Injectable()
@@ -207,10 +208,26 @@ export class SalesService {
 
 
 async getDataPerOrder(orderId:string){
-    return await this.quoteRepository.findOne({
+    let data= await this.quoteRepository.findOne({
         where: { opportunity: {opportunity_id:orderId} },
         relations: ['lineItems','opportunity','opportunity.account'],
       });
+
+      // let soDetails=await getSoDetails('10001710');
+
+      
+
+      if(data){
+        return data;
+      } else{
+        return null;
+      }
+}
+
+
+async getSubOrderDetailsForSo(suborderId:string)
+{
+  return await getSoDetails(suborderId);
 }
 
 
@@ -222,7 +239,9 @@ async getDataPerOrder(orderId:string){
         relations: ['opportunity','opportunity.account'],
     });
 
-    if(!account){
+    if(account){
+
+        
         return await getCustomerData('1000052'); 
     } else{
       return null;

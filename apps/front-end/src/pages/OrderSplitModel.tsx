@@ -5,6 +5,7 @@ import { useSalesStore } from '../store/sales.store';
 import { getAccountInformation, getPaymentTerms } from '../Service/sales.service';
 import { useNavigate } from 'react-router-dom';
 import { debounce } from 'lodash';
+import { add } from '@dnd-kit/utilities';
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -20,6 +21,50 @@ interface OrderSplitModalProps {
     pricePerWp: number;
     description?: string;
   }>;
+  accountInfo: {
+    salesOffices: Array<{ value: string; label: string }>;
+    salesGroups: Array<{ value: string; label: string }>;
+    soldToParties: Array<{
+      value: string;
+      label: string;
+      fullAddress: string;
+      street: string;
+      city: string;
+      country: string;
+      postalCode: string;
+      telephone: string;
+      email: string;
+      salesGroup: string;
+      salesOffice: string;
+    }>;
+    billToParties: Array<{
+      value: string;
+      label: string;
+      fullAddress: string;
+      street: string;
+      city: string;
+      country: string;
+      postalCode: string;
+      telephone: string;
+      email: string;
+      salesGroup: string;
+      salesOffice: string;
+    }>;
+    shipToParties: Array<{
+      value: string;
+      label: string;
+      fullAddress: string;
+      street: string;
+      city: string;
+      country: string;
+      postalCode: string;
+      telephone: string;
+      email: string;
+      salesGroup: string;
+      salesOffice: string;
+    }>;
+    paymentTerms: Array<{ value: string; label: string }>;
+  };
 }
 
 interface MaterialItem {
@@ -27,6 +72,7 @@ interface MaterialItem {
   quantity: number;
   pricePerWp: number;
   totalValue: number;
+  description?: string;
 }
 
 interface PaymentTerm {
@@ -34,6 +80,46 @@ interface PaymentTerm {
   Payment_Terms_Explanation: string;
 }
 
+interface AdditionalDetails {
+  requestedDeliveryDate: string;
+  shippingCondition: string;
+  completeDeliveryIsDefined: boolean;
+  incotermsClassification: string;
+  priceListType: string;
+  salesGroup: string;
+  salesOffice: string;
+  sdDocumentReason: string;
+}
+
+
+const PlantCode=[
+  {
+    "Plant": "1001",
+    "Name": "Falta Manufacturing Unit"
+  },
+  {
+    "Plant": "1015",
+    "Name": "TamilNadu Manufacturing Unit"
+  },
+  {
+    "Plant": "1017",
+    "Name": "TamilNadu Manufacturing Unit"
+  },
+  {
+    "Plant": "1025",
+    "Name": "FALTA ODM 6 UNIT"
+  },
+  {
+    "Plant": "1026",
+    "Name": "CHENNAI ODM 7 UNIT"
+  },
+  {
+    "Plant": "1027",
+    "Name": "FALTA ODM 8 UNIT"
+  }
+]
+
+//
 const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   isOpen,
   onClose,
@@ -41,22 +127,20 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   customerName,
   orderDate,
   onSuccess,
-  originalMaterials
+  originalMaterials,
+  accountInfo
 }) => {
   const [formData, setFormData] = useState({
-    originalOrderId: orderId,
+    originalOrderId: orderId.toString(),
     shipFrom: '',
     shipTo: '',
     billTo: '',
-    paymentTerm: 'Z001',
-    comments: ' '
+    paymentTerm: 'ZOO1' || '',
+    comments: ''
   });
+
   const navigate = useNavigate();
-
-  const [materialItems, setMaterialItems] = useState<MaterialItem[]>([
-    { materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }
-  ]);
-
+  const [materialItems, setMaterialItems] = useState<MaterialItem[]>([]);
   const { splitOrder } = useSalesStore();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,34 +153,59 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const [showPaymentTermsDropdown, setShowPaymentTermsDropdown] = useState(false);
   const [isLoadingPaymentTerms, setIsLoadingPaymentTerms] = useState(false);
 
-  // Material search state
-  const [materialSearch, setMaterialSearch] = useState<string[]>([]);
-  const [showMaterialDropdown, setShowMaterialDropdown] = useState<boolean[]>([]);
+  // Additional details state
+  const [showAdditionalDetails, setShowAdditionalDetails] = useState(false);
+  const [additionalDetails, setAdditionalDetails] = useState<AdditionalDetails>({
+    requestedDeliveryDate: new Date().toISOString().split('T')[0],
+    shippingCondition: '01',
+    completeDeliveryIsDefined: false,
+    incotermsClassification: 'EXW',
+    priceListType: '01',
+    salesGroup: accountInfo.salesGroups[0]?.value || '',
+    salesOffice: accountInfo.salesOffices[0]?.value || '',
+    sdDocumentReason: 'A01'
+  });
 
   // Refs for dropdowns
   const paymentTermsRef = useRef<HTMLDivElement>(null);
-  const materialDropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // Shipping conditions options
+  const shippingConditions = [
+    { value: '01', label: '01 - Standard Shipping' },
+    { value: '02', label: '02 - Express Shipping' },
+    { value: '03', label: '03 - Priority Shipping' }
+  ];
+
+  // Incoterms options
+  const incotermsOptions = [
+    { value: 'EXW', label: 'EXW - Ex Works' },
+    { value: 'FOB', label: 'FOB - Free On Board' },
+    { value: 'CIF', label: 'CIF - Cost, Insurance & Freight' },
+    { value: 'DDP', label: 'DDP - Delivered Duty Paid' }
+  ];
+
+  // Price list types
+  const priceListTypes = [
+    { value: '01', label: '01 - Standard Price List' },
+    { value: '02', label: '02 - Contract Price List' },
+    { value: '03', label: '03 - Promotional Price List' }
+  ];
 
   // Initialize state arrays based on materialItems length
   useEffect(() => {
-    let materials = originalMaterials.map((v) => {
-      return {
-        materialCode: v.materialCode,
-        quantity: 0,
-        pricePerWp: v.pricePerWp,
-        totalValue: 0
-      }
-    })
-
-    console.log(materials)
+    const materials = originalMaterials.map((v) => ({
+      materialCode: v.materialCode,
+      quantity: 0,
+      pricePerWp: v.pricePerWp,
+      totalValue: 0,
+      description: v.description
+    }));
     setMaterialItems(materials);
-
-  }, [originalMaterials])
+  }, [originalMaterials]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      // Close payment terms dropdown
       if (paymentTermsRef.current && !paymentTermsRef.current.contains(event.target as Node)) {
         setShowPaymentTermsDropdown(false);
       }
@@ -114,7 +223,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       setIsLoadingPaymentTerms(true);
       try {
         const response = await getPaymentTerms(searchTerm);
-        // Assuming the API returns an array of payment terms with the correct structure
         const terms = response.data.data || [];
         setPaymentTerms(terms);
         setFilteredPaymentTerms(terms);
@@ -132,7 +240,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     if (paymentTermSearch) {
       debouncedPaymentTermSearch(paymentTermSearch);
     } else {
-      // Clear results when search is empty
       setPaymentTerms([]);
       setFilteredPaymentTerms([]);
     }
@@ -146,8 +253,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
       document.body.style.overflow = 'hidden';
-      // Reset materials when modal opens
-      // setMaterialItems([{ materialCode: '', quantity: 0, pricePerWp: 0, totalValue: 0 }]);
       setRemainingMaterials(originalMaterials);
     }
 
@@ -165,44 +270,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     }));
   };
 
-  const handleMaterialSearchChange = (index: number, value: string) => {
-    const newSearches = [...materialSearch];
-    newSearches[index] = value;
-    setMaterialSearch(newSearches);
-
-    // Show dropdown if there's text in the search
-    const newDropdownStates = [...showMaterialDropdown];
-    newDropdownStates[index] = value.length > 0;
-    setShowMaterialDropdown(newDropdownStates);
-  };
-
-  const handleMaterialSelect = (index: number, materialCode: string) => {
-    const selectedMaterial = originalMaterials.find(m => m.materialCode === materialCode);
-    if (!selectedMaterial) return;
-
-    const newMaterials = [...materialItems];
-    newMaterials[index] = {
-      ...newMaterials[index],
-      materialCode,
-      pricePerWp: selectedMaterial.pricePerWp,
-      quantity: 0,
-      totalValue: 0
-    };
-
-    setMaterialItems(newMaterials);
-
-    // Reset search and hide dropdown
-    const newSearches = [...materialSearch];
-    newSearches[index] = '';
-    setMaterialSearch(newSearches);
-
-    const newDropdownStates = [...showMaterialDropdown];
-    newDropdownStates[index] = false;
-    setShowMaterialDropdown(newDropdownStates);
-
-    updateRemainingMaterials(newMaterials);
-  };
-
   const handleMaterialChange = (index: number, field: keyof MaterialItem, value: string | number) => {
     const newMaterials = [...materialItems];
 
@@ -212,7 +279,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
         [field]: value
       };
 
-      // Calculate total value if quantity or price changes
       const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
       const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
       newMaterials[index].totalValue = quantity * pricePerWp;
@@ -237,58 +303,62 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     setRemainingMaterials(newRemaining);
   };
 
- 
-
-  
-
   const getAvailableQuantity = (materialCode: string): number => {
     const material = remainingMaterials.find(m => m.materialCode === materialCode);
     return material ? material.quantity : 0;
   };
 
-  const getMaterialDescription = (materialCode: string): string => {
-    const material = originalMaterials.find(m => m.materialCode === materialCode);
-    return material?.description || '';
-  };
-
   const handlePaymentTermSelect = (term: PaymentTerm) => {
     setFormData(prev => ({ ...prev, paymentTerm: term.Payment_Terms }));
-    setPaymentTermSearch(`${term.Payment_Terms} - ${term.Payment_Terms_Explanation}`); // Show the selected term in the input
+    setPaymentTermSearch(`${term.Payment_Terms} - ${term.Payment_Terms_Explanation}`);
     setShowPaymentTermsDropdown(false);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError(null);
+  const handleAdditionalDetailsChange = (field: keyof AdditionalDetails, value: string | boolean) => {
+    setAdditionalDetails(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
 
-    try {
-      // Prepare the request data
-      const requestData = {
-        ...formData,
-        materials: materialItems,
-      };
+  console.log('additionalDetails',additionalDetails);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setIsLoading(true);
+  setError(null);
+
+  try {
+    const requestData = {
+      ...formData,
+      materials: materialItems,
+      additionalDetails: {
+        ...additionalDetails,
+        requestedDeliveryDate: additionalDetails.requestedDeliveryDate,
+      }
+    };
 
     const newSplitOrder = await splitOrder(requestData);
     
     if (onSuccess) onSuccess();
-         onClose();
-         
-        navigate(`/details/${newSplitOrder.data.id}`, {
-                 state: { splitId: newSplitOrder.data.id }, // pass split order ID
+    onClose();
+    
+    navigate(`/details/${newSplitOrder.data.id}`, {
+      state: { splitId: newSplitOrder.data.id },
     });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create sub-order");
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Failed to create sub-order");
+    console.error(err);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg-opacity-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-end bg bg-opacity-50">
       <div
         className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -309,8 +379,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </button>
         </div>
 
-        {/* Error Message */}
-
+       
 
         {/* Form Content */}
         <form onSubmit={handleSubmit} className="p-6">
@@ -341,9 +410,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                <option value="warehouse1">Main Warehouse</option>
-                <option value="warehouse2">West Distribution Center</option>
-                <option value="warehouse3">East Distribution Center</option>
+               {PlantCode.map((plant) => (
+                 <option key={plant.Plant} value={plant.Plant}>
+                   {plant.Name} ({plant.Plant})
+                 </option>
+               ))}
               </select>
             </div>
             <div>
@@ -359,9 +430,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                <option value="location1">Customer Site</option>
-                <option value="location2">Project Site A</option>
-                <option value="location3">Project Site B</option>
+                {accountInfo.shipToParties.map((party) => (
+                  <option key={party.value} value={party.value}>
+                    {party.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -380,91 +453,222 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                <option value="company">Solar Solutions Inc.</option>
-                <option value="individual">Adam Solar (Direct)</option>
+                {accountInfo.billToParties.map((party) => (
+                  <option key={party.value} value={party.value}>
+                    {party.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="relative" ref={paymentTermsRef}>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Payment Term
               </label>
-              <input
-                type="text"
-                value={paymentTermSearch}
-                onChange={(e) => setPaymentTermSearch(e.target.value)}
-                onFocus={() => setShowPaymentTermsDropdown(true)}
-                placeholder="Search payment terms..."
+              <select
+                name="paymentTerm"
+                value={formData.paymentTerm}
+                onChange={handleChange}
                 className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                required
                 disabled={isLoading}
-              />
-              {isLoadingPaymentTerms && (
-                <div className="absolute right-3 top-9">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-500"></div>
+              >
+                <option value="">- Select -</option>
+                {accountInfo.paymentTerms.map((term) => (
+                  <option key={term.value} value={term.value}>
+                    {term.label}
+                  </option>
+                ))}
+              </select>
                 </div>
-              )}
-              {showPaymentTermsDropdown && (
-                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                  {filteredPaymentTerms.length > 0 ? (
-                    filteredPaymentTerms.map((term, index) => (
-                      <div
-                        key={index}
-                        className="p-2 hover:bg-gray-100 cursor-pointer"
-                        onClick={() => handlePaymentTermSelect(term)}
-                      >
-                        {term.Payment_Terms} - {term.Payment_Terms_Explanation}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="p-2 text-gray-500">
-                      {isLoadingPaymentTerms ? 'Searching...' : 'No payment terms found'}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+              
+
           </div>
 
+          {/* Additional Details Toggle */}
+          <div className="mb-6">
+            <button
+              type="button"
+              onClick={() => setShowAdditionalDetails(!showAdditionalDetails)}
+              className="flex items-center text-blue-600 hover:text-blue-800 transition-colors"
+            >
+              <span className="mr-2 font-semibold">
+                {showAdditionalDetails ? 'Hide' : 'Show'} Additional Details
+              </span>
+              <svg
+                className={`w-4 h-4 transform transition-transform ${showAdditionalDetails ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Additional Details Form */}
+          {showAdditionalDetails && (
+            <div className="mb-6 border rounded-md p-4 bg-gray-50">
+              <h4 className="text-lg font-semibold text-gray-800 mb-4">Additional Order Details</h4>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Requested Delivery Date
+                  </label>
+                  <input
+                    type="date"
+                    value={additionalDetails.requestedDeliveryDate}
+                    onChange={(e) => handleAdditionalDetailsChange('requestedDeliveryDate', e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    disabled={isLoading}
+                  />
+                </div>
+
+                {/* <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Shipping Condition
+                  </label>
+                  <select
+                    value={additionalDetails.shippingCondition}
+                    onChange={(e) => handleAdditionalDetailsChange('shippingCondition', e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    disabled={isLoading}
+                  >
+                    {shippingConditions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div> */}
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Incoterms Classification
+                  </label>
+                  <select
+                    value={additionalDetails.incotermsClassification}
+                    onChange={(e) => handleAdditionalDetailsChange('incotermsClassification', e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    disabled={isLoading}
+                  >
+                    {incotermsOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Price List Type
+                  </label>
+                  <select
+                    value={additionalDetails.priceListType}
+                    onChange={(e) => handleAdditionalDetailsChange('priceListType', e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    disabled={isLoading}
+                  >
+                    {priceListTypes.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div> */}
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Sales Group
+                  </label>
+                  <select
+                    value={additionalDetails.salesGroup}
+                    onChange={(e) => handleAdditionalDetailsChange('salesGroup', e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    disabled={isLoading}
+                  >
+                    <option value="">- Select -</option>
+                    {accountInfo.salesGroups.map((group) => (
+                      <option key={group.value} value={group.value}>
+                        {group.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Sales Office
+                  </label>
+                  <select
+                    value={additionalDetails.salesOffice}
+                    onChange={(e) => handleAdditionalDetailsChange('salesOffice', e.target.value)}
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    disabled={isLoading}
+                  >
+                    <option value="">- Select -</option>
+                    {accountInfo.salesOffices.map((office) => (
+                      <option key={office.value} value={office.value}>
+                        {office.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* <div className="md:col-span-2">
+                  <label className="flex items-center">
+                    <input
+                      type="checkbox"
+                      checked={additionalDetails.completeDeliveryIsDefined}
+                      onChange={(e) => handleAdditionalDetailsChange('completeDeliveryIsDefined', e.target.checked)}
+                      className="mr-2 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      disabled={isLoading}
+                    />
+                    <span className="text-sm font-semibold text-gray-700">
+                      Complete Delivery Is Defined
+                    </span>
+                  </label>
+                </div> */}
+              </div>
+            </div>
+          )}
+
           {/* Materials Section */}
-
-          <div>
+          <div className="mb-6">
+            <h4 className="text-lg font-semibold text-gray-800 mb-4">Materials</h4>
             {materialItems.map((item, index) => (
-              <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md relative">
-
-
-                <div className="col-span-5 relative">
+              <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md">
+                <div className="col-span-5">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Material Code
                   </label>
-                  <div
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-
-                  >
-                    {originalMaterials[index].materialCode}
+                  <div className="w-full p-2 border border-gray-300 rounded-md bg-gray-50">
+                    {item.materialCode}
+                    {item.description && (
+                      <p className="text-xs text-gray-500 mt-1">{item.description}</p>
+                    )}
                   </div>
-
                 </div>
 
                 <div className="col-span-3">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Quantity 
-                    (in MW)
                   </label>
                   <input
                     type="number"
                     value={item.quantity || ''}
                     onChange={(e) => handleMaterialChange(index, 'quantity', Number(e.target.value))}
-                    placeholder="Enter"
+                    placeholder="Enter quantity"
                     className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     required
                     min="1"
-                    max={item.materialCode ? getAvailableQuantity(item.materialCode) + item.quantity : undefined}
+                    max={getAvailableQuantity(item.materialCode) + item.quantity}
                     disabled={isLoading}
                   />
-                  {/* {item.materialCode && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      Available: {getAvailableQuantity(item.materialCode) + item.quantity}
-                    </p>
-                  )} */}
+                  {/* <p className="text-xs text-gray-500 mt-1">
+                    Available: {getAvailableQuantity(item.materialCode) + item.quantity} MW
+                  </p> */}
                 </div>
 
                 <div className="col-span-2">
@@ -475,7 +679,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     type="number"
                     value={item.pricePerWp || ''}
                     onChange={(e) => handleMaterialChange(index, 'pricePerWp', Number(e.target.value))}
-                    placeholder="- Enter"
+                    placeholder="Enter price"
                     className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     required
                     min="0"
@@ -499,77 +703,12 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
             ))}
           </div>
 
-          {/* Remaining Materials Summary */}
-          {/* <div className="mb-6 border rounded-md p-4">
-            <h4 className="text-lg font-semibold text-gray-800 mb-3">Remaining Materials in Original Order</h4>
-            <div className="grid grid-cols-1 gap-2">
-              {remainingMaterials.map((material, index) => (
-                <div key={index} className="flex justify-between items-center py-2 border-b last:border-b-0">
-                  <div>
-                    <span className="font-medium">{material.materialCode}</span>
-                    {material.description && (
-                      <span className="text-gray-600 ml-2">- {material.description}</span>
-                    )}
-                  </div>
-                  <div className="font-semibold">
-                    {material.quantity} units
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div> */}
-
-          {/* Comment Section */}
-          {/* <div className="mb-6">
-            <label className="block text-sm font-semibold text-gray-700 mb-1">
-              Comment
-            </label>
-            <textarea
-              name="comments"
-              value={formData.comments || ''}
-              onChange={handleChange}
-              className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              rows={3}
-              placeholder="Add any additional comments here..."
-              disabled={isLoading}
-            />
-          </div> */}
-
-
-
-
-
-          {/* <div className="mb-6 bg-gray-50 p-4 rounded-md border">
-            <h4 className="text-lg font-semibold text-gray-800 mb-3">Order Value Summary</h4>
-            <div className="flex justify-between items-center p-3 bg-white rounded-md shadow-sm">
-              <div className="flex-1 text-center border-r">
-                <div className="text-sm font-medium text-gray-600">Total Order Value</div>
-                  
-                <div className="text-lg font-bold text-gray-800">{originalMaterials[0]?.grand_total}</div>
-              </div>
-              <div className="flex-1 text-center border-r">
-                <div className="text-sm font-medium text-gray-600">Current Order Value</div>
-                <div className="flex justify-center items-baseline gap-2">
-
-                  <span className="text-lg font-bold text-gray-800">{materialItems?.reduce((total, item) => total + (item.pricePerWp * item.quantity), 0).toFixed(2)}</span>
-                </div>
-              </div>
-              <div className="flex-1 text-center">
-                <div className="text-sm font-medium text-gray-600">Pending Order Value</div>
-                <div className="flex justify-center items-baseline gap-2">
-
-                  <span className="text-lg font-bold text-gray-800">{originalMaterials[0]?.grand_total - materialItems?.reduce((total, item) => total + (item.pricePerWp * item.quantity), 0)}</span>
-                </div>
-              </div>
-            </div>
-          </div> */}
-
           {/* Action Buttons */}
-          <div className="flex justify-end space-x-4 pt-4">
+          <div className="flex justify-end space-x-4 pt-4 border-t">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+              className="px-6 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
               disabled={isLoading}
             >
               Cancel

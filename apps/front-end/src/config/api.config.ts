@@ -61,11 +61,12 @@ export const  SALES_API={
 const APPROVAL_BASE_URL = '/approvals';
 
 export const APPROVAL_API_ENDPOINTS = {
-  GET_APPROVALS: `${APPROVAL_BASE_URL}`,
-GET_APPROVAL_BY_ID: (id: string) => `/approvals/request/${id}`,
-  UPDATE_STATUS: (id: string, status: string) => `${APPROVAL_BASE_URL}/${id}/${status}`,
-   CREATE_APPROVAL: `${APPROVAL_BASE_URL}`,
+  GET_APPROVALS: `${APPROVAL_BASE_URL}/get-approvals`,
+  GET_APPROVAL_BY_ID: (id: string) => `${APPROVAL_BASE_URL}/request/${id}`,
+  UPDATE_STATUS: (id: string) => `${APPROVAL_BASE_URL}/${id}/status`,
+  CREATE_APPROVAL: `${APPROVAL_BASE_URL}`,
 };
+
 
 
 export const ACTIVITY_API_ENDPOINTS = {

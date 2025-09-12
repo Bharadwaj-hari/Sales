@@ -11,6 +11,7 @@ import { toast } from "react-toastify";
 import { useAuthStore } from "../store/auth.store";
 import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
+import { approvalService } from "Service/approval.service";
 
 interface Product {
   code: string;
@@ -46,7 +47,6 @@ interface OrderData {
 }
 
 function transformOrder(master: any): OrderData {
-  // Transform lineItems into products
   const products = master.lineItems.map((item: any) => {
     const productCode = item?.material_code || "N/A";
     const productName = master.quote_name || "N/A";
@@ -55,8 +55,6 @@ function transformOrder(master: any): OrderData {
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
     const totalValue = quantity * pricePerWp;
-  
-
 
     return {
       code: productCode,
@@ -67,8 +65,7 @@ function transformOrder(master: any): OrderData {
       totalValue: totalValue
     };
   });
-
-  // Calculate total value of all products
+//
   const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
 
   return {
@@ -87,11 +84,11 @@ function transformOrder(master: any): OrderData {
     payment: {
       term: master.payment_term_cost || "N/A",
       billedTo: master.opportunity?.account?.bill_to_name || "N/A",
-      type: "LC", // Default value
-      lcNumber: "N/A", // Default value
-      validity: "N/A", // Default value
+      type: "LC",
+      lcNumber: "N/A",
+      validity: "N/A",
       totalAmount: totalValue,
-      received: 0, // Default value
+      received: 0,
     },
   };
 }
@@ -102,7 +99,7 @@ export default function OrderDetailsCard() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { getDataPerOrder, orderSelected: orderData } = useSalesStore();
-  const { uploadFile, uploading, extractedData } = useDocumentStore();
+  const { uploadFile, uploading, extractedData,updateExtractedData } = useDocumentStore();
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showExtractedData, setShowExtractedData] = useState(false);
@@ -110,13 +107,15 @@ export default function OrderDetailsCard() {
   const [isEditingExtracted, setIsEditingExtracted] = useState(false);
   const [editExtractedData, setEditExtractedData] = useState<any>(null);
   const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
-   const [approvalRequested, setApprovalRequested] = useState(false);
+  const [approvalRequested, setApprovalRequested] = useState(false);
   
   const [orderDataTransformed, setOrderDataTransformed] = useState<OrderData | null>(null);
   const [editData, setEditData] = useState<OrderData | null>(null);
   const [originalTotal, setOriginalTotal] = useState<number | null>(null);
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const [totalValueChanged, setTotalValueChanged] = useState(false);
+  const [approvalRequests, setApprovalRequests] = useState<any[]>([]);
+  const { approvals, loading, fetchApprovals } = useApprovalStore();
 
   useEffect(() => {
     if (id) getDataPerOrder(id);
@@ -126,7 +125,8 @@ export default function OrderDetailsCard() {
     const fetchOrderDetails = async () => {
       try {
         const response = await getAccountInformation(id.toString());
-        setAccount(response);
+        console.log('sales response',response)
+        setAccount(response?.data);
       } catch (error) {
         console.error('Error fetching order details:', error);
       }
@@ -135,12 +135,53 @@ export default function OrderDetailsCard() {
   }, [id]);
 
   useEffect(() => {
+    fetchApprovals();
+  }, [fetchApprovals]);
+
+  useEffect(() => {
+  if (extractedData) {
+    setEditExtractedData({ ...extractedData });
+  } else {
+    setEditExtractedData({
+      paymentType: "",
+      lcNumber: "",
+      dateOfIssue: "",
+      amount: 0,
+      latestShipmentDate: "",
+      pendingAmount: 0,
+    });
+  }
+}, [extractedData]);
+
+
+ 
+ const paymentApprovals = approvals
+  .filter(a => a.orderId === orderDataTransformed?.order.id && a.requestType === "PAYMENT")
+  .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+const latestApproval = paymentApprovals[0]; // Most recent
+
+
+  useEffect(() => {
     if (orderData) {
       const output = transformOrder(orderData);
+      console.log('output',orderData);
       setOrderDataTransformed(output);
       setEditData(output);
     }
   }, [orderData]);
+
+  useEffect(() => {
+    if (extractedData) {
+      setEditExtractedData(extractedData);
+    }
+  }, [extractedData]);
+
+  useEffect(() => {
+    if (!extractedData) {
+      setShowExtractedData(false);
+    }
+  }, [extractedData]);
 
   const items: ActivityItem[] = [
     {
@@ -194,14 +235,12 @@ export default function OrderDetailsCard() {
     navigate('/bom/' + material_id);
   };
 
-  // Handle edit button click
   const handleEdit = () => {
     setEditData(orderDataTransformed);
     setOriginalTotal(orderDataTransformed?.order.totalValue || 0);
     setIsEditing(true);
   };
 
-  // Handle save button click
   const handleSave = async () => {
     if (editData) {
       if (lineItemChanged && totalValueChanged) {
@@ -224,7 +263,7 @@ export default function OrderDetailsCard() {
       if (requestType) {
         try {
           await sendApprovalRequest({
-           opportunityId: orderData.opportunity.opportunity_id, 
+            opportunityId: orderData.opportunity.opportunity_id, 
             requestType,
             requestedBy: user.id,
             status: "Pending",
@@ -239,62 +278,41 @@ export default function OrderDetailsCard() {
         }
       }
 
-      // reset
       setLineItemChanged(false);
       setTotalValueChanged(false);
       setOriginalTotal(null);
-
       toast.success("Changes saved successfully!");
     }
   };
 
-  // Handle cancel button click
   const handleCancel = () => {
     setEditData(orderDataTransformed);
     setIsEditing(false);
-
-    // Reset change flags
     setLineItemChanged(false);
     setTotalValueChanged(false);
     setOriginalTotal(null);
-
     toast.info("Changes discarded");
   };
 
-const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-  if (!e.target.files?.length || !user?.id) return;
-  const file = e.target.files[0];
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.length || !user?.id) return;
+    const file = e.target.files[0];
 
-  // ✅ Use opportunityId instead of split order id
-  const opportunityId = orderData?.opportunity?.opportunity_id;
-  console.log('opportunityId',opportunityId);
-  if (!opportunityId) {
-    toast.error("Missing opportunity information");
-    return;
-  }
-
-  try {
-    await uploadFile(file, opportunityId, user.id);
-    setShowExtractedData(true);
-    toast.success("File uploaded successfully!");
-  } catch (error) {
-    toast.error("Failed to upload file");
-    console.error("Upload error:", error);
-  }
-};
-
-
-  useEffect(() => {
-    if (extractedData) {
-      setEditExtractedData(extractedData);
+    const opportunityId = orderData?.opportunity?.opportunity_id;
+    if (!opportunityId) {
+      toast.error("Missing opportunity information");
+      return;
     }
-  }, [extractedData]);
 
-  useEffect(() => {
-    if (!extractedData) {
-      setShowExtractedData(false);
+    try {
+      await uploadFile(file, opportunityId, user.id);
+      setShowExtractedData(true);
+      toast.success("File uploaded successfully!");
+    } catch (error) {
+      toast.error("Failed to upload file");
+      console.error("Upload error:", error);
     }
-  }, [extractedData]);
+  };
 
   const handleExtractedChange = (field: string, value: string) => {
     setEditExtractedData((prev: any) => ({
@@ -303,14 +321,49 @@ const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     }));
   };
 
-  const handleExtractedSave = () => {
+const handleExtractedSave = async () => {
+  if (!editExtractedData) {
+    toast.error("No extracted data to save");
+    return;
+  }
+
+  try {
+    const savedData = {
+      ...editExtractedData,
+      opportunityId: orderData?.opportunity?.opportunity_id,
+      orderId: orderDataTransformed?.order.id,
+    };
+
+    // Save to backend
+    await updateExtractedData(savedData);
+
+    // ✅ Update local state
+    setEditExtractedData(savedData);
+
+    // ✅ Update the store so showExtractedData reads updated values
+    updateExtractedData(savedData); // this should update `extractedData` inside your store
+
     setIsEditingExtracted(false);
-    toast.success("Extracted data saved!");
+    setShowExtractedData(true);
+    toast.success("Extracted data saved successfully!");
+  } catch (error) {
+    toast.error("Failed to save extracted data");
+    console.error("Save error:", error);
+  }
+};
+
+
+
+
+  const handleExtractedCancel = () => {
+    setEditExtractedData(extractedData);
+    setIsEditingExtracted(false);
+    toast.info("Extracted data changes discarded");
   };
 
-const handleSendRequestForApproval = async () => {
+ const handleSendRequestForApproval = async () => {
   if (isEditingExtracted) {
-    handleExtractedSave();
+    await handleExtractedSave();
   }
 
   if (!id || !user?.id || !orderDataTransformed) {
@@ -337,12 +390,16 @@ const handleSendRequestForApproval = async () => {
       details,
     });
 
-    setApprovalRequested(true); // ✅ Hide buttons, show confirmation
+    // ✅ Refetch approvals immediately after sending
+    await fetchApprovals();
+    
+    setApprovalRequested(true);
     toast.success("Approval request sent successfully!");
   } catch (error: any) {
     toast.error(error.response?.data?.message || "Failed to send approval request");
   }
 };
+
 
   const handleInputChange = (section: keyof OrderData, field: string, value: any) => {
     setEditData(prev => {
@@ -363,7 +420,6 @@ const handleSendRequestForApproval = async () => {
           [productField]: value
         };
         
-        // Recalculate total value
         const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
         
         return {
@@ -770,7 +826,7 @@ const handleSendRequestForApproval = async () => {
               />
             ) : (
               <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
-                ₹{editData?.payment.received .toLocaleString("en-IN")}
+                ₹{editData?.payment.received.toLocaleString("en-IN")}
               </span>
             )}
           </div>
@@ -807,46 +863,31 @@ const handleSendRequestForApproval = async () => {
             <div className="mt-6 bg-white p-4 rounded shadow-sm">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="font-medium text-blue-800">Extracted Data</h3>
-
-                {isEditingExtracted ? (
+                
+                {!isEditingExtracted ? (
+                  <button
+                    onClick={() => setIsEditingExtracted(true)}
+                    className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+                  >
+                    Edit Extracted Data
+                  </button>
+                ) : (
                   <div className="flex gap-2">
+                   {/*
                     <button
                       onClick={handleExtractedSave}
                       className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
                     >
                       Save Extracted Data
                     </button>
+                    */}
                     <button
-                      onClick={() => setIsEditingExtracted(false)}
+                      onClick={handleExtractedCancel}
                       className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
                     >
                       Cancel
                     </button>
                   </div>
-                ) : (
-                <div className="flex gap-2 mt-4">
-  {approvalRequested ? (
-    <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center">
-      ✅ Approval request has been sent successfully and is pending review.
-    </div>
-  ) : (
-    <>
-      <button
-        onClick={handleSendRequestForApproval}
-        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
-      >
-        Send Request for Approval
-      </button>
-      <button
-        onClick={() => setShowExtractedData(false)}
-        className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
-      >
-        Cancel
-      </button>
-    </>
-  )}
-</div>
-
                 )}
               </div>
 
@@ -862,7 +903,7 @@ const handleSendRequestForApproval = async () => {
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                      <span>{extractedData.paymentType}</span>
+                      <span>{extractedData?.paymentType || editExtractedData?.paymentType}</span>
                     )}
                   </div>
 
@@ -876,7 +917,7 @@ const handleSendRequestForApproval = async () => {
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                      <span>{extractedData.lcNumber}</span>
+                      <span>{extractedData?.lcNumber || editExtractedData?.lcNumber}</span>
                     )}
                   </div>
 
@@ -890,7 +931,7 @@ const handleSendRequestForApproval = async () => {
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                      <span>{extractedData.dateOfIssue}</span>
+                      <span>{extractedData?.dateOfIssue || editExtractedData?.dateOfIssue}</span>
                     )}
                   </div>
                 </div>
@@ -908,7 +949,7 @@ const handleSendRequestForApproval = async () => {
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                      <span>₹{extractedData.amount}</span>
+                      <span>₹{extractedData?.amount || editExtractedData?.amount}</span>
                     )}
                   </div>
 
@@ -922,7 +963,7 @@ const handleSendRequestForApproval = async () => {
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                      <span>{extractedData.latestShipmentDate}</span>
+                      <span>{extractedData?.latestShipmentDate || editExtractedData?.latestShipmentDate}</span>
                     )}
                   </div>
 
@@ -937,14 +978,102 @@ const handleSendRequestForApproval = async () => {
                       />
                     ) : (
                       <span className="font-semibold text-red-500">
-                        ₹{extractedData.pendingAmount}
+                        ₹{extractedData?.pendingAmount?.toLocaleString("en-IN") || editExtractedData?.pendingAmount?.toLocaleString("en-IN")}
                       </span>
                     )}
                   </div>
                 </div>
               </div>
+
+              <div className="flex gap-2 mt-4">
+                {approvalRequested ? (
+                  <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center">
+                    ✅ Approval request has been sent successfully and is pending review.
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      onClick={handleSendRequestForApproval}
+                      className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+                    >
+                      Send Request for Approval
+                    </button>
+                    <button
+                      onClick={() => setShowExtractedData(false)}
+                      className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           )}
+
+          {/* Payment Approval Requests */}
+          {paymentApprovals.map((approval) => (
+            <div key={approval.id} className="p-4 rounded-md space-y-4">
+              {approval.details?.extractedData && (
+                <div className="mt-2 border-t pt-3 text-sm text-gray-700">
+                  <span
+                    className={`px-2 py-1 rounded text-xs font-medium ${
+                      approval.status === "Pending"
+                        ? "bg-yellow-100 text-yellow-700"
+                        : approval.status === "Approved"
+                        ? "bg-green-100 text-green-700"
+                        : "bg-red-100 text-red-700"
+                    }`}
+                  >
+                    {approval.status}
+                  </span>
+                  <div className="flex gap-8">
+                    <div className="flex-1 space-y-3">
+                      {["paymentType", "lcNumber", "dateOfIssue"].map((field) => (
+                       
+              <div key={field} className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">
+                  {field
+                    .replace(/([A-Z])/g, " $1")
+                    .replace(/^./, (str) => str.toUpperCase())}
+                </span>
+                <span>{approval.details.extractedData[field]}</span>
+                
+              </div>
+            ))}
+          </div>
+
+          <div className="w-px bg-gray-300"></div>
+
+          <div className="flex-1 space-y-3">
+         {["amount", "latestShipmentDate", "pendingAmount"].map((field) => {
+  const value = approval.details.extractedData[field];
+  if (field === "pendingAmount" && value === undefined) return null;
+
+  return (
+    <div key={field} className="flex justify-between items-center">
+      <span className="text-gray-500 font-medium">
+        {field
+          .replace(/([A-Z])/g, " $1")
+          .replace(/^./, (str) => str.toUpperCase())}
+      </span>
+      <span
+        className={field === "pendingAmount" ? "font-semibold text-red-500" : ""}
+      >
+        {field === "amount" || field === "pendingAmount"
+          ? `₹${value}`
+          : value}
+      </span>
+    </div>
+  );
+})}
+
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+))}
+
         </div>
       </div>
 
@@ -965,6 +1094,7 @@ const handleSendRequestForApproval = async () => {
             };
           })}
           onClose={() => setShowModal(false)} 
+          accountInfo={account}
           isOpen={showModal} 
         />
       )}

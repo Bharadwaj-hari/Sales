@@ -18,11 +18,13 @@ interface Product {
 
 interface SubOrderData {
   subOrder: {
+    soNumber: string;
     id: string;
     customer: string;
     orderDate: string;
     totalValue: number;
     products: Product[];
+    requestedDeliveryDate:string;
   };
   masterOrder: {
     id: string;
@@ -47,6 +49,19 @@ interface SubOrderData {
     received: number;
   };
 }
+
+interface Approval {
+  id: string;
+  orderSplitId: string;
+  requestType: string;
+  requestedBy: string;
+  status: string;
+  customer: string;
+  orderAmount: string | number;
+  createdAt: string; // timestamp
+}
+
+
 
 function transformOrder(master: any, sub: any): SubOrderData {
   // Get materials from subOrder or use lineItems from master
@@ -77,11 +92,12 @@ function transformOrder(master: any, sub: any): SubOrderData {
 
   return {
     subOrder: {
-      id: sub.id || "N/A",
+      id: sub.soNumber || "N/A",
       customer: master.opportunity?.account?.account_name || "Shashank",
       orderDate: master.document_date || "2025-08-26",
       totalValue: totalValue,
       products: products,
+      requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
     },
     masterOrder: {
       id: master.quote_Id || "2345619",
@@ -109,7 +125,7 @@ function transformOrder(master: any, sub: any): SubOrderData {
 }
 
 export default function SubOrderFullDetails() {
-  const { uploadFile, uploading, extractedData } = useDocumentStore();
+  const { uploadFile, uploading, extractedData,updateExtractedData } = useDocumentStore();
   const [isEditing, setIsEditing] = useState(false);
   const selectedOrder = useSalesStore((state) => state.orderSelected);
   const getSalesOrderDetails = useSalesStore((state) => state.getDataPerOrder);
@@ -123,6 +139,8 @@ export default function SubOrderFullDetails() {
   const location = useLocation();
   const { splitId } = location.state || {};
   const [approvalRequested, setApprovalRequested] = useState(false);
+  const [paymentApprovals, setPaymentApprovals] = useState<Approval[]>([]);
+  const { approvals, fetchApprovals, loading: approvalsLoading } = useApprovalStore();
 
   console.log(splitId)
   
@@ -131,6 +149,7 @@ export default function SubOrderFullDetails() {
   const [originalTotal, setOriginalTotal] = useState<number | null>(null);
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const [totalValueChanged, setTotalValueChanged] = useState(false);
+
 
   const navigate=useNavigate()
   const navigateToBom = (material_id: string) => {
@@ -154,11 +173,79 @@ export default function SubOrderFullDetails() {
   }, []);
 
   useEffect(() => {
+  const loadApprovals = async () => {
+    try {
+      await fetchApprovals();
+    } catch (error) {
+      toast.error("Failed to fetch approvals");
+    }
+  };
+  loadApprovals();
+}, []);
+
+useEffect(() => {
+  console.log("orderSplitId", orderSplitId);
+
+  // log subOrder for quick reference
+  console.log(
+    "Approvals subOrders:",
+    approvals.map((a) => a.details?.subOrder)
+  );
+
+  if (approvals && orderSplitId) {
+    const related = approvals.filter(
+      (a) => a.requestType === "PAYMENT" && a.orderId === splitId
+    );
+
+    console.log("All approvals:", approvals);
+    console.log("Related payment approvals:", related);
+
+    // 🔹 Log extracted data (mandatory + generic)
+    related.forEach((approval, idx) => {
+      console.log(
+        `Approval #${idx + 1} Extracted Data (mandatory):`,
+        approval.details?.extractedData?.mandatory
+      );
+      console.log(
+        `Approval #${idx + 1} Extracted Data (generic):`,
+        approval.details?.extractedData?.generic
+      );
+    });
+
+    setPaymentApprovals(related);
+  }
+}, [approvals, orderSplitId]);
+
+
+useEffect(() => {
+  if (!extractedData) {
+    setEditExtractedData({
+      paymentType: "",
+      lcNumber: "",
+      dateOfIssue: "",
+      amount: "",
+      latestShipmentDate: "",
+      pendingAmount: "",
+    });
+    setShowExtractedData(true); // show inputs even if extraction failed
+  } else {
+    setEditExtractedData(extractedData);
+    setShowExtractedData(true);
+  }
+}, [extractedData]);
+
+
+
+
+
+
+  useEffect(() => {
     if (selectedOrder && splitId) {
       const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
       
       if (currentSubOrder) {
         const output = transformOrder(selectedOrder, currentSubOrder);
+        console.log('output',output);
         setSubOrderData(output);
         setEditData(output);
       } else {
@@ -269,57 +356,85 @@ export default function SubOrderFullDetails() {
     }));
   };
 
-  const handleExtractedSave = () => {
-    setIsEditingExtracted(false);
-    toast.success("Extracted data saved!");
-  };
+const handleExtractedSave = async () => {
+  if (!editExtractedData) {
+    toast.error("No extracted data to save");
+    return;
+  }
 
-  const handleSendRequestForApproval = async () => {
-    if (isEditingExtracted) {
-      handleExtractedSave();
-    }
-
-    if (!orderSplitId || !user?.id || !subOrderData) {
-      toast.error("Missing order or user information");
-      return;
-    }
-
-    // Construct payload with only required fields
-    const payload = {
-      orderSplitId,
-      requestType: "PAYMENT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(),
-      orderId: subOrderData.subOrder.id,
-      details: {
-        subOrder: {
-          customer: subOrderData.subOrder.customer,
-          orderDate: subOrderData.subOrder.orderDate,
-          totalValue: subOrderData.subOrder.totalValue,
-          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-          expectedDeliveryDate: subOrderData.delivery.shipTo, // or use a proper field if exists
-        },
-        masterOrder: {
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          customer: subOrderData.masterOrder.customer,
-          salesPerson: selectedOrder.opportunity?.owner?.name || "N/A",
-          totalValue: subOrderData.masterOrder.totalValue,
-          quantity: subOrderData.masterOrder.quantity,
-          crdd: subOrderData.masterOrder.orderDate, // or replace with proper CRDD field if exists
-        }
-      },
+  try {
+    const savedData = {
+      ...editExtractedData,
+      orderId:splitId,
     };
 
-    try {
-      await sendApprovalRequest(payload);
-      setApprovalRequested(true);
-      toast.success("Approval request sent successfully!");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to send approval request");
-    }
+    // Save to backend
+    await updateExtractedData(savedData);
+
+    // ✅ Update local state
+    setEditExtractedData(savedData);
+
+    // ✅ Update the store so showExtractedData reads updated values
+    updateExtractedData(savedData); // this should update `extractedData` inside your store
+
+    setIsEditingExtracted(false);
+    setShowExtractedData(true);
+    toast.success("Extracted data saved successfully!");
+  } catch (error) {
+    toast.error("Failed to save extracted data");
+    console.error("Save error:", error);
+  }
+};
+
+
+  const handleSendRequestForApproval = async () => {
+  if (isEditingExtracted) {
+    handleExtractedSave();
+  }
+
+  if (!orderSplitId || !user?.id || !subOrderData) {
+    toast.error("Missing order or user information");
+    return;
+  }
+
+  // Construct payload with required + edited extracted data
+  const payload = {
+    orderSplitId,
+    requestType: "PAYMENT",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: subOrderData.subOrder.customer,
+    orderAmount: subOrderData.subOrder.totalValue.toString(),
+    orderId: subOrderData.subOrder.id,
+    details: {
+      subOrder: {
+        customer: subOrderData.subOrder.customer,
+        orderDate: subOrderData.subOrder.orderDate,
+        totalValue: subOrderData.subOrder.totalValue,
+        quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+        expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
+      },
+      masterOrder: {
+        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+        customer: subOrderData.masterOrder.customer,
+        salesPerson: selectedOrder.opportunity?.owner?.name || "N/A",
+        totalValue: subOrderData.masterOrder.totalValue,
+        quantity: subOrderData.masterOrder.quantity,
+        crdd: subOrderData.masterOrder.orderDate,
+      },
+      extractedData: editExtractedData || extractedData,  // 🔹 include edited extracted data
+    },
   };
+
+  try {
+    await sendApprovalRequest(payload);
+    setApprovalRequested(true);
+    toast.success("Approval request sent successfully!");
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || "Failed to send approval request");
+  }
+};
+
 
   const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
     setEditData(prev => {
@@ -483,7 +598,7 @@ export default function SubOrderFullDetails() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-sm">
           <div>
             <div className="text-gray-500">So Number</div>
-            {/* <div>{subOrderData.subOrder.id}</div>*/ }  
+            <div>{subOrderData.subOrder.id || "-"}</div> 
           </div>
           <div>
             <div className="text-gray-500">Customer</div>
@@ -770,151 +885,265 @@ export default function SubOrderFullDetails() {
             <p className="text-gray-500 mt-2">Or drag & drop your document</p>
           </div>
 
-          {showExtractedData && extractedData && (
-            <div className="mt-6 bg-white p-4 rounded shadow-sm">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium text-blue-800">Extracted Data</h3>
+         {showExtractedData && extractedData && (
+  <div className="mt-6 bg-white p-4 rounded shadow-sm">
+   <div className="flex justify-between items-center mb-4">
+  <h3 className="font-medium text-blue-800">Extracted Data</h3>
 
-                {isEditingExtracted ? (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleExtractedSave}
-                      className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
-                    >
-                      Save Extracted Data
-                    </button>
-                    <button
-                      onClick={() => setIsEditingExtracted(false)}
-                      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  // FIXED: Only show buttons if approval hasn't been requested yet
-                  !approvalRequested && (
-                    <div className="flex gap-2 mt-4">
-                      <button
-                        onClick={handleSendRequestForApproval}
-                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
-                      >
-                        Send Request for Approval
-                      </button>
-                      <button
-                        onClick={() => setShowExtractedData(false)}
-                        className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  )
-                )}
-              </div>
+  {isEditingExtracted ? (
+    <div className="flex gap-2">
+      <button
+        onClick={handleSendRequestForApproval}
+        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+      >
+        Send Request for Approval
+      </button>
+      <button
+        onClick={() => setIsEditingExtracted(false)}
+        className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+      >
+        Cancel
+      </button>
+    </div>
+  ) : (
+    !approvalRequested && (
+      <div className="flex gap-2">
+        <button
+          onClick={() => setIsEditingExtracted(true)}
+          className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
+        >
+          Edit Extracted Data
+        </button>
+        <button
+          onClick={handleSendRequestForApproval}
+          className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+        >
+          Send Request for Approval
+        </button>
+        <button
+          onClick={() => setShowExtractedData(false)}
+          className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
+        >
+          Cancel
+        </button>
+      </div>
+    )
+  )}
+</div>
 
-              {/* Show success message if approval has been requested */}
-              {approvalRequested && (
-                <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center mb-4">
-                  ✅ Approval request has been sent successfully and is pending review.
-                </div>
-              )}
 
-              <div className="flex gap-8 text-sm">
-                <div className="flex-1 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Payment Type</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="text"
-                        value={editExtractedData?.paymentType || ""}
-                        onChange={(e) => handleExtractedChange("paymentType", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{extractedData.paymentType}</span>
-                    )}
-                  </div>
 
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">LC Number</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="text"
-                        value={editExtractedData?.lcNumber || ""}
-                        onChange={(e) => handleExtractedChange("lcNumber", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{extractedData.lcNumber}</span>
-                    )}
-                  </div>
+    {/* Success message */}
+    {approvalRequested && (
+      <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center mb-4">
+        ✅ Approval request has been sent successfully and is pending review.
+      </div>
+    )}
 
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Date of Issue</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="date"
-                        value={editExtractedData?.dateOfIssue || ""}
-                        onChange={(e) => handleExtractedChange("dateOfIssue", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{extractedData.dateOfIssue}</span>
-                    )}
-                  </div>
-                </div>
+    {/* Two column layout */}
+    <div className="flex gap-8 text-sm">
+      <div className="flex-1 space-y-3">
+        {/* Payment Type */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-500 font-medium">Payment Type</span>
+          {isEditingExtracted ? (
+            <input
+              type="text"
+              value={editExtractedData?.paymentType || ""}
+              onChange={(e) => handleExtractedChange("paymentType", e.target.value)}
+              className="border rounded p-1 w-40 text-right"
+            />
+          ) : (
+            <span>{extractedData.paymentType}</span>
+          )}
+        </div>
 
-                <div className="w-px bg-gray-300"></div>
+        {/* LC Number */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-500 font-medium">LC Number</span>
+          {isEditingExtracted ? (
+            <input
+              type="text"
+              value={editExtractedData?.lcNumber || ""}
+              onChange={(e) => handleExtractedChange("lcNumber", e.target.value)}
+              className="border rounded p-1 w-40 text-right"
+            />
+          ) : (
+            <span>{extractedData.lcNumber}</span>
+          )}
+        </div>
 
-                <div className="flex-1 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Amount</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="number"
-                        value={editExtractedData?.amount || ""}
-                        onChange={(e) => handleExtractedChange("amount", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>₹{extractedData.amount}</span>
-                    )}
-                  </div>
-
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Latest Shipment Date</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="date"
-                        value={editExtractedData?.latestShipmentDate || ""}
-                        onChange={(e) => handleExtractedChange("latestShipmentDate", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{extractedData.latestShipmentDate}</span>
-                    )}
-                  </div>
-
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Pending Amount</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="number"
-                        value={editExtractedData?.pendingAmount || ""}
-                        onChange={(e) => handleExtractedChange("pendingAmount", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span className="font-semibold text-red-500">
-                        ₹{extractedData.pendingAmount}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+        {/* Date of Issue */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-500 font-medium">Date of Issue</span>
+          {isEditingExtracted ? (
+            <input
+              type="date"
+              value={editExtractedData?.dateOfIssue || ""}
+              onChange={(e) => handleExtractedChange("dateOfIssue", e.target.value)}
+              className="border rounded p-1 w-40 text-right"
+            />
+          ) : (
+            <span>{extractedData.dateOfIssue}</span>
           )}
         </div>
       </div>
+
+      <div className="w-px bg-gray-300"></div>
+
+      <div className="flex-1 space-y-3">
+        {/* Amount */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-500 font-medium">Amount</span>
+          {isEditingExtracted ? (
+            <input
+              type="number"
+              value={editExtractedData?.amount || ""}
+              onChange={(e) => handleExtractedChange("amount", e.target.value)}
+              className="border rounded p-1 w-40 text-right"
+            />
+          ) : (
+            <span>₹{extractedData.amount}</span>
+          )}
+        </div>
+
+        {/* Latest Shipment Date */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-500 font-medium">Latest Shipment Date</span>
+          {isEditingExtracted ? (
+            <input
+              type="date"
+              value={editExtractedData?.latestShipmentDate || ""}
+              onChange={(e) => handleExtractedChange("latestShipmentDate", e.target.value)}
+              className="border rounded p-1 w-40 text-right"
+            />
+          ) : (
+            <span>{extractedData.latestShipmentDate}</span>
+          )}
+        </div>
+
+        {/* Pending Amount */}
+        <div className="flex justify-between items-center">
+          <span className="text-gray-500 font-medium">Pending Amount</span>
+          {isEditingExtracted ? (
+            <input
+              type="number"
+              value={editExtractedData?.pendingAmount || ""}
+              onChange={(e) => handleExtractedChange("pendingAmount", e.target.value)}
+              className="border rounded p-1 w-40 text-right"
+            />
+          ) : (
+            <span className="font-semibold text-red-500">
+              ₹{extractedData.pendingAmount}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>
+)}
+
+
+          {/* Payment Approvals h */}
+
+   {paymentApprovals.map((approval) => {
+  const extracted = approval.details?.extractedData;
+
+  // Flatten only required fields
+  const extractedFields = extracted
+    ? {
+        paymentType: extracted.doc_type, // doc_type = LC
+        lcNumber: extracted.mandatory?.lc_number?.value,
+        dateOfIssue: extracted.mandatory?.date_of_issue?.value,
+        amount: extracted.mandatory?.balance_amount?.value,
+        latestShipmentDate: extracted.mandatory?.latest_shipment_date?.value,
+        pendingAmount: extracted.mandatory?.balance_amount?.value, // or another logic
+      }
+    : {};
+
+  return (
+    <div key={approval.id} className="p-4 rounded-md space-y-4">
+      {extracted && (
+        <div className="mt-2 border-t pt-3 text-sm text-gray-700">
+          <span
+            className={`px-2 py-1 rounded text-xs font-medium ${
+              approval.status === "Pending"
+                ? "bg-yellow-100 text-yellow-700"
+                : approval.status === "Approved"
+                ? "bg-green-100 text-green-700"
+                : "bg-red-100 text-red-700"
+            }`}
+          >
+            {approval.status}
+          </span>
+
+          <div className="flex gap-8">
+            {/* Left section */}
+            <div className="flex-1 space-y-3">
+              {["paymentType", "lcNumber", "dateOfIssue"].map((field) => (
+                <div
+                  key={field}
+                  className="flex justify-between items-center"
+                >
+                  <span className="text-gray-500 font-medium">
+                    {field
+                      .replace(/([A-Z])/g, " $1")
+                      .replace(/^./, (str) => str.toUpperCase())}
+                  </span>
+                  <span>{extractedFields[field]}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Divider */}
+            <div className="w-px bg-gray-300"></div>
+
+            {/* Right section */}
+            <div className="flex-1 space-y-3">
+              {["amount", "latestShipmentDate", "pendingAmount"].map((field) => {
+                const value = extractedFields[field];
+                if (field === "pendingAmount" && value === undefined) return null;
+
+                return (
+                  <div
+                    key={field}
+                    className="flex justify-between items-center"
+                  >
+                    <span className="text-gray-500 font-medium">
+                      {field
+                        .replace(/([A-Z])/g, " $1")
+                        .replace(/^./, (str) => str.toUpperCase())}
+                    </span>
+                    <span
+                      className={
+                        field === "pendingAmount"
+                          ? "font-semibold text-red-500"
+                          : ""
+                      }
+                    >
+                      {field === "amount" || field === "pendingAmount"
+                        ? `₹${value}`
+                        : value}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+})}
+
+
+
+
+          
+        </div>
+      </div>
+
+      
 
       {/* Comment Input 
       <div className="bg-white p-4 rounded-md shadow-sm">

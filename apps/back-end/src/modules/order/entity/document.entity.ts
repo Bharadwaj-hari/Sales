@@ -29,4 +29,9 @@ export class Document {
 
    @Column()
   userId: String; 
+
+  // document.entity.ts
+@Column({ type: 'jsonb', nullable: true })
+extractedData?: any;
+
 }

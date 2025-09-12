@@ -36,3 +36,13 @@ export async function getSignedUrl(path: string): Promise<string> {
     throw error;
   }
 }
+
+export const updateExtractedData = async (payload: any) => {
+  try {
+    const { data } = await api.put(`/documents/extracted-data`, payload);
+    return data;
+  } catch (error) {
+    console.error("Error updating extracted data:", error);
+    throw error;
+  }
+};
