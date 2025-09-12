@@ -507,7 +507,7 @@ const handleExtractedSave = async () => {
 
   return (
     <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
-      {/* Stepper */}
+      {/* Stepper 
       <div className="bg-white p-4 shadow-sm rounded-md">
         <Stepper
           currentStep={0}
@@ -518,7 +518,7 @@ const handleExtractedSave = async () => {
             { title: "Dispatch order" },
           ]}
         />
-      </div>
+      </div>*/}
 
       {/* Order Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">

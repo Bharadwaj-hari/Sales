@@ -29,7 +29,7 @@ import { useNavigate } from 'react-router-dom';
     },
     {
       id: 'productName',
-      label: 'Product',
+      label: 'Material Code',
       width: '50px',
     },
     {

@@ -484,7 +484,88 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
           </div>
 
-          {/* Additional Details Toggle */}
+         <div className="grid grid-cols-1 gap-6 mb-6">
+  {materialItems.map((item, index) => (
+    <div key={index} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* Material Code */}
+      <div>
+        <label className="block text-sm font-semibold text-gray-700 mb-1">
+          Material Code
+        </label>
+         <div className="w-full p-2 border border-gray-300 rounded-md bg-gray-50">
+                    {item.materialCode}
+                    {item.description && (
+                      <p className="text-xs text-gray-500 mt-1">{item.description}</p>
+                    )}
+                  </div>
+    
+      </div>
+
+      {/* Payment Term */}
+      <div className="relative">
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Quantity
+              </label>
+
+         <input
+                    type="number"
+                    value={item.quantity || ''}
+                    onChange={(e) => handleMaterialChange(index, 'quantity', Number(e.target.value))}
+                    placeholder="Enter quantity"
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                    min="1"
+                    max={getAvailableQuantity(item.materialCode) + item.quantity}
+                    disabled={isLoading}
+                  />
+      </div>
+    </div>
+  ))}
+</div>
+
+   <div className="grid grid-cols-1 gap-6 mb-6">
+  {materialItems.map((item, index) => (
+    <div key={index} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* Material Code */}
+      <div>
+        <label className="block text-sm font-semibold text-gray-700 mb-1">
+          Price/Wp
+        </label>
+         <input
+                    type="number"
+                    value={item.pricePerWp || ''}
+                    onChange={(e) => handleMaterialChange(index, 'pricePerWp', Number(e.target.value))}
+                    placeholder="Enter price"
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                    min="0"
+                    step="0.01"
+                    disabled={isLoading}
+                  />
+    
+      </div>
+
+      {/* Payment Term */}
+      <div className="relative">
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Total Value
+              </label>
+                <input
+                    type="number"
+                    value={item.totalValue.toFixed(2)}
+                    className="w-full p-2 border border-gray-300 rounded-md bg-gray-100"
+                    readOnly
+                  />
+
+        
+      </div>
+    </div>
+  ))}
+</div>
+
+
+
+          {/* Additional Details Toggle 
           <div className="mb-6">
             <button
               type="button"
@@ -503,10 +584,10 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
-          </div>
+          </div>*/}
 
           {/* Additional Details Form */}
-          {showAdditionalDetails && (
+          {/*showAdditionalDetails && (
             <div className="mb-6 border rounded-md p-4 bg-gray-50">
               <h4 className="text-lg font-semibold text-gray-800 mb-4">Additional Order Details</h4>
               
@@ -523,24 +604,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     disabled={isLoading}
                   />
                 </div>
-
-                {/* <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Shipping Condition
-                  </label>
-                  <select
-                    value={additionalDetails.shippingCondition}
-                    onChange={(e) => handleAdditionalDetailsChange('shippingCondition', e.target.value)}
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    disabled={isLoading}
-                  >
-                    {shippingConditions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div> */}
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -559,25 +622,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     ))}
                   </select>
                 </div>
-
-                {/* <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Price List Type
-                  </label>
-                  <select
-                    value={additionalDetails.priceListType}
-                    onChange={(e) => handleAdditionalDetailsChange('priceListType', e.target.value)}
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    disabled={isLoading}
-                  >
-                    {priceListTypes.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div> */}
-
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Sales Group
@@ -615,93 +659,12 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     ))}
                   </select>
                 </div>
-
-                {/* <div className="md:col-span-2">
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={additionalDetails.completeDeliveryIsDefined}
-                      onChange={(e) => handleAdditionalDetailsChange('completeDeliveryIsDefined', e.target.checked)}
-                      className="mr-2 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                      disabled={isLoading}
-                    />
-                    <span className="text-sm font-semibold text-gray-700">
-                      Complete Delivery Is Defined
-                    </span>
-                  </label>
-                </div> */}
               </div>
             </div>
-          )}
+          )*/}
 
-          {/* Materials Section */}
-          <div className="mb-6">
-            <h4 className="text-lg font-semibold text-gray-800 mb-4">Materials</h4>
-            {materialItems.map((item, index) => (
-              <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md">
-                <div className="col-span-5">
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Material Code
-                  </label>
-                  <div className="w-full p-2 border border-gray-300 rounded-md bg-gray-50">
-                    {item.materialCode}
-                    {item.description && (
-                      <p className="text-xs text-gray-500 mt-1">{item.description}</p>
-                    )}
-                  </div>
-                </div>
 
-                <div className="col-span-3">
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Quantity 
-                  </label>
-                  <input
-                    type="number"
-                    value={item.quantity || ''}
-                    onChange={(e) => handleMaterialChange(index, 'quantity', Number(e.target.value))}
-                    placeholder="Enter quantity"
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    required
-                    min="1"
-                    max={getAvailableQuantity(item.materialCode) + item.quantity}
-                    disabled={isLoading}
-                  />
-                  {/* <p className="text-xs text-gray-500 mt-1">
-                    Available: {getAvailableQuantity(item.materialCode) + item.quantity} MW
-                  </p> */}
-                </div>
-
-                <div className="col-span-2">
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Price/Wp
-                  </label>
-                  <input
-                    type="number"
-                    value={item.pricePerWp || ''}
-                    onChange={(e) => handleMaterialChange(index, 'pricePerWp', Number(e.target.value))}
-                    placeholder="Enter price"
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    required
-                    min="0"
-                    step="0.01"
-                    disabled={isLoading}
-                  />
-                </div>
-
-                <div className="col-span-2">
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Total Value
-                  </label>
-                  <input
-                    type="number"
-                    value={item.totalValue.toFixed(2)}
-                    className="w-full p-2 border border-gray-300 rounded-md bg-gray-100"
-                    readOnly
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+         
 
           {/* Action Buttons */}
           <div className="flex justify-end space-x-4 pt-4 border-t">

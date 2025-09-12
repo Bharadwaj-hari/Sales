@@ -58,15 +58,31 @@ const [lcCurrency,setLcCurrency] =useState('');
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
 
+  const formatDateToYYYYMMDD = (dateStr: string) => {
+  const date = new Date(dateStr);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}${month}${day}`;
+};
+
+const formatLcAmount = (amount: string | number) => {
+  // Convert string to number, remove decimals, then back to string
+  const num = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return Math.round(num).toString(); // round to nearest integer
+};
+
+
+
 const handleApprove = async () => {
-  if (approvalId) {
+  if (approvalId && orderId) {
     const lcData = {
       Lc_Number: lcNumber,
-      Lc_Amount: lcAmount,
-      Lc_currency: lcCurrency, // or derive from selectedApproval
-      Lc_expiry: validTo,  // or validFrom depending
+      Lc_Amount: formatLcAmount(lcAmount),
+      Lc_currency: lcCurrency,
+      Lc_expiry: formatDateToYYYYMMDD(validTo),
     };
-    await updateStatus(Number(approvalId), "APPROVED", lcData);
+    await updateStatus(Number(approvalId), "APPROVED", lcData, orderId);
   }
 };
 

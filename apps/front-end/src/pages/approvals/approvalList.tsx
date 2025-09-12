@@ -55,7 +55,7 @@ const ApprovalsTable: React.FC = () => {
     },
     {
       id: 'orderId',
-      label: 'Order ID',
+      label: 'SO Number',
       width: '10%',
     },
     {
