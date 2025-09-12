@@ -25,13 +25,22 @@ export class ApprovalController {
   }
 
 // approval.controller.ts
+// approval.controller.ts
 @Put(':id/status')
 async updateApprovalStatus(
   @Param('id') id: number,
-  @Body() body: { status: 'APPROVED' | 'REJECTED'; lcData?: any }
+  @Body() body: { status: 'APPROVED' | 'REJECTED'; lcData?: any; orderId?: string }
 ) {
-  return this.approvalService.updateStatus(id, body.status, body.lcData);
+  console.log("Incoming updateApprovalStatus body:", body);
+
+  return this.approvalService.updateStatus(
+    id,
+    body.status,
+    body.lcData,
+    body.orderId,   // ✅ make sure to pass this along
+  );
 }
+
 
 
 @Get('request/:requestId')

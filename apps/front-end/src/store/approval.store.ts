@@ -55,32 +55,38 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
     }
   },
 
-   updateStatus: async (id: number, status: "APPROVED" | "REJECTED", lcData?: any) => {
-    set({ loading: true });
-    try {
-      const updated = await approvalService.updateApprovalStatus(id, status,lcData);
-      console.log('updated',updated)
+ updateStatus: async (id, status, lcData, orderId) => {
+  set({ loading: true });
+  try {
+    const updated = await approvalService.updateApprovalStatus(
+      id,
+      status,
+      lcData,
+      orderId
+    );
 
-      // update in approvals list
-      const { approvals } = get();
-      const updatedApprovals = approvals.map((a) =>
-        a.id === id ? { ...a, status: updated.status } : a
-      );
+    console.log("Updated approval:", updated);
 
-      set({
-        approvals: updatedApprovals,
-        selectedApproval: updated,
-        loading: false,
-      });
+    const { approvals } = get();
+    const updatedApprovals = approvals.map((a) =>
+      a.id === id ? { ...a, status: updated.status } : a
+    );
 
-      // ✅ show toast
-      toast.success(`Approval status updated to ${status}`);
-    } catch (err) {
-      console.error("Failed to update status:", err);
-      toast.error("Failed to update approval status");
-      set({ loading: false });
-    }
-  },
+    set({
+      approvals: updatedApprovals,
+      selectedApproval: updated,
+      loading: false,
+    });
+
+    toast.success(`Approval status updated to ${status}`);
+  } catch (err) {
+    console.error("Failed to update status:", err);
+    toast.error("Failed to update approval status");
+    set({ loading: false });
+  }
+},
+
+
 
 
   fetchApprovalById: async (id: number) => {
