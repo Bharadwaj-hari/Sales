@@ -161,7 +161,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     completeDeliveryIsDefined: false,
     incotermsClassification: 'EXW',
     priceListType: '01',
-    salesGroup: accountInfo.salesGroups[0]?.value || '',
+    salesGroup: accountInfo?.salesGroups[0]?.value || '',
     salesOffice: accountInfo.salesOffices[0]?.value || '',
     sdDocumentReason: 'A01'
   });
@@ -200,6 +200,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       totalValue: 0,
       description: v.description
     }));
+     console.log('newMaterials',originalMaterials);
     setMaterialItems(materials);
   }, [originalMaterials]);
 
@@ -272,7 +273,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
   const handleMaterialChange = (index: number, field: keyof MaterialItem, value: string | number) => {
     const newMaterials = [...materialItems];
-
     if (field === 'quantity' || field === 'pricePerWp') {
       newMaterials[index] = {
         ...newMaterials[index],
@@ -358,11 +358,15 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg bg-opacity-50">
+ <div
+  className="fixed inset-0 z-50 flex items-center justify-end  bg-opacity-50"
+  onClick={onClose}
+>
+
       <div
         className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
-        style={{ right: 0 }}
+          style={{ width: '613px', maxHeight: '1250px' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
@@ -667,11 +671,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
          
 
           {/* Action Buttons */}
-          <div className="flex justify-end space-x-4 pt-4 border-t">
+          <div className="flex justify-center space-x-4 pt-4 border-t">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
+              className="px-6 py-2 text-[#FFFFFF] border border-gray-300 rounded-md  bg-[#7E7E7E] transition-colors disabled:opacity-50"
               disabled={isLoading}
             >
               Cancel
