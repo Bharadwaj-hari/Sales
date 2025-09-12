@@ -57,16 +57,19 @@ async getApprovalById(id: string): Promise<Approval | null> {
  async updateApprovalStatus(
   id: number,
   status: "APPROVED" | "REJECTED",
-  lcData?: any
+  lcData?: any,
+  orderId?: number 
 ): Promise<Approval> {
+  console.log("Sending updateApprovalStatus body:", { status, lcData, orderId });
+
   const res = await api.put<{ success: boolean; data: Approval }>(
     APPROVAL_API_ENDPOINTS.UPDATE_STATUS(id.toString()),
-    { status, lcData }   // ✅ send status in body
+    { status, lcData, orderId }
   );
 
-  // depending on your api.service wrapper, you may need res.data
   return res.data ?? res;
 },
+
 
 
 

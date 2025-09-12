@@ -10,7 +10,6 @@ export async function addLineItemsSoNumber(soNumber: string) {
     const reqBody = {
 
         "SalesOrder": soNumber,
-        "SalesOrderItem": "000020",
         "Material": "202040703950",
         "RequestedQuantity": "50",
         "RequestedQuantityUnit": "EA",
@@ -54,10 +53,11 @@ export async function addLineItemsSoNumber(soNumber: string) {
     })
 
     if (response.ok && response.status == 200) {
-        return response.json();
+        return await response.json();
     }
     else {
-        console.log("there is error to get so", response.json())
+        let data=await response.json()
+        console.log("there is error to get so", data)
         return null;
     }
 }

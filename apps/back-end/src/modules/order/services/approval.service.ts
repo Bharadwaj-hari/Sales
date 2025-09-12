@@ -83,7 +83,8 @@ async createApproval(dto: CreateApprovalDto) {
 async updateStatus(
   requestId: number,
   status: 'APPROVED' | 'REJECTED',
-  lcDataFromClient?: Partial<LCData>,
+  lcDataFromClient?: Partial<LCData>, // Partial makes it optional from client
+  orderId?: string
 ) {
   await this.approvalRepo.update({ requestId }, { status });
   const approval = await this.approvalRepo.findOne({ where: { requestId } });
@@ -103,8 +104,11 @@ async updateStatus(
       Lc_expiry: lcDataFromClient?.Lc_expiry || (approval as any).lcExpiry || new Date().toISOString().split('T')[0],
     };
 
+    console.log("Updating SAP SO:", orderId, "with LC Data:", lcData);
+
+
     if (status === 'APPROVED') {
-      const sapResponse = await updateSalesOrderLCStrictJSON(salesOrder, lcData);
+      const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
       console.log('SAP Update Response:', sapResponse);
     } else {
       console.log(`Skipping SAP update since status is ${status}`);
