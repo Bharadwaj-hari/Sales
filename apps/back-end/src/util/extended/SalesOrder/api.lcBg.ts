@@ -34,23 +34,40 @@ export async function updateSalesOrderLCStrictJSON(
       d: lcData
     };
 
+    console.log('requestData',requestData)
+
     const url = process.env.SAP_API+`/sap/opu/odata/sap/ZODATA_SO_UPDATE_LC_SRV/so_update_lcSet(Sales_order='${salesOrder}')`;
 
-    const response = await fetch(url, {
-      method: 'PUT',
-      headers: headers,
-      body: JSON.stringify(requestData),
-      credentials: 'include'
-    });
+   const response = await fetch(url, {
+  method: 'PUT',
+  headers: headers,
+  body: JSON.stringify(requestData),
+  credentials: 'include'
+});
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+if (!response.ok) {
+  const text = await response.text(); // capture raw SAP error if available
+  throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
+}
+
+let responseData: any = null;
+
+// Some SAP updates return 204 No Content (empty body)
+if (response.status !== 204) {
+  const text = await response.text();
+  if (text) {
+    try {
+      responseData = JSON.parse(text);
+    } catch (e) {
+      console.warn("Non-JSON response from SAP:", text);
+      responseData = text;
     }
+  }
+}
 
-    // Strict JSON check - will throw if response is not JSON
-    const responseData = await response.json();
-    console.log(responseData);
-    return responseData;
+console.log("SAP response:", responseData);
+return responseData;
+
 
   } catch (error) {
     console.error('Error updating sales order LC:', error);
