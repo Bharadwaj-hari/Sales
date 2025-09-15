@@ -1,5 +1,7 @@
 // LineItemApproval.tsx
-import React, { useState } from 'react';
+import React, { useState,  useEffect } from 'react';
+import { useParams } from "react-router-dom";
+import { useApprovalStore } from "../../store/approval.store";
 
 interface LineItemApprovalProps {
   approvalId: string;
@@ -23,7 +25,6 @@ interface LineItemApprovalProps {
 }
 
 const LineItemApproval: React.FC<LineItemApprovalProps> = ({
-  approvalId = "00016509",
   orderId = "ORD-502",
   customer = "Adani solar",
   orderDate = "12/07/2025",
@@ -42,11 +43,24 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   lcDate = "01/07/2025",
   lcExpiryDate = "30/07/2025",
 }) => {
+
+   const { id: approvalId } = useParams<{ id: string }>();
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
+  console.log('approvalId' ,approvalId);
+  const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
 
   const handleApprove = () => setStatus('Approved');
   const handleReject = () => setStatus('Rejected');
+
+  useEffect(() => {
+     console.log("selectedApproval changed:", selectedApproval);
+    if (selectedApproval) {
+      console.log("Selected approval data:", selectedApproval); // <-- log the full object
+      console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
+      console.log('selectedApproval.details.orderId',selectedApproval.orderId);
+      }
+}, [selectedApproval]);
 
   return (
     <div className="bg-[#EEEEEE] min-h-screen p-6">

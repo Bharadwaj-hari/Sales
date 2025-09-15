@@ -59,4 +59,7 @@ export class OrderSplit {
 @Column({ type: 'date', nullable: true })
 requestedDeliveryDate?: string;
 
+ @Column({ type: 'varchar', length: 255, nullable: true })
+  salesPerson?: string;
+
 }

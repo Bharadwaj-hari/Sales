@@ -1,12 +1,26 @@
-// approval.entity.ts
-import { Entity, PrimaryGeneratedColumn,BeforeInsert, PrimaryColumn, Column, ManyToOne, JoinColumn,CreateDateColumn} from 'typeorm';
-import { OrderSplit } from './sub.order.entity'; 
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  BeforeInsert,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+  PrimaryColumn
+} from 'typeorm';
+import { OrderSplit } from './sub.order.entity';
 import { UserEntity } from 'src/modules/user/user.entity';
 
 @Entity('approvals')
 export class Approval {
-  @PrimaryColumn()
-  requestId: number;
+  // 👉 Auto-generated UUID for DB
+  @PrimaryGeneratedColumn({ type: 'int' })
+requestId: number;
+
+
+  // 👉 Human-friendly 4-digit code for display
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  displayCode: string;
 
   @Column({ nullable: true })
   orderSplitId: string;
@@ -21,7 +35,7 @@ export class Approval {
   status: string;
 
   @ManyToOne(() => OrderSplit, { nullable: true })
-  @JoinColumn({ name: 'orderSplitId' }) // FK mapping
+  @JoinColumn({ name: 'orderSplitId' })
   salesOrder: OrderSplit | null;
 
   @Column({ nullable: true })
@@ -30,7 +44,6 @@ export class Approval {
   @Column({ nullable: true })
   orderAmount: string;
 
-  // 👇 Make sure this is numeric or varchar — here we keep varchar but generate digits
   @Column({ nullable: true })
   orderId: string;
 
@@ -40,18 +53,13 @@ export class Approval {
   @Column({ type: 'json', nullable: true })
   details: any;
 
-  @ManyToOne(() => UserEntity, { eager: true }) // eager loads the user automatically
+  @ManyToOne(() => UserEntity, { eager: true })
   @JoinColumn({ name: 'requestedBy' })
   requestedBy: UserEntity;
 
   @BeforeInsert()
-  generateIds() {
-    // 4-digit random requestId
-    this.requestId = Math.floor(1000 + Math.random() * 9000);
-
-    // 4-digit random orderId if not already provided
-    if (!this.orderId) {
-      this.orderId = String(Math.floor(1000 + Math.random() * 9000));
-    }
+  generateDisplayCode() {
+    // Generate a 4-digit display code
+    this.displayCode = String(Math.floor(1000 + Math.random() * 9000));
   }
 }
