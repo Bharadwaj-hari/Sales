@@ -50,7 +50,7 @@ async createApproval(dto: CreateApprovalDto) {
   const approval = this.approvalRepo.create({
     ...dto,
     requestedBy: dto.requestedBy
-      ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
+? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
       : undefined,
   });
 
@@ -61,27 +61,26 @@ if (dto.orderSplitId) {
   });
 
   // ✅ Only fallback to document if frontend didn’t send extractedData
+  if (dto.details) {
+  approval.details = {
+    ...(dto.details || {}), // take everything sent from frontend
+    subOrder: {
+      ...(dto.details.subOrder || {}),
+      products: dto.details.subOrder?.products || [],
+    },
+  };
+
+  // If backend finds extractedData, only inject it if frontend didn’t already send it
   if (
-    (!dto.details?.extractedData ||
+    (!dto.details.extractedData ||
       Object.keys(dto.details.extractedData).length === 0) &&
     docs.length > 0
   ) {
     const latestDoc = docs[0];
-    approval.details = {
-      ...(approval.details || {}),
-      extractedData: latestDoc.extractedData || {},
-    };
+    approval.details.extractedData = latestDoc.extractedData || {};
   }
+}
 
-    if (dto.details?.subOrder?.products) {
-    approval.details = {
-      ...(approval.details || {}),
-      subOrder: {
-        ...dto.details.subOrder,
-        products: dto.details.subOrder.products,
-      },
-    };
-  }
 }
 
 
