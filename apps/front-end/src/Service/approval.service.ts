@@ -25,6 +25,12 @@ export interface Approval {
   paymentDownloadUrl: string;
   comment?: string;
    details?: any;  
+     salesOrder?: {
+    id: string;
+    salesPerson: string | null;
+    soNumber?: string;
+    requestedDeliveryDate?: string;
+  };
 }
 
 export const approvalService = {
@@ -32,6 +38,7 @@ export const approvalService = {
     const res = await api.post<{ success: boolean; data: Approval[] }>(
       APPROVAL_API_ENDPOINTS.GET_APPROVALS,{page,limit}
     );
+    console.log('approval res',res);
     return res ;
   },
 

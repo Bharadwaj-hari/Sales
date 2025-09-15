@@ -122,4 +122,7 @@ export class CreateOrderSplitDto {
   @ValidateNested({ each: true })
   @Type(() => PaymentDetailsDto)
   paymentDetails?: PaymentDetailsDto[];
+
+  @IsOptional()
+  salesPerson?: string; 
 }

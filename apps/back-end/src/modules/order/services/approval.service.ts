@@ -8,7 +8,7 @@ import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/
 import { addLineItemsSoNumber } from 'src/util/extended/SalesOrder/api.addLineItems';
 
 export interface ApprovalResponse {
-  id: number;
+  id:number;
   orderId: string;
   customer: string;
   orderAmount: string;
@@ -29,6 +29,7 @@ export interface ApprovalResponse {
   paymentDownloadUrl?: string; // For downloading uploaded file
    details?: any;
    extractedData?:any;
+   salesPerson?: string | null;
 }
 
 interface LCData {
@@ -53,31 +54,63 @@ async createApproval(dto: CreateApprovalDto) {
       : undefined,
   });
 
-  if (dto.orderSplitId) {
-    const docs = await this.approvalRepo.manager.find(Document, {
-      where: { orderSplit: { id: dto.orderSplitId } },
-      order: { uploadedAt: 'DESC' },
-    });
+if (dto.orderSplitId) {
+  const docs = await this.approvalRepo.manager.find(Document, {
+    where: { orderSplit: { id: dto.orderSplitId } },
+    order: { uploadedAt: 'DESC' },
+  });
 
-    if (docs.length > 0) {
-      const latestDoc = docs[0];
-      approval.details = {
-        ...(approval.details || {}),
-        extractedData: latestDoc.extractedData || {},
-      };
-    }
+  // ✅ Only fallback to document if frontend didn’t send extractedData
+  if (
+    (!dto.details?.extractedData ||
+      Object.keys(dto.details.extractedData).length === 0) &&
+    docs.length > 0
+  ) {
+    const latestDoc = docs[0];
+    approval.details = {
+      ...(approval.details || {}),
+      extractedData: latestDoc.extractedData || {},
+    };
   }
+
+    if (dto.details?.subOrder?.products) {
+    approval.details = {
+      ...(approval.details || {}),
+      subOrder: {
+        ...dto.details.subOrder,
+        products: dto.details.subOrder.products,
+      },
+    };
+  }
+}
+
 
   return this.approvalRepo.save(approval);
 }
 
 
+  // approval.service.ts
+async getApprovalsForOrder(orderSplitId: string) {
+  const approvals = await this.approvalRepo.find({
+    where: { orderSplitId },
+    order: { requestedDate: 'DESC' },
+    relations: ['requestedBy'],
+  });
 
-
-
-  async getApprovalsForOrder(orderSplitId: string) {
-    return this.approvalRepo.find({ where: { orderSplitId } });
-  }
+  console.log('approvals',approvals)
+  return approvals.map((approval) => ({
+    id: approval.displayCode,   // ✅ return displayCode instead of requestId
+    orderId: approval.orderId,
+    orderAmount: approval.orderAmount,
+    customer: approval.customer,
+    requestType: approval.requestType,
+    requestedBy: approval.requestedBy?.email || '',
+    requestedDate: approval.requestedDate,
+    status: approval.status,
+    details: approval.details,
+    orderSplitId: approval.orderSplitId,
+  }));
+}
 
 // approval.service.ts
 async updateStatus(
@@ -181,9 +214,12 @@ async getAllApprovals({
     status: statusMap[approval.status] ?? 'Pending',
      details: approval.details || {},
     paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
+    orderSplitId: approval.orderSplitId,
+    salesPerson: order?.salesPerson || null,
   };
 });
 
+console.log('approvals',approvals);
  return { approvals: formattedApprovals, count };
 }
 
@@ -253,6 +289,7 @@ async getAllApprovals({
       : '',
     paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
     details: approval.details || {},
+     salesPerson: order?.salesPerson || null,
   };
 }
 

@@ -14,6 +14,7 @@ interface OrderSplitModalProps {
   customerName: string;
   orderDate: string;
   onSuccess?: () => void;
+  salesPerson: string; 
   originalMaterials: Array<{
     grand_total: number;
     materialCode: string;
@@ -126,6 +127,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   orderId,
   customerName,
   orderDate,
+  salesPerson,  
   onSuccess,
   originalMaterials,
   accountInfo
@@ -331,6 +333,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   try {
     const requestData = {
       ...formData,
+       salesPerson, 
       materials: materialItems,
       additionalDetails: {
         ...additionalDetails,
@@ -358,15 +361,16 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   if (!isOpen) return null;
 
   return (
- <div
-  className="fixed inset-0 z-50 flex items-center justify-end  bg-opacity-50"
+<div
+  className="fixed inset-0 z-50 flex items-center justify-end  bg-opacity-50 overflow-y-auto"
   onClick={onClose}
 >
 
+
       <div
-        className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
+        className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto mt-16"
         onClick={(e) => e.stopPropagation()}
-          style={{ width: '613px', maxHeight: '1250px' }}
+          style={{ width: '613px', maxHeight: '1000px' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
@@ -569,7 +573,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
 
 
-          {/* Additional Details Toggle 
+          { /*Additional Details Toggle */}
           <div className="mb-6">
             <button
               type="button"
@@ -588,10 +592,10 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
-          </div>*/}
+          </div>
 
           {/* Additional Details Form */}
-          {/*showAdditionalDetails && (
+          {showAdditionalDetails && (
             <div className="mb-6 border rounded-md p-4 bg-gray-50">
               <h4 className="text-lg font-semibold text-gray-800 mb-4">Additional Order Details</h4>
               
@@ -665,7 +669,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 </div>
               </div>
             </div>
-          )*/}
+          )}
 
 
          
