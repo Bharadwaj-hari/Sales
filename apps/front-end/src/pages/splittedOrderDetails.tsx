@@ -602,24 +602,31 @@ export default function SubOrderFullDetails() {
     }
 
     // ✅ LINE ITEM change
-    if (lineItemChanged) {
-      requests.push({
-        orderSplitId,
-        requestType: "LINE ITEM",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-       details: {
+ if (lineItemChanged) {
+  requests.push({
+    orderSplitId,
+    requestType: "LINE ITEM",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: subOrderData.subOrder.customer,
+    orderAmount: subOrderData.subOrder.totalValue.toString(),
+    orderId: subOrderData.subOrder.id,
+    details: {
       subOrder: {
         ...subOrderData.subOrder,
-        products: editData.subOrder.products, // ✅ include all line items
+        products: editData.subOrder.products,
+        expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate, // ✅ add expectedDeliveryDate
       },
-      masterOrder: subOrderData.masterOrder,
+      masterOrder: {
+        ...subOrderData.masterOrder,
+        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A", // ✅ add opportunityId
+        salesPerson: currentSplitOrder?.salesPerson || "N/A",              // ✅ add salesPerson
+        crdd: subOrderData.masterOrder.orderDate,                          // ✅ add crdd
+      },
     },
-      });
-    }
+  });
+}
+
 
     // ✅ PRICE CHANGE
     if (totalValueChanged) {
