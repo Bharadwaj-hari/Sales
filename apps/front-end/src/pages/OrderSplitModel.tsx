@@ -14,6 +14,7 @@ interface OrderSplitModalProps {
   customerName: string;
   orderDate: string;
   onSuccess?: () => void;
+  salesPerson: string; 
   originalMaterials: Array<{
     grand_total: number;
     materialCode: string;
@@ -126,6 +127,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   orderId,
   customerName,
   orderDate,
+  salesPerson,  
   onSuccess,
   originalMaterials,
   accountInfo
@@ -331,6 +333,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   try {
     const requestData = {
       ...formData,
+       salesPerson, 
       materials: materialItems,
       additionalDetails: {
         ...additionalDetails,

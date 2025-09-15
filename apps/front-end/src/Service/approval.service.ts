@@ -25,6 +25,12 @@ export interface Approval {
   paymentDownloadUrl: string;
   comment?: string;
    details?: any;  
+     salesOrder?: {
+    id: string;
+    salesPerson: string | null;
+    soNumber?: string;
+    requestedDeliveryDate?: string;
+  };
 }
 
 export const approvalService = {

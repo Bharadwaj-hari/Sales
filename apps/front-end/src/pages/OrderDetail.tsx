@@ -542,12 +542,12 @@ const handleExtractedSave = async () => {
               </>
             ) : (
               <>
-                <button 
+                {/*<button 
                   onClick={handleEdit}
                   className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
                 >
                   Edit
-                </button>
+                </button>*/}
                 <button className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
                   + Split order
                 </button>
@@ -1093,6 +1093,7 @@ const handleExtractedSave = async () => {
         <OrderSplitModal
           orderId={orderData.quote_Id}
           customerName={orderData.opportunity.account.account_name}
+          salesPerson={orderData?.opportunity?.opportunity_owner} 
           orderDate="2023-08-15"
           originalMaterials={orderData.lineItems.map((v) => {
             return {

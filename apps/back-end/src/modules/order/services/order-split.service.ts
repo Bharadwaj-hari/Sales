@@ -25,7 +25,7 @@ export class OrderSplitService {
    * Step 1: Create a split order
    */
   async createOrderSplit(createOrderSplitDto: CreateOrderSplitDto): Promise<OrderSplit> {
-    const { originalOrderId,additionalDetails, ...orderSplitData } = createOrderSplitDto;
+    const { originalOrderId,additionalDetails,salesPerson, ...orderSplitData } = createOrderSplitDto;
 
     // Find the original order
     const originalOrder = await this.orderRepository.findOne({
@@ -40,6 +40,7 @@ export class OrderSplitService {
     const orderSplit = this.orderSplitRepository.create({
       id: uuidv4(),
       ...orderSplitData,
+       salesPerson,
       requestedDeliveryDate: additionalDetails?.requestedDeliveryDate,
       originalOrder,
     });

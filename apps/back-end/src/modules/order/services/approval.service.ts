@@ -5,9 +5,10 @@ import { Approval } from '../entity/approval.entity';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Document } from '../entity/document.entity';
 import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
+import { addLineItemsSoNumber } from 'src/util/extended/SalesOrder/api.addLineItems';
 
 export interface ApprovalResponse {
-  id: string;
+  id:number;
   orderId: string;
   customer: string;
   orderAmount: string;
@@ -28,6 +29,7 @@ export interface ApprovalResponse {
   paymentDownloadUrl?: string; // For downloading uploaded file
    details?: any;
    extractedData?:any;
+   salesPerson?: string | null;
 }
 
 interface LCData {
@@ -68,6 +70,16 @@ if (dto.orderSplitId) {
     approval.details = {
       ...(approval.details || {}),
       extractedData: latestDoc.extractedData || {},
+    };
+  }
+
+    if (dto.details?.subOrder?.products) {
+    approval.details = {
+      ...(approval.details || {}),
+      subOrder: {
+        ...dto.details.subOrder,
+        products: dto.details.subOrder.products,
+      },
     };
   }
 }
@@ -113,7 +125,9 @@ async updateStatus(
   if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
 
   try {
+
     const salesOrder = (approval as any).salesOrderId;
+
 
     // Build lcData with defaults for all required fields
     const lcData: LCData = {
@@ -138,6 +152,13 @@ async updateStatus(
   }
 
   return approval;
+}
+
+
+async lineItemApprovals(dto:any){
+     let data=await addLineItemsSoNumber('10001710');
+     console.log(data);
+     return data;
 }
 
 
@@ -181,7 +202,7 @@ async getAllApprovals({
         : '¥0');
 
   return {
-    id: approval.displayCode,
+    id: approval.requestId,
     orderId,
     orderAmount,
     customer: customerName,
@@ -194,6 +215,7 @@ async getAllApprovals({
      details: approval.details || {},
     paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
     orderSplitId: approval.orderSplitId,
+    salesPerson: order?.salesPerson || null,
   };
 });
 
@@ -230,7 +252,7 @@ console.log('approvals',approvals);
   };
 
   return {
-    id: approval.displayCode,
+    id: approval.requestId,
     orderId: approval.orderId ,
     orderAmount:
       approval.orderAmount ||
@@ -267,6 +289,7 @@ console.log('approvals',approvals);
       : '',
     paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
     details: approval.details || {},
+     salesPerson: order?.salesPerson || null,
   };
 }
 
