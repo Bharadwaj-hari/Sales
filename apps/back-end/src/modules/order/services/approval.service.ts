@@ -7,7 +7,7 @@ import { Document } from '../entity/document.entity';
 import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
 
 export interface ApprovalResponse {
-  id: number;
+  id: string;
   orderId: string;
   customer: string;
   orderAmount: string;
@@ -52,28 +52,53 @@ async createApproval(dto: CreateApprovalDto) {
       : undefined,
   });
 
-  if (dto.orderSplitId) {
-    const docs = await this.approvalRepo.manager.find(Document, {
-      where: { orderSplit: { id: dto.orderSplitId } },
-      order: { uploadedAt: 'DESC' },
-    });
+if (dto.orderSplitId) {
+  const docs = await this.approvalRepo.manager.find(Document, {
+    where: { orderSplit: { id: dto.orderSplitId } },
+    order: { uploadedAt: 'DESC' },
+  });
 
-    if (docs.length > 0) {
-      const latestDoc = docs[0];
-      approval.details = {
-        ...(approval.details || {}),
-        extractedData: latestDoc.extractedData || {},
-      };
-    }
+  // ✅ Only fallback to document if frontend didn’t send extractedData
+  if (
+    (!dto.details?.extractedData ||
+      Object.keys(dto.details.extractedData).length === 0) &&
+    docs.length > 0
+  ) {
+    const latestDoc = docs[0];
+    approval.details = {
+      ...(approval.details || {}),
+      extractedData: latestDoc.extractedData || {},
+    };
   }
+}
+
 
   return this.approvalRepo.save(approval);
 }
 
 
-  async getApprovalsForOrder(orderSplitId: string) {
-    return this.approvalRepo.find({ where: { orderSplitId } });
-  }
+  // approval.service.ts
+async getApprovalsForOrder(orderSplitId: string) {
+  const approvals = await this.approvalRepo.find({
+    where: { orderSplitId },
+    order: { requestedDate: 'DESC' },
+    relations: ['requestedBy'],
+  });
+
+  console.log('approvals',approvals)
+  return approvals.map((approval) => ({
+    id: approval.displayCode,   // ✅ return displayCode instead of requestId
+    orderId: approval.orderId,
+    orderAmount: approval.orderAmount,
+    customer: approval.customer,
+    requestType: approval.requestType,
+    requestedBy: approval.requestedBy?.email || '',
+    requestedDate: approval.requestedDate,
+    status: approval.status,
+    details: approval.details,
+    orderSplitId: approval.orderSplitId,
+  }));
+}
 
 // approval.service.ts
 async updateStatus(
@@ -156,7 +181,7 @@ async getAllApprovals({
         : '¥0');
 
   return {
-    id: approval.requestId,
+    id: approval.displayCode,
     orderId,
     orderAmount,
     customer: customerName,
@@ -168,9 +193,11 @@ async getAllApprovals({
     status: statusMap[approval.status] ?? 'Pending',
      details: approval.details || {},
     paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
+    orderSplitId: approval.orderSplitId,
   };
 });
 
+console.log('approvals',approvals);
  return { approvals: formattedApprovals, count };
 }
 
@@ -203,7 +230,7 @@ async getAllApprovals({
   };
 
   return {
-    id: approval.requestId,
+    id: approval.displayCode,
     orderId: approval.orderId ,
     orderAmount:
       approval.orderAmount ||

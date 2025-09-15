@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
 import { useSalesStore } from "../store/sales.store";
+import { ContactsOutlined } from "@mui/icons-material";
 
 interface Product {
   code: string;
@@ -192,28 +193,23 @@ useEffect(() => {
     approvals.map((a) => a.details?.subOrder)
   );
 
+  /*if (approvals && orderSplitId) {
+  const related = approvals.filter(
+    (a) => a.orderSplitId === orderSplitId // match by splitId from params
+  );*/
+  
+
   if (approvals && orderSplitId) {
     const related = approvals.filter(
-      (a) => a.requestType === "PAYMENT" && a.orderId === splitId
+      (a) => a.requestType === "PAYMENT" && a.orderSplitId === splitId
     );
 
-    console.log("All approvals:", approvals);
-    console.log("Related payment approvals:", related);
+  console.log("All approvals:", approvals);
+  console.log("Related approvals for split:", related);
 
-    // 🔹 Log extracted data (mandatory + generic)
-    related.forEach((approval, idx) => {
-      console.log(
-        `Approval #${idx + 1} Extracted Data (mandatory):`,
-        approval.details?.extractedData?.mandatory
-      );
-      console.log(
-        `Approval #${idx + 1} Extracted Data (generic):`,
-        approval.details?.extractedData?.generic
-      );
-    });
+  setPaymentApprovals(related);
+}
 
-    setPaymentApprovals(related);
-  }
 }, [approvals, orderSplitId]);
 
 
@@ -538,6 +534,93 @@ const handleExtractedSave = async () => {
       };
     });
   };
+
+const isNonEmptyObject = (obj: any) =>
+  obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
+
+const handleSendAllApprovals = async () => {
+  if (!orderSplitId || !user?.id || !subOrderData) {
+    toast.error("Missing order or user information");
+    return;
+  }
+
+  const requests: any[] = [];
+
+  const finalExtractedData =
+  editExtractedData && Object.keys(editExtractedData).length > 0
+    ? editExtractedData
+    : extractedData;
+
+
+
+  // ✅ Only push Payment request if mandatory fields are filled
+  const paymentData = editExtractedData || extractedData;
+  const hasPaymentData =
+    paymentData &&
+    (paymentData.lcNumber || paymentData.amount || paymentData.paymentType);
+
+  if (hasPaymentData) {
+    requests.push({
+      orderSplitId,
+      requestType: "PAYMENT",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: {
+        subOrder: subOrderData.subOrder,
+        masterOrder: subOrderData.masterOrder,
+         extractedData: finalExtractedData,
+      },
+    });
+  }
+
+  // ✅ Only if line items added/removed
+  if (lineItemChanged) {
+    requests.push({
+      orderSplitId,
+      requestType: "LINE ITEM",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: subOrderData,
+    });
+  }
+
+  // ✅ Only if total value was changed manually
+  if (totalValueChanged) {
+    requests.push({
+      orderSplitId,
+      requestType: "PRICE CHANGE",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: subOrderData,
+    });
+  }
+
+  if (requests.length === 0) {
+    toast.warn("⚠️ No changes detected for approval");
+    return;
+  }
+
+  try {
+    for (const req of requests) {
+      await sendApprovalRequest(req);
+      toast.success(`${req.requestType} approval request sent!`);
+    }
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || "Failed to send one or more approval requests");
+  }
+};
+
+
+
 
   if (isLoading) {
     return <div className="p-6">Loading suborder details...</div>;
@@ -885,53 +968,51 @@ const handleExtractedSave = async () => {
             <p className="text-gray-500 mt-2">Or drag & drop your document</p>
           </div>
 
-         {showExtractedData && extractedData && (
+{showExtractedData && (
   <div className="mt-6 bg-white p-4 rounded shadow-sm">
-   <div className="flex justify-between items-center mb-4">
-  <h3 className="font-medium text-blue-800">Extracted Data</h3>
+    <div className="flex justify-between items-center mb-4">
+      <h3 className="font-medium text-blue-800">Payment Details</h3>
 
-  {isEditingExtracted ? (
-    <div className="flex gap-2">
-      <button
-        onClick={handleSendRequestForApproval}
-        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
-      >
-        Send Request for Approval
-      </button>
-      <button
-        onClick={() => setIsEditingExtracted(false)}
-        className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-      >
-        Cancel
-      </button>
+      {isEditingExtracted ? (
+        <div className="flex gap-2">
+          <button
+            onClick={handleSendRequestForApproval}
+            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+          >
+            Send Request for Approval
+          </button>
+          <button
+            onClick={() => setIsEditingExtracted(false)}
+            className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        !approvalRequested && (
+          <div className="flex gap-2">
+            <button
+              onClick={() => setIsEditingExtracted(true)}
+              className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
+            >
+              Edit
+            </button>
+            <button
+              onClick={handleSendRequestForApproval}
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+            >
+              Send Request for Approval
+            </button>
+            <button
+              onClick={() => setShowExtractedData(false)}
+              className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+          </div>
+        )
+      )}
     </div>
-  ) : (
-    !approvalRequested && (
-      <div className="flex gap-2">
-        <button
-          onClick={() => setIsEditingExtracted(true)}
-          className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
-        >
-          Edit Extracted Data
-        </button>
-        <button
-          onClick={handleSendRequestForApproval}
-          className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
-        >
-          Send Request for Approval
-        </button>
-        <button
-          onClick={() => setShowExtractedData(false)}
-          className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
-        >
-          Cancel
-        </button>
-      </div>
-    )
-  )}
-</div>
-
-
 
     {/* Success message */}
     {approvalRequested && (
@@ -954,7 +1035,7 @@ const handleExtractedSave = async () => {
               className="border rounded p-1 w-40 text-right"
             />
           ) : (
-            <span>{extractedData.paymentType}</span>
+            <span>{editExtractedData?.paymentType || "—"}</span>
           )}
         </div>
 
@@ -969,7 +1050,7 @@ const handleExtractedSave = async () => {
               className="border rounded p-1 w-40 text-right"
             />
           ) : (
-            <span>{extractedData.lcNumber}</span>
+            <span>{editExtractedData?.lcNumber || "—"}</span>
           )}
         </div>
 
@@ -984,7 +1065,7 @@ const handleExtractedSave = async () => {
               className="border rounded p-1 w-40 text-right"
             />
           ) : (
-            <span>{extractedData.dateOfIssue}</span>
+            <span>{editExtractedData?.dateOfIssue || "—"}</span>
           )}
         </div>
       </div>
@@ -1003,7 +1084,7 @@ const handleExtractedSave = async () => {
               className="border rounded p-1 w-40 text-right"
             />
           ) : (
-            <span>₹{extractedData.amount}</span>
+            <span>₹{editExtractedData?.amount || "—"}</span>
           )}
         </div>
 
@@ -1018,7 +1099,7 @@ const handleExtractedSave = async () => {
               className="border rounded p-1 w-40 text-right"
             />
           ) : (
-            <span>{extractedData.latestShipmentDate}</span>
+            <span>{editExtractedData?.latestShipmentDate || "—"}</span>
           )}
         </div>
 
@@ -1034,7 +1115,7 @@ const handleExtractedSave = async () => {
             />
           ) : (
             <span className="font-semibold text-red-500">
-              ₹{extractedData.pendingAmount}
+              ₹{editExtractedData?.pendingAmount || "—"}
             </span>
           )}
         </div>
@@ -1042,6 +1123,7 @@ const handleExtractedSave = async () => {
     </div>
   </div>
 )}
+
 
 
           {/* Payment Approvals h */}
@@ -1142,6 +1224,60 @@ const handleExtractedSave = async () => {
           
         </div>
       </div>
+
+      {/* Approvals List */}
+<div className="bg-white p-4 rounded-md shadow-sm">
+  <h3 className="font-medium text-blue-800 mb-4">Approvals</h3>
+
+  {approvalsLoading ? (
+    <div>Loading approvals...</div>
+  ) : paymentApprovals.length === 0 ? (
+    <div className="text-gray-500">No approvals found for this suborder.</div>
+  ) : (
+    <div className="space-y-3">
+      {paymentApprovals.map((approval) => (
+        <div
+          key={approval.id}
+          className="border rounded-md p-3 text-sm flex justify-between items-center"
+        >
+          <div>
+            <div className="font-medium text-blue-700">
+              {approval.requestType}
+            </div>
+            <div className="text-gray-500">
+              Requested By: {approval.requestedBy}
+            </div>
+            <div className="text-gray-500">
+              Amount: ₹{Number(approval.orderAmount).toLocaleString("en-IN")}
+            </div>
+            <div className="text-gray-500">
+              Date: {new Date(approval.createdAt).toLocaleDateString()}
+            </div>
+          </div>
+          <span
+            className={`px-2 py-1 text-xs rounded ${
+              approval.status === "Approved"
+                ? "bg-green-100 text-green-700"
+                : approval.status === "Rejected"
+                ? "bg-red-100 text-red-700"
+                : "bg-yellow-100 text-yellow-700"
+            }`}
+          >
+            {approval.status}
+          </span>
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+
+
+<button
+  onClick={handleSendAllApprovals}
+  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+>
+  Send for Approval
+</button>
 
       
 

@@ -838,6 +838,9 @@ const handleExtractedSave = async () => {
             </span>
           </div>
 
+          {/*
+
+
           <div className="border-t border-gray-200 my-6"></div>
 
           <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
@@ -880,7 +883,7 @@ const handleExtractedSave = async () => {
                     >
                       Save Extracted Data
                     </button>
-                    */}
+                    }
                     <button
                       onClick={handleExtractedCancel}
                       className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
@@ -1010,7 +1013,7 @@ const handleExtractedSave = async () => {
             </div>
           )}
 
-          {/* Payment Approval Requests */}
+        
           {paymentApprovals.map((approval) => (
             <div key={approval.id} className="p-4 rounded-md space-y-4">
               {approval.details?.extractedData && (
@@ -1072,7 +1075,12 @@ const handleExtractedSave = async () => {
       </div>
     )}
   </div>
-))}
+))}  
+
+
+
+
+           */}
 
         </div>
       </div>

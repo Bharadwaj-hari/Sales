@@ -32,6 +32,7 @@ export const approvalService = {
     const res = await api.post<{ success: boolean; data: Approval[] }>(
       APPROVAL_API_ENDPOINTS.GET_APPROVALS,{page,limit}
     );
+    console.log('approval res',res);
     return res ;
   },
 
