@@ -1,58 +1,68 @@
+
 import { API_ROUTES } from "../api.constant";
+import * as xml2js from 'xml2js';
 import { authGetCSRFToken } from "./api.createSo";
+export const createDoFromSAP = async (data: any) => {
 
-export async function createDo(SoldToPartyId:string): Promise<any>
-  {
-    const { csrfToken, cookies,etag } = await authGetCSRFToken();
-    
-    const username = process.env.SAP_API_USERNAME;
-    const password = process.env.SAP_API_PASSWORD;
+    const endpoint = API_ROUTES.DO.CREATE_DO
+    let username = process.env.SAP_API_USERNAME?.toString();
+    let password = process.env.SAP_API_PASSWORD?.toString();
+    const { csrfToken, cookies } = await authGetCSRFToken();
+    const base64Credentials = btoa(`${username}:${password}`);
 
-    if (!username || !password) {
-      throw new Error('SAP credentials not configured');
+    const myHeaders = new Headers();
+    myHeaders.append("key", process.env.BASE_KEY || '');
+    myHeaders.append("x-csrf-token", csrfToken); // CSRF token fetch request
+    myHeaders.append("Content-Type", "application/json");
+    myHeaders.append("Authorization", `Basic ${base64Credentials}`);
+    myHeaders.append("Cookie", cookies.replace("path=/", ""))
+
+    const options = {
+        method: "POST",
+        headers: myHeaders,
+        body: JSON.stringify(data),
     }
 
-    const base64Credentials = Buffer.from(`${username}:${password}`).toString('base64');
-    const headers = {
-      'Authorization': `Basic ${base64Credentials}`,
-      'x-csrf-token': csrfToken,
-      'Content-Type': 'application/json',
-      'Cookie': cookies.replace("path=/", ""),
-      'Accept': 'application/json'
-    };
-    // let products:any=await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE,{method:"GET"});
-    
-    
-   
-   
+    const response = await fetch(endpoint, options);
+    console.log(endpoint, "this is DO endpoint");
+    console.log(data, "this is payload");
+    console.log(response, "this is response");
+    console.log(csrfToken, "this is csrf token");
 
+    const xmlResponse = await response.text();
+    const parser = new xml2js.Parser({ explicitArray: false, mergeAttrs: true }); // Optimize parsing
+    const result = await parser.parseStringPromise(xmlResponse);
+    console.log(result)
+    console.log(result.entry.content)
+    // Safely extract DeliveryDoc
+    const donumber = result?.entry?.content?.['m:properties']?.['d:DeliveryDoc'] || null;
+    console.log(donumber)
+    return donumber;
 
+}
 
-   let url=process.env.SAP_API+API_ROUTES
+export const getDoFromSAP = async (soNumber: string) => {
 
-    
-    const response = await fetch(url, {
-      method:"GET",
-      headers,
-      redirect: 'follow'
-    });
-    console.log("Order Get Legedger API ----------------",response)
-    if (!response.ok) {
-      let responseD=await response.json();
-      console.log(responseD);
-      throw new HttpException(
-        {
-          status: 'error',
-          message: 'SAP API request failed',
-          sapStatus: response.status,
-          timestamp: new Date().toISOString()
-        },
-        HttpStatus.BAD_GATEWAY
-      );
+    const endpoint = API_ROUTES.DO.GET_DO(soNumber);
+    let username = process.env.SAP_API_USERNAME?.toString();
+    let password = process.env.SAP_API_PASSWORD?.toString();
+    const { csrfToken, cookies } = await authGetCSRFToken();
+    const base64Credentials = btoa(`${username}:${password}`);
 
-      
+    const myHeaders = new Headers();
+    myHeaders.append("key", process.env.BASE_KEY || '');
+    myHeaders.append("x-csrf-token", csrfToken); // CSRF token fetch request
+    myHeaders.append("Content-Type", "application/json");
+    // myHeaders.append("Accept", "application/json");
+    myHeaders.append("Authorization", `Basic ${base64Credentials}`);
+    myHeaders.append("Cookie", cookies.replace("path=/", ""))
+    const options = {
+        method: "GET",
+        headers: myHeaders,
     }
-    let responseD=await response.json();
-    
-    return {response:responseD};
-  }
+
+    const response = await fetch(endpoint, options);
+    const data = await response.json();
+    return data.d.results
+
+}
