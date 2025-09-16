@@ -791,8 +791,39 @@ console.log('activities',activities);
             )}
           </div>
         </div>
+      
+       
+        <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
+          <div>
+            <div className="text-gray-500">Order ID</div>
+            <div>{subOrderData.masterOrder.id}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Customer</div>
+            <div>{subOrderData.masterOrder.customer}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Order date</div>
+            <div>{subOrderData.masterOrder.orderDate}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Quantity</div>
+            <div>{subOrderData.masterOrder.quantity}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Product</div>
+            <div>{subOrderData.masterOrder.product}</div>
+          </div>
+          <div>
+            <div className="text-gray-500">Total Value</div>
+            <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
+          </div>
+        </div>
+    
       </div>
 
+       
       {/* Product Details */}
       <div className="bg-[#F3F3F3] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
@@ -921,35 +952,7 @@ console.log('activities',activities);
       </div>
 
       {/* Master Order Detail */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <h3 className="font-medium text-blue-800 mb-4">Master Order Detail</h3>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">Order ID</div>
-            <div>{subOrderData.masterOrder.id}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Customer</div>
-            <div>{subOrderData.masterOrder.customer}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Order date</div>
-            <div>{subOrderData.masterOrder.orderDate}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Quantity</div>
-            <div>{subOrderData.masterOrder.quantity}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Product</div>
-            <div>{subOrderData.masterOrder.product}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Total Value</div>
-            <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
-          </div>
-        </div>
-      </div>
+      
 
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
