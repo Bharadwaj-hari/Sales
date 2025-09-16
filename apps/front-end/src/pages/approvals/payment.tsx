@@ -30,7 +30,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
  const { id: approvalId } = useParams<{ id: string }>();
 const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
   const { signedUrl, fetchSignedUrl } = useDocumentStore();
-const [orderId, setOrderId] = useState('ORD-502');
+const [orderId, setOrderId] = useState('');
 const [customer, setCustomer] = useState('SunRise Energy');
 const [orderAmount, setOrderAmount] = useState('₹33,79,419');
 const [paymentRefNo, setPaymentRefNo] = useState('UTR-987123');
@@ -53,6 +53,7 @@ const [isPdfOpen, setIsPdfOpen] = useState(false);
 const [opportunityId,setOpportunityId] = useState('');
 const [CRDD,setCRDD]= useState('');
 const [lcCurrency,setLcCurrency] =useState('');
+const [salesPerson,setSalesPerson] = useState('');
 
 
   const [status, setStatus] = useState('Pending');
@@ -110,8 +111,17 @@ const isCash = docType === 'Cash';
 }, [approvalId]);
 
 
+
+
+function formatDate(dateString?: string) {
+  if (!dateString) return "";
+  const d = new Date(dateString);
+  return d.toLocaleDateString("en-GB"); // gives DD/MM/YYYY
+}
+
 // Update local states when selectedApproval changes
 useEffect(() => {
+   console.log("selectedApproval changed:", selectedApproval);
   if (selectedApproval) {
     console.log("Selected approval data:", selectedApproval); // <-- log the full object
     console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
@@ -120,27 +130,29 @@ useEffect(() => {
     // Update states for all fields
     setStatus(selectedApproval.status || 'Pending');
     setComment(selectedApproval.comment || '');
-    setOrderId(selectedApproval.orderId || '');
+    setOrderId(selectedApproval.orderId);
     setCustomer(selectedApproval.customer || '');
     setOrderAmount(selectedApproval.orderAmount || '');
     setPaymentRefNo(selectedApproval.paymentRefNo || '');
-    setPaymentDate(selectedApproval.details.extractedData.mandatory?.date_of_issue.value || '');
+    setPaymentDate(selectedApproval.details.extractedData.dateOfIssue|| '');
     setPaymentMethod(docType || '');
-    setLcNumber(selectedApproval.details.extractedData.mandatory?.lc_number.value);
-    setLcAmount(selectedApproval.details.extractedData.mandatory?.balance_amount.value);
+    setLcNumber(selectedApproval.details.extractedData.lcNumber);
+    setLcAmount(selectedApproval.details.extractedData.amount);
     setBgNumber(selectedApproval.bgNumber || '');
     setBgAmount(selectedApproval.bgAmount || '');
     setValidFrom(selectedApproval.validFrom || '15/11/2025');
     setValidTo(selectedApproval.validTo || '09/07/2025');
-    setExpectedDeliveryDate(selectedApproval.details.subOrder?.expectedDeliveryDate);
+    setExpectedDeliveryDate(formatDate(selectedApproval.details.subOrder?.expectedDeliveryDate));
     setQuantity(selectedApproval?.details?.subOrder?.quantity || '');
     setMasterOrderQuantity(selectedApproval?.details?.masterOrder?.quantity || '');
-    setOrderDate(selectedApproval?.details?.subOrder?.orderDate || '');
+    setOrderDate(formatDate(selectedApproval?.details?.subOrder?.orderDate));
     setTotalValue(selectedApproval?.details?.subOrder?.totalValue || '');
     setMasterOrderTotalValue(selectedApproval?.details?.masterOrder?.totalValue || '');
     setOpportunityId(selectedApproval?.details?.masterOrder?.opportunityId || '');
-    setCRDD(selectedApproval?.details.masterOrder?.crdd);
+    setCRDD(formatDate(selectedApproval?.details.masterOrder?.crdd));
     setLcCurrency(selectedApproval.details.extractedData.mandatory?.currency.value || '');
+    setSalesPerson(selectedApproval.salesPerson);
+
   }
 }, [selectedApproval]);
 
@@ -260,7 +272,7 @@ useEffect(() => {
 
            <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
-            <p className="text-sm text-gray-600"> </p>
+            <p className="text-sm text-gray-600">{salesPerson}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
@@ -313,7 +325,6 @@ useEffect(() => {
                 
     <img src={Document} alt="Document" className="w-4 h-4" />
     <span>Payment Receipt</span>
-    <span>{paymentDate}</span>
     <img src={View} alt="View" className="w-4 h-4 cursor-pointer"  onClick={handleOpenPdf} />
   </div>
 

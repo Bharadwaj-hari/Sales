@@ -542,12 +542,12 @@ const handleExtractedSave = async () => {
               </>
             ) : (
               <>
-                <button 
+                {/*<button 
                   onClick={handleEdit}
                   className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
                 >
                   Edit
-                </button>
+                </button>*/}
                 <button className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
                   + Split order
                 </button>
@@ -756,7 +756,334 @@ const handleExtractedSave = async () => {
       </div>
 
       {/* Payment Details */}
-      
+      <div className="bg-white rounded-md shadow-sm p-4">
+        <h2 className="text-sm font-medium text-[#0080F7] mb-4">
+          Payment Details
+        </h2>
+
+        <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
+          <div className="pl-0 pr-6">
+            <p className="text-sm text-gray-600">Payment term</p>
+            {isEditing ? (
+              <input
+                type="text"
+                value={editData?.payment.term || ""}
+                onChange={(e) => handleInputChange('payment', 'term', e.target.value)}
+                className="border rounded p-1 w-full"
+              />
+            ) : (
+              <p className="text-sm text-[#3D404A]">{orderData.payment_term_cost}</p>
+            )}
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Billed to</p>
+            {isEditing ? (
+              <input
+                type="text"
+                value={editData?.payment.billedTo || ""}
+                onChange={(e) => handleInputChange('payment', 'billedTo', e.target.value)}
+                className="border rounded p-1 w-full"
+              />
+            ) : (
+              <p className="text-sm text-[#3D404A]">{orderData.opportunity.account.bill_to_name}</p>
+            )}
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Total Order amount</p>
+            {isEditing ? (
+              <span className="font-bold text-gray-900 text-lg">
+                ₹{editData?.payment.totalAmount.toLocaleString("en-IN")}
+              </span>
+            ) : (
+              <p className="text-sm text-gray-600"> ₹{Number(orderData.total_price).toLocaleString("en-IN")}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Totals */}
+        <div className="mt-4 border-t pt-4 text-sm">
+          <div className="flex justify-between py-1">
+            <span className="font-medium text-gray-600">Total order amount</span>
+            {isEditing ? (
+              <span className="font-bold text-gray-900 text-lg">
+                ₹{editData?.payment.totalAmount.toLocaleString("en-IN")}
+              </span>
+            ) : (
+              <span className="font-bold text-gray-900 text-lg">
+                ₹{Number(orderData.total_price).toLocaleString("en-IN")}
+              </span>
+            )}
+          </div>
+
+          <div className="flex justify-between py-1">
+            <span className="font-medium text-gray-600">Received amount</span>
+            {isEditing ? (
+              <input
+                type="number"
+                value={editData?.payment.received || 0}
+                onChange={(e) => handleInputChange('payment', 'received', Number(e.target.value))}
+                className="border rounded p-1 w-40 text-right"
+              />
+            ) : (
+              <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
+                ₹{editData?.payment.received.toLocaleString("en-IN")}
+              </span>
+            )}
+          </div>
+
+          <div className="flex justify-between py-1">
+            <span className="font-medium text-gray-600">Pending amount</span>
+            <span className="font-bold text-blue-600 underline cursor-pointer">
+              ₹{(Number(orderData.total_price) - 0).toLocaleString("en-IN")}
+            </span>
+          </div>
+
+          {/*
+
+
+          <div className="border-t border-gray-200 my-6"></div>
+
+          <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
+
+          <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-[80%] h-32 flex flex-col items-center justify-center">
+            <input
+              type="file"
+              className="hidden"
+              id="docUpload"
+              onChange={handleFileUpload}
+              disabled={uploading}
+            />
+            <label
+              htmlFor="docUpload"
+              className="cursor-pointer px-4 py-2 text-[#1177FF] rounded-md font-medium hover:bg-blue-50"
+            >
+              {uploading ? "Uploading..." : "Upload Document"}
+            </label>
+            <p className="text-gray-500 mt-2">Or drag & drop your document</p>
+          </div>
+
+          {showExtractedData && extractedData && (
+            <div className="mt-6 bg-white p-4 rounded shadow-sm">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-medium text-blue-800">Extracted Data</h3>
+                
+                {!isEditingExtracted ? (
+                  <button
+                    onClick={() => setIsEditingExtracted(true)}
+                    className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+                  >
+                    Edit Extracted Data
+                  </button>
+                ) : (
+                  <div className="flex gap-2">
+                   {/*
+                    <button
+                      onClick={handleExtractedSave}
+                      className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
+                    >
+                      Save Extracted Data
+                    </button>
+                    }
+                    <button
+                      onClick={handleExtractedCancel}
+                      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-8 text-sm">
+                <div className="flex-1 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Payment Type</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="text"
+                        value={editExtractedData?.paymentType || ""}
+                        onChange={(e) => handleExtractedChange("paymentType", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData?.paymentType || editExtractedData?.paymentType}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">LC Number</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="text"
+                        value={editExtractedData?.lcNumber || ""}
+                        onChange={(e) => handleExtractedChange("lcNumber", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData?.lcNumber || editExtractedData?.lcNumber}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Date of Issue</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="date"
+                        value={editExtractedData?.dateOfIssue || ""}
+                        onChange={(e) => handleExtractedChange("dateOfIssue", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData?.dateOfIssue || editExtractedData?.dateOfIssue}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="w-px bg-gray-300"></div>
+
+                <div className="flex-1 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Amount</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="number"
+                        value={editExtractedData?.amount || ""}
+                        onChange={(e) => handleExtractedChange("amount", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>₹{extractedData?.amount || editExtractedData?.amount}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Latest Shipment Date</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="date"
+                        value={editExtractedData?.latestShipmentDate || ""}
+                        onChange={(e) => handleExtractedChange("latestShipmentDate", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span>{extractedData?.latestShipmentDate || editExtractedData?.latestShipmentDate}</span>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Pending Amount</span>
+                    {isEditingExtracted ? (
+                      <input
+                        type="number"
+                        value={editExtractedData?.pendingAmount || ""}
+                        onChange={(e) => handleExtractedChange("pendingAmount", e.target.value)}
+                        className="border rounded p-1 w-40 text-right"
+                      />
+                    ) : (
+                      <span className="font-semibold text-red-500">
+                        ₹{extractedData?.pendingAmount?.toLocaleString("en-IN") || editExtractedData?.pendingAmount?.toLocaleString("en-IN")}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2 mt-4">
+                {approvalRequested ? (
+                  <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center">
+                    ✅ Approval request has been sent successfully and is pending review.
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      onClick={handleSendRequestForApproval}
+                      className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+                    >
+                      Send Request for Approval
+                    </button>
+                    <button
+                      onClick={() => setShowExtractedData(false)}
+                      className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+        
+          {paymentApprovals.map((approval) => (
+            <div key={approval.id} className="p-4 rounded-md space-y-4">
+              {approval.details?.extractedData && (
+                <div className="mt-2 border-t pt-3 text-sm text-gray-700">
+                  <span
+                    className={`px-2 py-1 rounded text-xs font-medium ${
+                      approval.status === "Pending"
+                        ? "bg-yellow-100 text-yellow-700"
+                        : approval.status === "Approved"
+                        ? "bg-green-100 text-green-700"
+                        : "bg-red-100 text-red-700"
+                    }`}
+                  >
+                    {approval.status}
+                  </span>
+                  <div className="flex gap-8">
+                    <div className="flex-1 space-y-3">
+                      {["paymentType", "lcNumber", "dateOfIssue"].map((field) => (
+                       
+              <div key={field} className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">
+                  {field
+                    .replace(/([A-Z])/g, " $1")
+                    .replace(/^./, (str) => str.toUpperCase())}
+                </span>
+                <span>{approval.details.extractedData[field]}</span>
+                
+              </div>
+            ))}
+          </div>
+
+          <div className="w-px bg-gray-300"></div>
+
+          <div className="flex-1 space-y-3">
+         {["amount", "latestShipmentDate", "pendingAmount"].map((field) => {
+  const value = approval.details.extractedData[field];
+  if (field === "pendingAmount" && value === undefined) return null;
+
+  return (
+    <div key={field} className="flex justify-between items-center">
+      <span className="text-gray-500 font-medium">
+        {field
+          .replace(/([A-Z])/g, " $1")
+          .replace(/^./, (str) => str.toUpperCase())}
+      </span>
+      <span
+        className={field === "pendingAmount" ? "font-semibold text-red-500" : ""}
+      >
+        {field === "amount" || field === "pendingAmount"
+          ? `₹${value}`
+          : value}
+      </span>
+    </div>
+  );
+})}
+
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+))}  
+
+
+
+
+           */}
+
+        </div>
+      </div>
 
       {/*<div className="flex justify-between py-1">
         <ActivityTimeline items={items} newestAtBottom className="bg-white p-4"/>
@@ -766,6 +1093,7 @@ const handleExtractedSave = async () => {
         <OrderSplitModal
           orderId={orderData.quote_Id}
           customerName={orderData.opportunity.account.account_name}
+          salesPerson={orderData?.opportunity?.opportunity_owner} 
           orderDate="2023-08-15"
           originalMaterials={orderData.lineItems.map((v) => {
             return {
