@@ -43,7 +43,12 @@ export const API_ROUTES = {
     },
     GET_MATERIAL_PRICE_INFO:{
         GET_PRICE:'https://vslo2cmaterialpricing-5rknzqggma-el.a.run.app/'
+    },
+    GET_CREDIT_BALANCE:{
+        GET_BALANCE:'/sap/opu/odata/sap/ZODATA_LEDGER_SRV/LedgerSet?'
     }
+
+    
 
     
 
