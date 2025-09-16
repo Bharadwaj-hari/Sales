@@ -543,6 +543,7 @@ console.log('activities',activities);
       pricePerWp: 0,
       totalValue: 0,
       reason: "",
+      isNew: true,
     };
 
     const updatedProducts = [...prev.subOrder.products, newProduct];
@@ -668,6 +669,11 @@ console.log('activities',activities);
         opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A", // ✅ add opportunityId
         salesPerson: currentSplitOrder?.salesPerson || "N/A",              // ✅ add salesPerson
         crdd: subOrderData.masterOrder.orderDate,                          // ✅ add crdd
+      },
+       delivery: {
+        shipFrom: subOrderData.delivery.shipFrom, // ✅ include shipFrom
+        shipTo: subOrderData.delivery.shipTo,     // optional but useful
+        incoterm: subOrderData.delivery.incoterm, // optional too
       },
     },
   });
@@ -828,7 +834,6 @@ console.log('activities',activities);
       <div className="bg-[#F3F3F3] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
-          {isEditing && (
             <button
               onClick={handleAddLineItem}
               disabled={totalValueChanged}
@@ -837,30 +842,34 @@ console.log('activities',activities);
             >
               Add Line Item
             </button>
-          )}
+          
         </div>
 
     {editData?.subOrder.products.map((product, index) => (
   <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md">
     <div>
       <div className="text-gray-500">Material Code</div>
-      {isEditing ? (
-        <input
-          type="text"
-          value={product.code}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.code`, e.target.value)}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code as string)}>
-          {product.code}
-        </div>
-      )}
+    {(isEditing || product.isNew) ? (
+  <input
+    type="text"
+    value={product.code}
+    onChange={(e) => handleInputChange('subOrder', `products.${index}.code`, e.target.value)}
+    className="border rounded p-1 w-full"
+  />
+) : (
+  <div
+    className="text-blue-600 underline cursor-pointer"
+    onClick={() => navigateToBom(product.code as string)}
+  >
+    {product.code}
+  </div>
+)}
+
     </div>
 
     <div>
       <div className="text-gray-500">Product Name</div>
-      {isEditing ? (
+     {(isEditing || product.isNew) ? (
         <input
           type="text"
           value={product.name}
@@ -874,7 +883,7 @@ console.log('activities',activities);
 
     <div>
       <div className="text-gray-500">Watt Peak</div>
-      {isEditing ? (
+     {(isEditing || product.isNew) ? (
         <input
           type="text"
           value={product.wattPeak}
@@ -888,7 +897,7 @@ console.log('activities',activities);
 
     <div>
       <div className="text-gray-500">Quantity</div>
-      {isEditing ? (
+     {(isEditing || product.isNew) ? (
         <input
           type="number"
           value={product.quantity}
@@ -902,7 +911,7 @@ console.log('activities',activities);
 
     <div>
       <div className="text-gray-500">Price Per Wp</div>
-      {isEditing ? (
+     {(isEditing || product.isNew) ? (
         <input
           type="number"
           value={product.pricePerWp}
@@ -916,7 +925,7 @@ console.log('activities',activities);
 
     <div>
       <div className="text-gray-500">Reason for change</div>
-      {isEditing ? (
+    {(isEditing || product.isNew) ? (
         <input
           type="text"
           value={product.reason}
@@ -928,7 +937,7 @@ console.log('activities',activities);
       )}
     </div>
 
-    <div className="flex items-center gap-2">
+   {/*} <div className="flex items-center gap-2">
       <div>
         <div className="text-gray-500">Total Value</div>
         <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
@@ -941,7 +950,7 @@ console.log('activities',activities);
           Remove
         </button>
       )}
-    </div>
+    </div>*/}
   </div>
 ))}
 

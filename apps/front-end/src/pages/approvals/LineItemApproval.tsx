@@ -60,7 +60,33 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
 
   const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
 
-  const handleApprove = () => setStatus('Approved');
+const handleApprove = async () => {
+  setStatus("Approved");
+
+  if (!selectedApproval) return;
+
+  // Build payload for SAP
+  const payload = {
+    soNumber: selectedApproval.orderId,
+    materialCode: selectedApproval?.details?.subOrder?.products?.[0]?.code,
+    newQuantity: selectedApproval?.details?.subOrder?.products?.[0]?.quantity,
+    shipFrom: selectedApproval?.details?.delivery?.shipFrom || "1001",
+  };
+
+  console.log("Line Item Approval Payload:", payload);
+
+  try {
+    await updateStatus(
+      Number(approvalId),        // requestId
+      "APPROVED",                // status
+      payload,                   // lcDataFromClient (re-using param slot)
+      selectedApproval.orderId   // orderId
+    );
+  } catch (err) {
+    console.error("Approval update failed:", err);
+  }
+};
+
   const handleReject = () => setStatus('Rejected');
 
   useEffect(() => {

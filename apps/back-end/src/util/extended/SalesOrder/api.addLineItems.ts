@@ -1,63 +1,89 @@
 import { authGetCSRFToken } from "./api.createSo";
 import { getSoDetails } from "./api.getSo";
+import { API_ROUTES } from '../api.constant';
 
-export async function addLineItemsSoNumber(soNumber: string) {
-    let url = process.env.SAP_API + "/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder";
+export async function addLineItemsSoNumber({
+  soNumber,
+  material,
+  requestedQuantity,
+  shipFrom,
+}: {
+  soNumber: string;
+  material: string;
+  requestedQuantity: string | number;
+  shipFrom: string; // ProductionPlant
+}) {
+  let url = process.env.SAP_API +"/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder";
+  console.log(url)
 
-    const { csrfToken, cookies, etag } = await authGetCSRFToken();
-    const soDetails = (await getSoDetails(soNumber))?.d;
-    console.log(soDetails);
-    const reqBody = {
+  // Get product pricing info from your internal API
+  let products: any = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE, {
+    method: "GET",
+  }).then((res) => res.json());
 
-        "SalesOrder": soNumber,
-        "Material": "202040703950",
-        "RequestedQuantity": "50",
-        "RequestedQuantityUnit": "EA",
-        "ProductionPlant": "1001",
-        "to_PricingElement": [
-            {
-                "ConditionType": "ZEWP",
-                "ConditionRateValue": "14.00",
-                "ConditionQuantity": "1",
-                "ConditionQuantityUnit": "W"
-            },
-            {
-                "ConditionType": "ZMDR",
-                "ConditionRateValue": "14.50",
-                "ConditionQuantity": "1",
-                "ConditionQuantityUnit": "W"
-            }
-        ]
-    }
-    const username = process.env.SAP_API_USERNAME;
-    const password = process.env.SAP_API_PASSWORD;
+  console.log("products", products);
 
-    if (!username || !password) {
-        throw new Error('SAP credentials not configured');
-    }
+  const { csrfToken, cookies, etag } = await authGetCSRFToken();
+  const soDetails = (await getSoDetails(soNumber))?.d;
+  console.log("soDetails", soDetails);
 
-    const base64Credentials = Buffer.from(`${username}:${password}`).toString('base64');
-    const headers = {
-        'Authorization': `Basic ${base64Credentials}`,
-        'x-csrf-token': csrfToken,
-        'Content-Type': 'application/json',
-        'Cookie': cookies.replace("path=/", ""),
-        'Accept': 'application/json'
-    };
+  // Example: extract pricing from products (adjust logic as per your data)
+  const priceInfo = products?.find((p) => p.materialCode === material);
 
+  const reqBody = {
+    SalesOrder: soNumber,
+    Material: material,
+    RequestedQuantity: String(requestedQuantity),
+    RequestedQuantityUnit: "EA",
+    ProductionPlant: shipFrom,
+    to_PricingElement: [
+      {
+        ConditionType: "ZEWP",
+        ConditionRateValue: priceInfo?.baseRate || "0",
+        ConditionQuantity: "1",
+        ConditionQuantityUnit: "W",
+      },
+      {
+        ConditionType: "ZMDR",
+        ConditionRateValue: priceInfo?.discountRate || "0",
+        ConditionQuantity: "1",
+        ConditionQuantityUnit: "W",
+      },
+    ],
+  };
 
-    let response = await fetch(url, {
-        method: 'POST',
-        body: JSON.stringify(reqBody)
-        , headers
-    })
+  console.log("reqBody sending to SAP:", reqBody);
 
-    if (response.ok && response.status == 200) {
-        return await response.json();
-    }
-    else {
-        let data=await response.json()
-        console.log("there is error to get so", data)
-        return null;
-    }
+  const username = process.env.SAP_API_USERNAME;
+  const password = process.env.SAP_API_PASSWORD;
+
+  if (!username || !password) {
+    throw new Error("SAP credentials not configured");
+  }
+
+  const base64Credentials = Buffer.from(
+    `${username}:${password}`
+  ).toString("base64");
+
+  const headers = {
+    Authorization: `Basic ${base64Credentials}`,
+    "x-csrf-token": csrfToken,
+    "Content-Type": "application/json",
+    Cookie: cookies.replace("path=/", ""),
+    Accept: "application/json",
+  };
+
+  let response = await fetch(url, {
+    method: "POST",
+    body: JSON.stringify(reqBody),
+    headers,
+  });
+
+  if (response.ok && response.status == 200) {
+    return await response.json();
+  } else {
+    let data = await response.json();
+    console.error("SAP addLineItem error", data);
+    return null;
+  }
 }
