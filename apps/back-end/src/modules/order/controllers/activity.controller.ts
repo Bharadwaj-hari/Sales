@@ -9,9 +9,10 @@ import {
 import { ActivityService } from '../services/acitivity.service';
 import { CreateActivityDto } from '../dto/create-activity.dto';
 import { JwtAuthGuard } from '../../../auth/jwt/jwt-auth.guard';
+import { Public } from 'metadata.decorator';
 
+@Public()
 @Controller('activities')
-@UseGuards(JwtAuthGuard)
 export class ActivityController {
   constructor(private readonly activityService: ActivityService) {}
 

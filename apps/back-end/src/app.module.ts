@@ -18,6 +18,7 @@ import { DocumentsModule } from './modules/order/documents.module';
 
 import { RbacService } from './auth/access/rabc.service';
 import { OrderModule } from './modules/order/order.module';
+import { ActivityModule } from './modules/activity.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { OrderModule } from './modules/order/order.module';
     MailModule,
     FileUploadModule,
     DocumentsModule,
+     ActivityModule,
     // ConfigurationModule,
     // SeedModule,
     /* 
