@@ -1,3 +1,6 @@
+import { API_ROUTES } from "../api.constant";
+import { authGetCSRFToken } from "./api.createSo";
+
 export async function createDo(SoldToPartyId:string): Promise<any>
   {
     const { csrfToken, cookies,etag } = await authGetCSRFToken();
@@ -25,7 +28,7 @@ export async function createDo(SoldToPartyId:string): Promise<any>
 
 
 
-   let url=process.env.SAP_API+API_ROUTES.GET_CREDIT_BALANCE.GET_BALANCE+`$filter=Customer eq '${SoldToPartyId}'&$format=json`
+   let url=process.env.SAP_API+API_ROUTES
 
     
     const response = await fetch(url, {

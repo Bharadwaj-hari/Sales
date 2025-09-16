@@ -47,6 +47,10 @@ export const API_ROUTES = {
     GET_CREDIT_BALANCE:{
         GET_BALANCE:'/sap/opu/odata/sap/ZODATA_LEDGER_SRV/LedgerSet?'
     }
+,
+    DO_CREATE:"/sap/opu/odata/sap/ZODATA_DELV_ORD_SRV/DeliverySet"
+
+
 
     
 
