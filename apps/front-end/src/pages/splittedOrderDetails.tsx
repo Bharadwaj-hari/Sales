@@ -670,6 +670,11 @@ console.log('activities',activities);
         salesPerson: currentSplitOrder?.salesPerson || "N/A",              // ✅ add salesPerson
         crdd: subOrderData.masterOrder.orderDate,                          // ✅ add crdd
       },
+       delivery: {
+        shipFrom: subOrderData.delivery.shipFrom, // ✅ include shipFrom
+        shipTo: subOrderData.delivery.shipTo,     // optional but useful
+        incoterm: subOrderData.delivery.incoterm, // optional too
+      },
     },
   });
 }

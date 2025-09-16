@@ -3,6 +3,7 @@ import { Controller, Post, Body, Get, Param, Put } from '@nestjs/common';
 import { ApprovalService } from '../services/approval.service';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Public } from 'metadata.decorator';
+import { ParseIntPipe } from '@nestjs/common';
 
 @Public()
 @Controller('approvals')
@@ -28,7 +29,7 @@ export class ApprovalController {
 // approval.controller.ts
 @Put(':id/status')
 async updateApprovalStatus(
-  @Param('id') id: number,
+  @Param('id', ParseIntPipe) id: number,  // ✅ forces id to number
   @Body() body: { status: 'APPROVED' | 'REJECTED'; lcData?: any; orderId?: string }
 ) {
   console.log("Incoming updateApprovalStatus body:", body);
@@ -37,7 +38,7 @@ async updateApprovalStatus(
     id,
     body.status,
     body.lcData,
-    body.orderId,   // ✅ make sure to pass this along
+    body.orderId,
   );
 }
 
