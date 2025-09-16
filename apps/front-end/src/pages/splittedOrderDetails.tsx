@@ -8,6 +8,8 @@ import { useApprovalStore } from "../store/approval.store";
 import { useSalesStore } from "../store/sales.store";
 import { ContactsOutlined } from "@mui/icons-material";
 import SalesTable from "./Orderlist";
+import { useActivityStore } from "../store/activity.store";
+
 
 interface Product {
   code: string;
@@ -150,12 +152,56 @@ export default function SubOrderFullDetails() {
   const [originalTotal, setOriginalTotal] = useState<number | null>(null);
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const [totalValueChanged, setTotalValueChanged] = useState(false);
+   const { activities, fetchActivities, addActivity, loading } = useActivityStore();
+  const [comment, setComment] = useState("");
 
 
   const navigate = useNavigate()
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id)
   }
+console.log('activities',activities);
+   useEffect(() => {
+  if (orderSplitId) {
+    console.log("Fetching activities for splitOrderId:", orderSplitId); // log the id
+    fetchActivities(orderSplitId)
+      .then((res) => {
+        console.log("Fetched activities:", res); // log the fetched data
+      })
+      .catch((err) => {
+        console.error("Error fetching activities:", err); // log errors if any
+      });
+  }
+}, [orderSplitId, fetchActivities]);
+
+
+ const handleSend = async () => {
+  if (!comment.trim()) return;
+
+  try {
+    // Add the activity
+    const newActivity = await addActivity({
+      activityUserId: user.id,
+      activityName: "Comment Added",
+      comment,
+      relationId: orderSplitId,
+    });
+
+    // Immediately update local state so UI reflects the change
+    fetchActivities(orderSplitId).then((res) => {
+      console.log("Updated activities:", res);
+    });
+
+    // OR directly append the new activity to the activities array in store
+    // setActivities((prev) => [...prev, newActivity]); // if you have local state for activities
+
+    setComment(""); // reset input
+  } catch (err) {
+    console.error("Failed to add comment:", err);
+    toast.error("Failed to add comment");
+  }
+};
+
 
   useEffect(() => {
     const fetchOrderDetails = async () => {
@@ -497,6 +543,7 @@ export default function SubOrderFullDetails() {
       pricePerWp: 0,
       totalValue: 0,
       reason: "",
+      isNew: true,
     };
 
     const updatedProducts = [...prev.subOrder.products, newProduct];
@@ -602,24 +649,36 @@ export default function SubOrderFullDetails() {
     }
 
     // ✅ LINE ITEM change
-    if (lineItemChanged) {
-      requests.push({
-        orderSplitId,
-        requestType: "LINE ITEM",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-       details: {
+ if (lineItemChanged) {
+  requests.push({
+    orderSplitId,
+    requestType: "LINE ITEM",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: subOrderData.subOrder.customer,
+    orderAmount: subOrderData.subOrder.totalValue.toString(),
+    orderId: subOrderData.subOrder.id,
+    details: {
       subOrder: {
         ...subOrderData.subOrder,
-        products: editData.subOrder.products, // ✅ include all line items
+        products: editData.subOrder.products,
+        expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate, // ✅ add expectedDeliveryDate
       },
-      masterOrder: subOrderData.masterOrder,
+      masterOrder: {
+        ...subOrderData.masterOrder,
+        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A", // ✅ add opportunityId
+        salesPerson: currentSplitOrder?.salesPerson || "N/A",              // ✅ add salesPerson
+        crdd: subOrderData.masterOrder.orderDate,                          // ✅ add crdd
+      },
+       delivery: {
+        shipFrom: subOrderData.delivery.shipFrom, // ✅ include shipFrom
+        shipTo: subOrderData.delivery.shipTo,     // optional but useful
+        incoterm: subOrderData.delivery.incoterm, // optional too
+      },
     },
-      });
-    }
+  });
+}
+
 
     // ✅ PRICE CHANGE
     if (totalValueChanged) {
@@ -738,138 +797,9 @@ export default function SubOrderFullDetails() {
             )}
           </div>
         </div>
-      </div>
-
-      {/* Product Details */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-blue-800">Product Details</h3>
-          {isEditing && (
-            <button
-              onClick={handleAddLineItem}
-              disabled={totalValueChanged}
-              className={`px-3 py-1 text-sm border rounded 
-                ${totalValueChanged ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
-            >
-              Add Line Item
-            </button>
-          )}
-        </div>
-
-    {editData?.subOrder.products.map((product, index) => (
-  <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md">
-    <div>
-      <div className="text-gray-500">Material Code</div>
-      {isEditing ? (
-        <input
-          type="text"
-          value={product.code}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.code`, e.target.value)}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code as string)}>
-          {product.code}
-        </div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Product Name</div>
-      {isEditing ? (
-        <input
-          type="text"
-          value={product.name}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.name`, e.target.value)}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.name}</div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Watt Peak</div>
-      {isEditing ? (
-        <input
-          type="text"
-          value={product.wattPeak}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.wattPeak`, e.target.value)}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.wattPeak}</div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Quantity</div>
-      {isEditing ? (
-        <input
-          type="number"
-          value={product.quantity}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.quantity`, Number(e.target.value))}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.quantity}</div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Price Per Wp</div>
-      {isEditing ? (
-        <input
-          type="number"
-          value={product.pricePerWp}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.pricePerWp`, Number(e.target.value))}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.pricePerWp}</div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Reason for change</div>
-      {isEditing ? (
-        <input
-          type="text"
-          value={product.reason}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.reason`, String(e.target.value))}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{' '}</div>
-      )}
-    </div>
-
-    <div className="flex items-center gap-2">
-      <div>
-        <div className="text-gray-500">Total Value</div>
-        <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
-      </div>
-      {isEditing && (
-        <button
-          onClick={() => handleRemoveLineItem(index)}
-          className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
-        >
-          Remove
-        </button>
-      )}
-    </div>
-  </div>
-))}
-
-
-        <div className="text-xs italic text-blue-400 mt-2">
-          Click on product code to view BOM details
-        </div>
-      </div>
-
-      {/* Master Order Detail */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <h3 className="font-medium text-blue-800 mb-4">Master Order Detail</h3>
+      
+       
+        <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
           <div>
             <div className="text-gray-500">Order ID</div>
@@ -896,7 +826,142 @@ export default function SubOrderFullDetails() {
             <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
           </div>
         </div>
+    
       </div>
+
+       
+      {/* Product Details */}
+      <div className="bg-[#F3F3F3] p-4 rounded-md shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-medium text-blue-800">Product Details</h3>
+            <button
+              onClick={handleAddLineItem}
+              disabled={totalValueChanged}
+              className={`px-3 py-1 text-sm border rounded 
+                ${totalValueChanged ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
+            >
+              Add Line Item
+            </button>
+          
+        </div>
+
+    {editData?.subOrder.products.map((product, index) => (
+  <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md">
+    <div>
+      <div className="text-gray-500">Material Code</div>
+    {(isEditing || product.isNew) ? (
+  <input
+    type="text"
+    value={product.code}
+    onChange={(e) => handleInputChange('subOrder', `products.${index}.code`, e.target.value)}
+    className="border rounded p-1 w-full"
+  />
+) : (
+  <div
+    className="text-blue-600 underline cursor-pointer"
+    onClick={() => navigateToBom(product.code as string)}
+  >
+    {product.code}
+  </div>
+)}
+
+    </div>
+
+    <div>
+      <div className="text-gray-500">Product Name</div>
+     {(isEditing || product.isNew) ? (
+        <input
+          type="text"
+          value={product.name}
+          onChange={(e) => handleInputChange('subOrder', `products.${index}.name`, e.target.value)}
+          className="border rounded p-1 w-full"
+        />
+      ) : (
+        <div>{product.name}</div>
+      )}
+    </div>
+
+    <div>
+      <div className="text-gray-500">Watt Peak</div>
+     {(isEditing || product.isNew) ? (
+        <input
+          type="text"
+          value={product.wattPeak}
+          onChange={(e) => handleInputChange('subOrder', `products.${index}.wattPeak`, e.target.value)}
+          className="border rounded p-1 w-full"
+        />
+      ) : (
+        <div>{product.wattPeak}</div>
+      )}
+    </div>
+
+    <div>
+      <div className="text-gray-500">Quantity</div>
+     {(isEditing || product.isNew) ? (
+        <input
+          type="number"
+          value={product.quantity}
+          onChange={(e) => handleInputChange('subOrder', `products.${index}.quantity`, Number(e.target.value))}
+          className="border rounded p-1 w-full"
+        />
+      ) : (
+        <div>{product.quantity}</div>
+      )}
+    </div>
+
+    <div>
+      <div className="text-gray-500">Price Per Wp</div>
+     {(isEditing || product.isNew) ? (
+        <input
+          type="number"
+          value={product.pricePerWp}
+          onChange={(e) => handleInputChange('subOrder', `products.${index}.pricePerWp`, Number(e.target.value))}
+          className="border rounded p-1 w-full"
+        />
+      ) : (
+        <div>{product.pricePerWp}</div>
+      )}
+    </div>
+
+    <div>
+      <div className="text-gray-500">Reason for change</div>
+    {(isEditing || product.isNew) ? (
+        <input
+          type="text"
+          value={product.reason}
+          onChange={(e) => handleInputChange('subOrder', `products.${index}.reason`, String(e.target.value))}
+          className="border rounded p-1 w-full"
+        />
+      ) : (
+        <div>{' '}</div>
+      )}
+    </div>
+
+   {/*} <div className="flex items-center gap-2">
+      <div>
+        <div className="text-gray-500">Total Value</div>
+        <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
+      </div>
+      {isEditing && (
+        <button
+          onClick={() => handleRemoveLineItem(index)}
+          className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
+        >
+          Remove
+        </button>
+      )}
+    </div>*/}
+  </div>
+))}
+
+
+        <div className="text-xs italic text-blue-400 mt-2">
+          Click on product code to view BOM details
+        </div>
+      </div>
+
+      {/* Master Order Detail */}
+      
 
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
@@ -1280,79 +1345,93 @@ export default function SubOrderFullDetails() {
       {/* Approvals List */}
 
 
-      <button
-        onClick={handleSendAllApprovals}
-        className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-      >
-        Send for Approval
-      </button>
 
+      {/* Comment Input */}
+{/* Comment List */}
+<div className="space-y-4">
+  {activities?.filter(Boolean).map((act) => {
+    const userEmail = act?.user?.email || "Unknown User";
+    let displayName = userEmail.includes("@")
+      ? userEmail.split("@")[0]
+      : userEmail;
 
+    // Capitalize first letter
+    displayName =
+      displayName.charAt(0).toUpperCase() + displayName.slice(1);
 
-      {/* Comment Input 
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <h3 className="font-medium text-blue-800 mb-4">Activity</h3>
-        
-        <div className="space-y-1">
-          <div className="flex items-start justify-between gap-3 relative">
-            <div className="absolute left-4 top-8 w-0.5 h-8 bg-gray-300"></div>
-            <div className="flex items-start gap-3 flex-1">
-              <div className="relative">
-                <div className="bg-blue-100 rounded-full p-2 mt-1 z-10 relative">
-                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
-              </div>
-              <div className="font-medium text-gray-800">Sunil Kumar created SO</div>
-            </div>
-            <div className="text-xs text-gray-500 whitespace-nowrap">On 12/09/2025 • 48h ago</div>
+    return (
+      <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+        <div className="flex items-start gap-3 flex-1">
+          <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
+            <svg
+              className="w-5 h-5 text-blue-600"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+              />
+            </svg>
           </div>
-
-          <div className="flex items-start justify-between gap-3 relative">
-            <div className="absolute left-4 top-8 w-0.5 h-8 bg-gray-300"></div>
-            <div className="flex items-start gap-3 flex-1">
-              <div className="relative">
-                <div className="bg-blue-100 rounded-full p-2 mt-1 z-10 relative">
-                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
-              </div>
-              <div className="font-medium text-gray-800">Sharma Approve payment</div>
-            </div>
-            <div className="text-xs text-gray-500 whitespace-nowrap">On 12/09/2025 • 48h ago</div>
-          </div>
-
-          <div className="flex items-start justify-between gap-3 relative">
-            <div className="flex items-start gap-3 flex-1">
-              <div className="relative">
-                <div className="bg-blue-100 rounded-full p-2 mt-1 z-10 relative">
-                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
-              </div>
-              <div className="font-medium text-gray-800">Praveen M created the sub order</div>
-            </div>
-            <div className="text-xs text-gray-500 whitespace-nowrap">On 15/09/2025 • 1h ago</div>
+          <div className="font-medium text-[#868686]">
+            <span className="text-[#000000] mr-2">{displayName}:</span>
+            {act?.comment || act?.activityName || "No comment"}
           </div>
         </div>
-
-        <div className="mt-6 pt-4 border-t border-gray-200">
-          <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
-          <div className="flex gap-2">
-            <input 
-              type="text" 
-              placeholder="Type your comment..." 
-              className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            <button className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
-              Send
-            </button>
-          </div>
+        <div className="text-xs text-gray-500 whitespace-nowrap">
+          {act?.dateTime ? new Date(act.dateTime).toLocaleString() : "No date"}
         </div>
-      </div>*/}
+      </div>
+    );
+  })}
+</div>
+
+
+
+
+
+
+      {/* Comment input */}
+      <div className="mt-6 pt-4 border-t border-gray-200">
+        <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Type your comment..."
+            className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+          <button
+            onClick={handleSend}
+            className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+          >
+            Send
+          </button>
+        </div>
+      </div>
+
+<div className="flex flex-col items-end mt-4 gap-2">
+  <button
+    onClick={handleSendAllApprovals}
+    className="px-4 py-2 bg-[#0080F7] text-white rounded hover:bg-blue-700"
+  >
+    Send for Approval
+  </button>
+
+  <button
+    className="px-4 py-2 bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+  >
+    Send for Exception Approval
+  </button>
+</div>
+
+      
     </div>
+    
   );
 }

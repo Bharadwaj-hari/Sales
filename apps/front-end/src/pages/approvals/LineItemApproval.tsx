@@ -26,18 +26,11 @@ interface LineItemApprovalProps {
 
 const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   orderId = "ORD-502",
-  customer = "Adani solar",
-  orderDate = "12/07/2025",
-  totalValue = "₹33,79,419",
-  crdd = "09/10/2025",
-  salesPerson = "Sunil Kumar(40045)",
   requestedBy = "Mukesh M",
   quantity = "50",
   customerName = "Green Energy Pvt Ltd",
   productCode = "97756989",
   productName = "Hypersol",
-  oldQuantity = "100",
-  newQuantity = "75",
   lcNumber = "",
   lcAmount = "₹33,79,419",
   lcDate = "01/07/2025",
@@ -47,11 +40,66 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
    const { id: approvalId } = useParams<{ id: string }>();
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
+  const [soNumber,setSonumber] = useState('');
+  const [customer,setCustomer] = useState('');
+  const [orderDate,setOrderDate]= useState('');
+  const [totalValue,setTotalValue]= useState('');
+  const [masterOrderQuantity,setMasterOrderQuantity] = useState('');
+  const [expectedDeliveryDate,setExpectedDeliveryDate] = useState('');
+  const [opportunityId,setOpportunityId]= useState('');
+  const [salesPerson,setSalesPerson]= useState('');
+  const [materialCode,setMaterialCode]= useState('');
+  const [materialDescription, setMaterialDescription]= useState('');
+  const [wattPeak,setWattPeak]= useState('');
+  const [oldQuantity,setOldQuantity] =useState('');
+  const [newQuantity,setNewQuantity]= useState('');
+  const [pricePerWP,setPricePerWP]=useState('');
+  const [lineItemTotalValue,setlineItemTotalValue]=useState('');
+  const [crdd,setCrdd] = useState('');
   console.log('approvalId' ,approvalId);
+
   const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
 
-  const handleApprove = () => setStatus('Approved');
+const handleApprove = async () => {
+  setStatus("Approved");
+
+  if (!selectedApproval) return;
+
+  // Build payload for SAP
+  const payload = {
+    soNumber: selectedApproval.orderId,
+    materialCode: selectedApproval?.details?.subOrder?.products?.[0]?.code,
+    newQuantity: selectedApproval?.details?.subOrder?.products?.[0]?.quantity,
+    shipFrom: selectedApproval?.details?.delivery?.shipFrom || "1001",
+  };
+
+  console.log("Line Item Approval Payload:", payload);
+
+  try {
+    await updateStatus(
+      Number(approvalId),        // requestId
+      "APPROVED",                // status
+      payload,                   // lcDataFromClient (re-using param slot)
+      selectedApproval.orderId   // orderId
+    );
+  } catch (err) {
+    console.error("Approval update failed:", err);
+  }
+};
+
   const handleReject = () => setStatus('Rejected');
+
+  useEffect(() => {
+  if (approvalId) {
+    fetchApprovalById(approvalId); // fetch the approval from the store/backend
+  }
+}, [approvalId, fetchApprovalById]);
+
+function formatDate(dateString?: string) {
+  if (!dateString) return "";
+  const d = new Date(dateString);
+  return d.toLocaleDateString("en-GB"); // gives DD/MM/YYYY
+}
 
   useEffect(() => {
      console.log("selectedApproval changed:", selectedApproval);
@@ -59,11 +107,32 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
       console.log("Selected approval data:", selectedApproval); // <-- log the full object
       console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
       console.log('selectedApproval.details.orderId',selectedApproval.orderId);
+      setSonumber(selectedApproval.orderId || '');
+      setCustomer(selectedApproval.customer || '');
+      setOrderDate(formatDate((selectedApproval.details.subOrder.orderDate || '')));
+      setTotalValue(selectedApproval.details.subOrder.totalValue || '');
+      setMasterOrderQuantity(selectedApproval.details.masterOrder.quantity || '')
+      setExpectedDeliveryDate(formatDate(selectedApproval.details.subOrder?.requestedDeliveryDate));
+      setOpportunityId(selectedApproval?.details?.masterOrder?.opportunityId || '');
+       setSalesPerson(selectedApproval.salesPerson || '');
+       setMaterialCode(selectedApproval?.details?.subOrder?.products[0].code|| '');
+       setMaterialDescription(selectedApproval?.details?.subOrder?.products[0].name|| '');
+       setWattPeak(selectedApproval?.details?.subOrder?.products[0].wattPeak|| '');
+        setOldQuantity(selectedApproval?.details?.subOrder?.products[0].oldQuantity|| '');
+        setNewQuantity(selectedApproval?.details?.subOrder?.products[0].quantity|| '');
+         setPricePerWP(selectedApproval?.details?.subOrder?.products[0].pricePerWp|| '');
+         setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0].totalValue|| '');
+      setCrdd(formatDate(selectedApproval?.details?.masterOrder?.crdd || ''));
+      console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
+         
+
+
+
       }
 }, [selectedApproval]);
 
   return (
-    <div className="bg-[#EEEEEE] min-h-screen p-6">
+    <div className="bg-[#EEEEEE] min-h-screen p-6 flex flex-col gap-6">
       {/* Heading with Back Button */}
       <div className="mb-4 flex items-center space-x-3">
         <button
@@ -87,180 +156,11 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className="bg-white p-6 rounded-lg shadow-md">
-        {/* Master Order Details */}
-        <h2 className="text-[16px] font-semibold text-[#0080F7] mb-3 pb-2">
-          Master order Details
-        </h2>
-        
-        <div className="overflow-x-auto mb-6">
-          <table className="min-w-full border-collapse">
-            <thead>
-              <tr className="bg-gray-100">
-                <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Opportunity ID</th>
-                <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Customer</th>
-                <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Order date</th>
-                <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Total Value</th>
-                <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">CRDD</th>
-                <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Sales Person</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="border border-gray-300 px-4 py-2 text-sm">{approvalId}</td>
-                <td className="border border-gray-300 px-4 py-2 text-sm">{customer}</td>
-                <td className="border border-gray-300 px-4 py-2 text-sm">{orderDate}</td>
-                <td className="border border-gray-300 px-4 py-2 text-sm">{totalValue}</td>
-                <td className="border border-gray-300 px-4 py-2 text-sm">{crdd}</td>
-                <td className="border border-gray-300 px-4 py-2 text-sm">{salesPerson}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Order Details */}
-        <h2 className="text-[16px] font-semibold text-[#0080F7] mb-3 pb-2">
-          Order Details
-        </h2>
-        
-        <div className="flex flex-col mb-6">
-          <div className="flex mb-2">
-            <div className="w-1/2">
-              <p className="text-sm text-gray-600">Request ID</p>
-              <p className="text-sm text-gray-800">{approvalId}</p>
-            </div>
-            <div className="w-1/2">
-              <p className="text-sm text-gray-600">Order ID</p>
-              <p className="text-sm text-gray-800">{orderId}</p>
-            </div>
-          </div>
-          
-          <div className="overflow-x-auto mb-4">
-            <table className="min-w-full border-collapse">
-              <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600"></th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">K</th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Ne</th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Customer Name</th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Quantity(MW)</th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Requested by</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-gray-300 px-4 py-2 text-sm"></td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm"></td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm"></td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">{customerName}</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">{quantity}</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">{requestedBy}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Product Code */}
-        <h2 className="text-[16px] font-semibold text-[#0080F7] mb-3 pb-2">
-          Product Code
-        </h2>
-        
-        <div className="flex flex-col mb-6">
-          <div className="flex mb-2">
-            <div className="w-1/2">
-              <p className="text-sm text-gray-600">Product Name</p>
-              <p className="text-sm text-gray-800">{productName}</p>
-            </div>
-            <div className="w-1/4">
-              <p className="text-sm text-gray-600">Old Quantity</p>
-              <p className="text-sm text-gray-800">{oldQuantity}</p>
-            </div>
-            <div className="w-1/4">
-              <p className="text-sm text-gray-600">New Q</p>
-              <p className="text-sm text-gray-800">{newQuantity}</p>
-            </div>
-          </div>
-          
-          <div className="overflow-x-auto mb-4">
-            <table className="min-w-full border-collapse">
-              <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600"></th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">A</th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Price per watt peak</th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">Total (R)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">{productCode}</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">{productName}</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">32</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">₹552.00</td>
-                </tr>
-                <tr>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">97756089</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">Somera</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">25</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">₹431.25</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Payment Detail */}
-        <h2 className="text-[16px] font-semibold text-[#0080F7] mb-3 pb-2">
-          Payment Detail
-        </h2>
-        
-        <div className="flex flex-col mb-6">
-          <div className="flex mb-2">
-            <div className="w-1/2">
-              <p className="text-sm text-gray-600">LC Number</p>
-              <p className="text-sm text-gray-800">{lcNumber}</p>
-            </div>
-            <div className="w-1/2">
-              <p className="text-sm text-gray-600">LC Amount</p>
-              <p className="text-sm text-gray-800">{lcAmount}</p>
-            </div>
-          </div>
-          
-          <div className="overflow-x-auto mb-4">
-            <table className="min-w-full border-collapse">
-              <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600"></th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">LC Date:</th>
-                  <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-600">LC Expiry Date:</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-gray-300 px-4 py-2 text-sm"></td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">{lcDate}</td>
-                  <td className="border border-gray-300 px-4 py-2 text-sm">{lcExpiryDate}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Separator */}
-        <hr
-          className="my-15 border-0 mb-6"
-          style={{
-            borderTop: "1px dotted #D0D3D9",
-            borderImage:
-              "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1",
-          }}
-        />
-
-        {/* Status Indicator */}
-        <div className="flex items-center justify-between mb-6">
+    <div className="bg-white p-6 box-lg shadow-md">
+        {/* Order Details Heading with Status */}
+        <div className="flex items-center justify-between mb-3 pb-2">
           <h2 className="text-[16px] font-semibold text-[#0080F7]">
-            Approval Status
+            Sub order detail
           </h2>
           <span
             className={`text-sm font-medium px-3 py-1 rounded-full ${
@@ -275,20 +175,159 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
           </span>
         </div>
 
-        {/* Comment Section */}
-        <h2 className="text-lg font-semibold text-gray-700 mb-3 pb-2">
-          Comment
-        </h2>
-        <textarea
-          className="w-full p-3 color [#FCFCFC] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-          rows={3}
-          placeholder="Add your comments here"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-        ></textarea>
+        <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
+          <div className="pl-0 pr-6">
+           {/**
+            *  <p className="text-sm text-gray-600">Request ID</p>
+            <p className="text-sm text-gray-600">{approvalId}</p>
+            */}
+             <p className="text-sm text-gray-600">SO Number</p>
+             <p className="text-sm text-gray-600">{soNumber}</p>
 
-        {/* Action Buttons */}
-        <div className="flex justify-center space-x-4 mt-6">
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Customer</p>
+            <p className="text-sm text-gray-600">{customer}</p>
+          </div>
+
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Order Date</p>
+            <p className="text-sm text-gray-600">{orderDate}</p>
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Total Value</p>
+            <p className="text-sm text-gray-600">{totalValue}</p>
+          </div>
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Quantity</p>
+            <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Expected Delivery date</p>
+            <p className="text-sm text-gray-600">{expectedDeliveryDate}</p>
+          </div>
+        </div>
+
+        {/* Separator */}
+        <hr
+          className="my-5 border-0"
+          style={{
+            borderTop: "1px dotted #D0D3D9",
+            borderImage:
+              "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1",
+          }}
+        />
+
+         <h2 className="text-[16px] font-semibold text-[#7D7D7D]">
+            Master order detail
+          </h2>
+
+          <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
+          <div className="pl-0 pr-6">
+           {/**
+            *  <p className="text-sm text-gray-600">Request ID</p>
+            <p className="text-sm text-gray-600">{approvalId}</p>
+            */}
+             <p className="text-sm text-gray-600">Opportunity ID</p>
+              <p className="text-sm text-gray-600">{opportunityId}</p>
+
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Customer</p>
+            <p className="text-sm text-gray-600">{customer}</p>
+          </div>
+
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Sales Person</p>
+            <p className="text-sm text-gray-600">{salesPerson}</p>
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Total Value</p>
+            <p className="text-sm text-gray-600">{totalValue}</p>
+          </div>
+           <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">Quantity</p>
+            <p className="text-sm text-gray-600">{quantity}</p>
+          </div>
+          <div className="pl-4 pr-6">
+            <p className="text-sm text-gray-600">CRDD</p>
+            <p className="text-sm text-gray-600">{crdd}</p>
+          </div>
+        </div>
+
+        {/* Payment Information */}
+
+        {/* Separator */}
+      
+
+      </div>
+
+    <div className="bg-white p-6 rounded-lg shadow-md">
+  <table className="w-full border-collapse">
+    <thead>
+      <tr className="divide-x divide-gray-300">
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Code</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Description</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Watt Peak</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Quantity</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">New Quantity</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Price per watt peak</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Total (€)</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Reason for change</th>
+      </tr>
+    </thead>
+
+    <tbody className="divide-y divide-gray-200">
+      {selectedApproval?.details?.subOrder?.products?.map((product, index) => (
+        <tr key={index}>
+          <td className="py-2 px-3 text-center">{product.code}</td>
+          <td className="py-2 px-3 text-center">{product.name}</td>
+          <td className="py-2 px-3 text-center">{product.wattPeak}</td>
+          <td className="py-2 px-3 text-center">
+            {product.oldQuantity}
+            {(() => {
+              const oldQ = Number(product.oldQuantity) || 0;
+              const newQ = Number(product.quantity) || 0;
+              if (newQ < oldQ) {
+                return (
+                  <span className="ml-2 text-red-600 text-sm font-medium">
+                    (- {oldQ - newQ})
+                  </span>
+                );
+              }
+              if (newQ > oldQ) {
+                return (
+                  <span className="ml-2 text-[#3CB13B] text-sm font-medium">
+                    (+ {newQ - oldQ})
+                  </span>
+                );
+              }
+              return null;
+            })()}
+          </td>
+          <td className="py-2 px-3 text-center">{product.quantity}</td>
+          <td className="py-2 px-3 text-center">{product.pricePerWp}</td>
+          <td className="py-2 px-3 text-center">{product.totalValue}</td>
+          <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
+        </tr>
+      ))}
+
+      {/* Grand Total Row */}
+      <tr className="font-semibold bg-gray-50">
+        <td colSpan={6} className="py-3 px-3 text-right">Grand Total (₹)</td>
+        <td colSpan={2} className="py-3 px-3 text-center">
+          {selectedApproval?.details?.subOrder?.products?.reduce(
+            (sum, item) => sum + (Number(item.totalValue) || 0),
+            0
+          )}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+
+         <div className="flex justify-center space-x-4 mt-6">
           <button
             onClick={handleReject}
             className="w-[200px] px-6 py-2 bg-[#777777] text-[#FFFFFF] font-medium rounded-md hover:bg-[#666666] focus:outline-none focus:ring-2"
@@ -302,7 +341,6 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
             Approve
           </button>
         </div>
-      </div>
     </div>
   );
 };

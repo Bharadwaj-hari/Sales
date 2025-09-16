@@ -50,7 +50,7 @@ async createApproval(dto: CreateApprovalDto) {
   const approval = this.approvalRepo.create({
     ...dto,
     requestedBy: dto.requestedBy
-      ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
+? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
       : undefined,
   });
 
@@ -61,27 +61,26 @@ if (dto.orderSplitId) {
   });
 
   // ✅ Only fallback to document if frontend didn’t send extractedData
+  if (dto.details) {
+  approval.details = {
+    ...(dto.details || {}), // take everything sent from frontend
+    subOrder: {
+      ...(dto.details.subOrder || {}),
+      products: dto.details.subOrder?.products || [],
+    },
+  };
+
+  // If backend finds extractedData, only inject it if frontend didn’t already send it
   if (
-    (!dto.details?.extractedData ||
+    (!dto.details.extractedData ||
       Object.keys(dto.details.extractedData).length === 0) &&
     docs.length > 0
   ) {
     const latestDoc = docs[0];
-    approval.details = {
-      ...(approval.details || {}),
-      extractedData: latestDoc.extractedData || {},
-    };
+    approval.details.extractedData = latestDoc.extractedData || {};
   }
+}
 
-    if (dto.details?.subOrder?.products) {
-    approval.details = {
-      ...(approval.details || {}),
-      subOrder: {
-        ...dto.details.subOrder,
-        products: dto.details.subOrder.products,
-      },
-    };
-  }
 }
 
 
@@ -113,53 +112,86 @@ async getApprovalsForOrder(orderSplitId: string) {
 }
 
 // approval.service.ts
+// approval.service.ts
+
 async updateStatus(
   requestId: number,
   status: 'APPROVED' | 'REJECTED',
-  lcDataFromClient?: Partial<LCData>, // Partial makes it optional from client
+  payloadFromClient?: any,
   orderId?: string
 ) {
+  console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
+
+  // 1️⃣ Update status in DB
   await this.approvalRepo.update({ requestId }, { status });
   const approval = await this.approvalRepo.findOne({ where: { requestId } });
 
   if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
 
+  console.log('Fetched approval from DB:', approval);
+
+  // 2️⃣ Normalize requestType
+  const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
+  console.log('Normalized requestType:', requestType);
+
   try {
-
-    const salesOrder = (approval as any).salesOrderId;
-
-
-    // Build lcData with defaults for all required fields
-    const lcData: LCData = {
-      Lc_Number: lcDataFromClient?.Lc_Number || (approval as any).lcNumber || '',
-      Lc_Amount: lcDataFromClient?.Lc_Amount || (approval as any).lcAmount?.toString() || '0',
-      Lc_currency: lcDataFromClient?.Lc_currency || (approval as any).lcCurrency || 'USD',
-      Lc_expiry: lcDataFromClient?.Lc_expiry || (approval as any).lcExpiry || new Date().toISOString().split('T')[0],
-    };
-
-    console.log("Updating SAP SO:", orderId, "with LC Data:", lcData);
-
-
     if (status === 'APPROVED') {
-      const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
-      console.log('SAP Update Response:', sapResponse);
+      // Map of handlers by requestType
+      const handlers: Record<string, () => Promise<void>> = {
+        PAYMENT: async () => {
+         const details = approval.details || {};
+const extracted = details.extractedData || {};
+
+const lcData: LCData = {
+  Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
+  Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
+  Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'USD',
+  Lc_expiry: payloadFromClient?.Lc_expiry || extracted.lcExpiry || new Date().toISOString().split('T')[0],
+};
+
+          console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
+          const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
+          console.log('SAP Update Response:', sapResponse);
+        },
+
+        LINE_ITEM: async () => {
+          const products = approval.details?.subOrder?.products || [];
+          console.log('Handling LINE_ITEM approval. Products:', products);
+          for (const product of products) {
+            await addLineItemsSoNumber({
+              soNumber: approval.orderId,
+              material: product.material,
+              requestedQuantity: product.requestedQuantity,
+              shipFrom: product.shipFrom || '1001',
+            });
+          }
+        },
+
+        PRICE_CHANGE: async () => {
+          console.log('Handling PRICE_CHANGE approval. Payload:', payloadFromClient);
+          // TODO: add SAP integration for price change here
+        },
+      };
+
+      // Execute the handler if it exists
+      if (handlers[requestType]) {
+        await handlers[requestType]();
+      } else {
+        console.log(`No handler defined for requestType: ${approval.requestType}`);
+      }
     } else {
       console.log(`Skipping SAP update since status is ${status}`);
     }
   } catch (err) {
     console.error('Error sending update to SAP:', err);
-    throw new InternalServerErrorException('Failed to update SAP Sales Order LC');
+    throw new InternalServerErrorException('Failed to update SAP');
   }
 
   return approval;
 }
 
 
-async lineItemApprovals(dto:any){
-     let data=await addLineItemsSoNumber('10001710');
-     console.log(data);
-     return data;
-}
+
 
 
 async getAllApprovals({
@@ -218,8 +250,6 @@ async getAllApprovals({
     salesPerson: order?.salesPerson || null,
   };
 });
-
-console.log('approvals',approvals);
  return { approvals: formattedApprovals, count };
 }
 

@@ -98,7 +98,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
             "Material": v.Material ||"202040703950",
             "RequestedQuantity": v.RequestedQuantity||"2",
             "RequestedQuantityUnit": "EA",
-            "ProductionPlant": "1001",
+            "ProductionPlant": payload.plant,
             "to_PricingElement": [
                 {
                     "ConditionType": product?.Condition_Type ||"ZEWP",

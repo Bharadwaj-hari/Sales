@@ -55,18 +55,57 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
     }
   },
 
- updateStatus: async (id, status, lcData, orderId) => {
+  updateStatus: async (id, status, extraPayload?, orderId?) => {
   set({ loading: true });
+
   try {
+    const { selectedApproval } = get();
+
+    if (!selectedApproval) throw new Error("No selected approval found");
+
+    // Determine the payload based on requestType
+    let payloadToSend: any = undefined;
+
+    switch (selectedApproval.requestType) {
+      case "PAYMENT":
+        payloadToSend = {
+          Lc_Number: extraPayload?.Lc_Number || selectedApproval.lcNumber || '',
+          Lc_Amount: extraPayload?.Lc_Amount || selectedApproval.lcAmount?.toString() || '0',
+          Lc_currency: extraPayload?.Lc_currency || selectedApproval.lcCurrency || 'USD',
+          Lc_expiry: extraPayload?.Lc_expiry || selectedApproval.lcExpiry || new Date().toISOString().split('T')[0],
+        };
+        break;
+
+      case "LINE_ITEM":
+        payloadToSend = {
+          soNumber: extraPayload?.soNumber || selectedApproval.orderId,
+          material: extraPayload?.materialCode || selectedApproval?.details?.subOrder?.products?.[0]?.code,
+          requestedQuantity: extraPayload?.newQuantity || selectedApproval?.details?.subOrder?.products?.[0]?.quantity,
+          shipFrom: extraPayload?.shipFrom || selectedApproval?.details?.delivery?.shipFrom || '1001',
+        };
+        break;
+
+      case "PRICE_CHANGE":
+        payloadToSend = {
+          soNumber: extraPayload?.soNumber || selectedApproval.orderId,
+          productCode: extraPayload?.productCode || selectedApproval?.details?.subOrder?.products?.[0]?.code,
+          newPrice: extraPayload?.newPrice || selectedApproval?.details?.subOrder?.products?.[0]?.pricePerWp,
+        };
+        break;
+
+      default:
+        payloadToSend = extraPayload; // fallback
+    }
+
+    // Send request to backend
     const updated = await approvalService.updateApprovalStatus(
       id,
       status,
-      lcData,
-      orderId
+      payloadToSend,
+      orderId || selectedApproval.orderId
     );
 
-    console.log("Updated approval:", updated);
-
+    // Update the store locally
     const { approvals } = get();
     const updatedApprovals = approvals.map((a) =>
       a.id === id ? { ...a, status: updated.status } : a

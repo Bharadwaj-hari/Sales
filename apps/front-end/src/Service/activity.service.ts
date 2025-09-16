@@ -31,14 +31,14 @@ const ActivityService = {
     const response = await api.get<Activity[]>(
       ACTIVITY_API_ENDPOINTS.GET_ACTIVITIES
     );
-    return response.data;
+    return response;
   },
 
   async getActivitiesByRelation(relationId: string): Promise<Activity[]> {
     const response = await api.get<Activity[]>(
       ACTIVITY_API_ENDPOINTS.GET_ACTIVITIES_BY_RELATION(relationId)
     );
-    return response.data;
+    return response;
   },
 };
 

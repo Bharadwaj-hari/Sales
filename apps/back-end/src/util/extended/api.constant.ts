@@ -5,6 +5,10 @@ const BASE_URLS ={
     SALES:process.env.SAP_API
     
 }
+import { Get } from '@nestjs/common'
+import dotenv from 'dotenv'
+dotenv.config()
+const SAP_BASE_URL = process.env.SAP_API
 
 export const API_ROUTES = {
 
@@ -43,7 +47,20 @@ export const API_ROUTES = {
     },
     GET_MATERIAL_PRICE_INFO:{
         GET_PRICE:'https://vslo2cmaterialpricing-5rknzqggma-el.a.run.app/'
+    },
+    GET_CREDIT_BALANCE:{
+        GET_BALANCE:'/sap/opu/odata/sap/ZODATA_LEDGER_SRV/LedgerSet?'
     }
+,
+    DO_CREATE:"/sap/opu/odata/sap/ZODATA_DELV_ORD_SRV/DeliverySet",
+
+
+     DO: {
+      
+        CREATE_DO: `${SAP_BASE_URL}/sap/opu/odata/sap/ZODATA_DELV_ORD_SRV/DeliverySet`,
+        GET_DO: (soNumber: string) => `${SAP_BASE_URL}/sap/opu/odata/sap/API_OUTBOUND_DELIVERY_SRV;v=2/A_OutbDeliveryItem?$filter=ReferenceSDDocument eq '${soNumber}'&$format=json`,
+    },
+    
 
     
 
