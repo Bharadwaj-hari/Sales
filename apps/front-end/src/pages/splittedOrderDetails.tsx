@@ -234,6 +234,8 @@ console.log('activities',activities);
     loadApprovals();
   }, []);
 
+
+
   useEffect(() => {
     // log subOrder for quick reference
     console.log(
@@ -281,7 +283,7 @@ console.log('activities',activities);
   }, [extractedData]);
 
 
-
+  
 
 
 
@@ -430,6 +432,34 @@ console.log('activities',activities);
       console.error("Save error:", error);
     }
   };
+
+
+  const handleExceptionApporval = async () => {
+
+     
+    const payload = {
+      orderSplitId,
+      requestType: "EXCEPTION",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: {
+         ...subOrderData
+      },
+    };
+
+     try {
+      await sendApprovalRequest(payload);
+      setApprovalRequested(true);
+      toast.success("Approval request sent successfully!");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
+    }
+
+
+  }
 
 const handleCreateDispatchOrder = () => {
 console.log("order id")
@@ -1445,6 +1475,7 @@ createDo(subOrderData.subOrder.id, selected);
     </button>
 
     <button
+    onClick={handleExceptionApporval}
       className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
     >
       Send for Exception Approval
