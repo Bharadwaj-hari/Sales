@@ -68,32 +68,7 @@ interface OrderSplitModalProps {
   };
 }
 
-interface MaterialItem {
-  materialCode: string;
-  quantity: number;
-  pricePerWp: number;
-  totalValue: number;
-  description?: string;
-}
-
-interface PaymentTerm {
-  Payment_Terms: string;
-  Payment_Terms_Explanation: string;
-}
-
-interface AdditionalDetails {
-  requestedDeliveryDate: string;
-  shippingCondition: string;
-  completeDeliveryIsDefined: boolean;
-  incotermsClassification: string;
-  priceListType: string;
-  salesGroup: string;
-  salesOffice: string;
-  sdDocumentReason: string;
-}
-
-
-const PlantCode=[
+export const PlantCode=[
   {
     "Plant": "1001",
     "Name": "Falta Manufacturing Unit"
@@ -119,6 +94,33 @@ const PlantCode=[
     "Name": "FALTA ODM 8 UNIT"
   }
 ]
+
+interface MaterialItem {
+  materialCode: string;
+  quantity: number;
+  pricePerWp: number;
+  totalValue: number;
+  description?: string;
+}
+
+interface PaymentTerm {
+  Payment_Terms: string;
+  Payment_Terms_Explanation: string;
+}
+
+interface AdditionalDetails {
+  requestedDeliveryDate: string;
+  shippingCondition: string;
+  completeDeliveryIsDefined: boolean;
+  incotermsClassification: string;
+  priceListType: string;
+  salesGroup: string;
+  salesOffice: string;
+  sdDocumentReason: string;
+}
+
+
+
 
 //
 const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
@@ -205,7 +207,26 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
      console.log('newMaterials',originalMaterials);
     setMaterialItems(materials);
   }, [originalMaterials]);
+const handlePaymentTermSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setPaymentTermSearch(value);
+    
+    // If input is empty, clear the filtered terms
+    if (!value.trim()) {
+      setFilteredPaymentTerms([]);
+      return;
+    }
+    
+    // Trigger debounced search
+    debouncedPaymentTermSearch(value);
+  };
 
+  // Handle payment term selection
+  // const handlePaymentTermSelect = (term: PaymentTerm) => {
+  //   setFormData(prev => ({ ...prev, paymentTerm: term.Payment_Terms }));
+  //   setPaymentTermSearch(`${term.Payment_Terms} - ${term.Payment_Terms_Explanation}`);
+  //   setShowPaymentTermsDropdown(false);
+  // };
   // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -468,26 +489,44 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 ))}
               </select>
             </div>
-            <div className="relative" ref={paymentTermsRef}>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Payment Term
-              </label>
-              <select
-                name="paymentTerm"
-                value={formData.paymentTerm}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                required
-                disabled={isLoading}
-              >
-                <option value="">- Select -</option>
-                {accountInfo.paymentTerms.map((term) => (
-                  <option key={term.value} value={term.value}>
-                    {term.label}
-                  </option>
-                ))}
-              </select>
+        <div className="relative" ref={paymentTermsRef}>
+          <label className="block text-sm font-semibold text-gray-700 mb-1">
+            Payment Term
+          </label>
+          <input
+            type="text"
+            value={paymentTermSearch}
+            onChange={handlePaymentTermSearchChange}
+            onFocus={() => setShowPaymentTermsDropdown(true)}
+            placeholder="Search payment terms..."
+            className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            disabled={isLoading}
+          />
+          
+          {/* Payment Terms Dropdown */}
+          {showPaymentTermsDropdown && (
+            <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+              {isLoadingPaymentTerms ? (
+                <div className="p-2 text-center text-gray-500">Loading...</div>
+              ) : filteredPaymentTerms.length === 0 ? (
+                <div className="p-2 text-center text-gray-500">
+                  {paymentTermSearch ? 'No payment terms found' : 'Start typing to search payment terms'}
                 </div>
+              ) : (
+                filteredPaymentTerms.map((term, index) => (
+                  <div
+                    key={index}
+                    className="p-2 cursor-pointer hover:bg-gray-100"
+                    onClick={() => handlePaymentTermSelect(term)}
+                  >
+                    <div className="font-medium">{term.Payment_Terms}</div>
+                    <div className="text-sm text-gray-600">{term.Payment_Terms_Explanation}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
               
 
           </div>
