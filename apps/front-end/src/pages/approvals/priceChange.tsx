@@ -75,35 +75,32 @@ function formatDate(dateString?: string) {
   return d.toLocaleDateString("en-GB"); // gives DD/MM/YYYY
 }
 
-  useEffect(() => {
-     console.log("selectedApproval changed:", selectedApproval);
-    if (selectedApproval) {
-      console.log("Selected approval data:", selectedApproval); // <-- log the full object
-      console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
-      console.log('selectedApproval.details.orderId',selectedApproval.orderId);
-      setSonumber(selectedApproval.orderId || '');
-      setCustomer(selectedApproval.customer || '');
-      setOrderDate(formatDate((selectedApproval.details.subOrder.orderDate || '')));
-      setTotalValue(selectedApproval.details.subOrder.totalValue || '');
-      setMasterOrderQuantity(selectedApproval.details.masterOrder.quantity || '')
-      setExpectedDeliveryDate(formatDate(selectedApproval.details.subOrder?.requestedDeliveryDate));
-      setOpportunityId(selectedApproval?.details?.masterOrder?.opportunityId || '');
-       setSalesPerson(selectedApproval.salesPerson || '');
-       setMaterialCode(selectedApproval?.details?.subOrder?.products[0].code|| '');
-       setMaterialDescription(selectedApproval?.details?.subOrder?.products[0].name|| '');
-       setWattPeak(selectedApproval?.details?.subOrder?.products[0].wattPeak|| '');
-        setOldQuantity(selectedApproval?.details?.subOrder?.products[0].oldQuantity|| '');
-        setNewQuantity(selectedApproval?.details?.subOrder?.products[0].quantity|| '');
-         setPricePerWP(selectedApproval?.details?.subOrder?.products[0].pricePerWp|| '');
-         setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0].totalValue|| '');
-      setCrdd(formatDate(selectedApproval?.details?.masterOrder?.crdd || ''));
-      console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
-         
-
-
-
-      }
-}, [selectedApproval]);
+    useEffect(() => {
+       console.log("selectedApproval changed:", selectedApproval);
+      if (selectedApproval) {
+        console.log("Selected approval data:", selectedApproval); // <-- log the full object
+        console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
+        console.log('selectedApproval.details.orderId',selectedApproval.orderId);
+        setSonumber(selectedApproval.orderId || '');
+        setCustomer(selectedApproval.customer || '');
+        setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
+        setTotalValue(selectedApproval.details.totalValue || '');
+        setMasterOrderQuantity(selectedApproval.details.quantity || '')
+        setExpectedDeliveryDate(selectedApproval.requestedDate);
+        setOpportunityId(selectedApproval?.details.opportunityId || '');
+         setSalesPerson(selectedApproval.salesPerson || '');
+         setMaterialCode(selectedApproval?.details?.subOrder?.products[0]?.code|| '');
+         setMaterialDescription(selectedApproval?.details?.subOrder?.products[0]?.name|| '');
+         setWattPeak(selectedApproval?.details?.subOrder?.products[0]?.wattPeak|| '');
+          setOldQuantity(selectedApproval?.details?.subOrder?.products[0]?.oldQuantity|| '');
+          setNewQuantity(selectedApproval?.details?.subOrder?.products[0]?.quantity|| '');
+           setPricePerWP(selectedApproval?.details?.subOrder?.products[0]?.pricePerWp|| '');
+           setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0]?.totalValue|| '');
+        setCrdd(formatDate(selectedApproval?.details?.crdd || ''));
+        console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
+          
+        }
+  }, [selectedApproval]);
 
   return (
     <div className="bg-[#EEEEEE] min-h-screen p-6 flex flex-col gap-6">
@@ -242,60 +239,36 @@ function formatDate(dateString?: string) {
       <tr className="divide-x divide-gray-300">
         <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Code</th>
         <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Description</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Watt Peak</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Quantity</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">New Quantity</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Price per watt peak</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Total (€)</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Quantity</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Price</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">New Price</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Total (₹)</th>
+        <th className="px-4 py-2 text-sm text-gray-600 text-center">New Total (₹)</th>
+         <th className="px-4 py-2 text-sm text-gray-600 text-center">Difference</th>
         <th className="px-4 py-2 text-sm text-gray-600 text-center">Reason for change</th>
       </tr>
     </thead>
 
     <tbody className="divide-y divide-gray-200">
-      {selectedApproval?.details?.subOrder?.products?.map((product, index) => (
+      {selectedApproval?.details?.changedProducts?.map((product, index) => (
         <tr key={index}>
-          <td className="py-2 px-3 text-center">{product.code}</td>
-          <td className="py-2 px-3 text-center">{product.name}</td>
-          <td className="py-2 px-3 text-center">{product.wattPeak}</td>
-          <td className="py-2 px-3 text-center">
-            {product.oldQuantity}
-            {(() => {
-              const oldQ = Number(product.oldQuantity) || 0;
-              const newQ = Number(product.quantity) || 0;
-              if (newQ < oldQ) {
-                return (
-                  <span className="ml-2 text-red-600 text-sm font-medium">
-                    (- {oldQ - newQ})
-                  </span>
-                );
-              }
-              if (newQ > oldQ) {
-                return (
-                  <span className="ml-2 text-[#3CB13B] text-sm font-medium">
-                    (+ {newQ - oldQ})
-                  </span>
-                );
-              }
-              return null;
-            })()}
-          </td>
-          <td className="py-2 px-3 text-center">{product.quantity}</td>
-          <td className="py-2 px-3 text-center">{product.pricePerWp}</td>
-          <td className="py-2 px-3 text-center">{product.totalValue}</td>
+          <td className="py-2 px-3 text-center">{product.materialCode}</td>
+          <td className="py-2 px-3 text-center">{product.materialDescription}</td>
+          <td className="py-2 px-3 text-center">{product.oldQuantity}</td>
+          <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
+          <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
+          <td className="py-2 px-3 text-center">₹{product.oldQuantity * product.oldPricePerWp}</td>
+          <td className="py-2 px-3 text-center">₹{product.oldQuantity * product.pricePerWp}</td>
+          <td className="py-2 px-3 text-center font-semibold">
+  ₹{Math.abs((product.oldQuantity * product.pricePerWp) - (product.oldQuantity * product.oldPricePerWp))}
+</td>
+
           <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
         </tr>
       ))}
 
       {/* Grand Total Row */}
-      <tr className="font-semibold bg-gray-50">
-        <td colSpan={6} className="py-3 px-3 text-right">Grand Total (₹)</td>
-        <td colSpan={2} className="py-3 px-3 text-center">
-          {selectedApproval?.details?.subOrder?.products?.reduce(
-            (sum, item) => sum + (Number(item.totalValue) || 0),
-            0
-          )}
-        </td>
-      </tr>
+
     </tbody>
   </table>
 </div>
