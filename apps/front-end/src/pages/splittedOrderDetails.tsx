@@ -9,6 +9,8 @@ import { useSalesStore } from "../store/sales.store";
 import { ContactsOutlined } from "@mui/icons-material";
 import SalesTable from "./Orderlist";
 import { useActivityStore } from "../store/activity.store";
+import ShipmentDropdown from "./modals/shippment.modal";
+import { createDo } from "Service/sales.service";
 
 interface Product {
   code: string;
@@ -156,12 +158,20 @@ export default function SubOrderFullDetails() {
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const { activities, fetchActivities, addActivity, loading } = useActivityStore();
   const [comment, setComment] = useState("");
+
+const [selected, setSelected] = useState<string>("");
+
+ const [showModal, setShowModal] = useState(false);
+
+  const navigate = useNavigate()
+
   const [editingPriceIndex, setEditingPriceIndex] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
   const [pricePerWp, setPricePerWp] = useState(false);
   const [editingLineItemIndex, setEditingLineItemIndex] = useState<number | null>(null);
 
-  const navigate = useNavigate();
+  
+
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
@@ -464,6 +474,71 @@ export default function SubOrderFullDetails() {
       console.error("Save error:", error);
     }
   };
+
+
+const handleCreateDispatchOrder = () => {
+console.log("order id")
+createDo(subOrderData.subOrder.id, selected);
+  
+} 
+
+
+// handleCreateDispatchOrder
+  const handleSendRequestForApproval = async () => {
+    if (isEditingExtracted) {
+      handleExtractedSave();
+    }
+
+    if (!orderSplitId || !user?.id || !subOrderData) {
+      toast.error("Missing order or user information");
+      return;
+    }
+
+    // Construct payload with required + edited extracted data
+    // find the splitOrder matching the orderSplitId
+    const currentSplitOrder = selectedOrder.splitOrders.find(
+      (so) => so.id === orderSplitId
+    );
+
+    const payload = {
+      orderSplitId,
+      requestType: "PAYMENT",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: {
+        subOrder: {
+          customer: subOrderData.subOrder.customer,
+          orderDate: subOrderData.subOrder.orderDate,
+          totalValue: subOrderData.subOrder.totalValue,
+          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+          expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
+        },
+        masterOrder: {
+          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+          customer: subOrderData.masterOrder.customer,
+          salesPerson: currentSplitOrder?.salesPerson || "N/A", // ✅ use salesperson from splitOrder
+          totalValue: subOrderData.masterOrder.totalValue,
+          quantity: subOrderData.masterOrder.quantity,
+          crdd: subOrderData.masterOrder.orderDate,
+        },
+        extractedData: editExtractedData || extractedData, // 🔹 include edited extracted data
+      },
+    };
+
+
+    try {
+      await sendApprovalRequest(payload);
+      setApprovalRequested(true);
+      toast.success("Approval request sent successfully!");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
+    }
+  };
+
+
 
   const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
     setEditData(prev => {
@@ -910,7 +985,7 @@ export default function SubOrderFullDetails() {
   if (!subOrderData) {
     return <div className="p-6">No suborder data available</div>;
   }
-
+ 
   return (
     <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
       <div className="bg-white p-4 shadow-sm rounded-md">
@@ -918,7 +993,7 @@ export default function SubOrderFullDetails() {
           currentStep={1}
           steps={[
             { title: "Order Placed" },
-            { title: "In Production" },
+            { title: "Order Approval" },
             { title: "Sub Orders Created" },
             { title: "Dispatch" },
             { title: "Shipped" },
@@ -1650,19 +1725,41 @@ export default function SubOrderFullDetails() {
         </div>
       </div>
 
-      <div className="flex flex-col items-end mt-4 gap-2">
-        <button
-          onClick={handleSendAllApprovals}
-          className="px-4 py-2 bg-[#0080F7] text-white rounded hover:bg-blue-700"
-        >
-          Send for Approval
-        </button>
-        <button
-          className="px-4 py-2 bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
-        >
-          Send for Exception Approval
-        </button>
-      </div>
+<div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
+
+   <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
+  <button
+    onClick={handleCreateDispatchOrder}
+    className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
+  >
+    Create Dispatch Order
+  </button>
+  {/* Left side buttons (now on right too) */}
+  <div className="flex flex-col gap-2">
+    <button
+      onClick={handleSendAllApprovals}
+      className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
+    >
+      Send for Approval
+    </button>
+
+    <button
+      className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+    >
+      Send for Exception Approval
+    </button>
+  </div>
+
+  {/* Right side button */}
+  
+</div>
+
+
+
+      
+        
+      
+
     </div>
   );
 }

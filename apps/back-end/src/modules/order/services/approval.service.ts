@@ -1,4 +1,4 @@
-import { Injectable ,  NotFoundException,InternalServerErrorException,} from '@nestjs/common';
+import { Injectable, NotFoundException, InternalServerErrorException, } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Approval } from '../entity/approval.entity';
@@ -6,9 +6,10 @@ import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Document } from '../entity/document.entity';
 import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
 import { addLineItemsSoNumber } from 'src/util/extended/SalesOrder/api.addLineItems';
+import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 
 export interface ApprovalResponse {
-  id:number;
+  id: number;
   orderId: string;
   customer: string;
   orderAmount: string;
@@ -27,9 +28,9 @@ export interface ApprovalResponse {
   validTo?: string;
   paymentDate?: string;
   paymentDownloadUrl?: string; // For downloading uploaded file
-   details?: any;
-   extractedData?:any;
-   salesPerson?: string | null;
+  details?: any;
+  extractedData?: any;
+  salesPerson?: string | null;
 }
 
 interface LCData {
@@ -44,284 +45,291 @@ export class ApprovalService {
   constructor(
     @InjectRepository(Approval)
     private approvalRepo: Repository<Approval>,
-  ) {}
+  ) { }
 
-async createApproval(dto: CreateApprovalDto) {
-  const approval = this.approvalRepo.create({
-    ...dto,
-    requestedBy: dto.requestedBy
-? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
-      : undefined,
-  });
+  async createApproval(dto: CreateApprovalDto) {
+    const approval = this.approvalRepo.create({
+      ...dto,
+      requestedBy: dto.requestedBy
+        ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
+        : undefined,
+    });
 
-if (dto.orderSplitId) {
-  const docs = await this.approvalRepo.manager.find(Document, {
-    where: { orderSplit: { id: dto.orderSplitId } },
-    order: { uploadedAt: 'DESC' },
-  });
+    if (dto.orderSplitId) {
+      const docs = await this.approvalRepo.manager.find(Document, {
+        where: { orderSplit: { id: dto.orderSplitId } },
+        order: { uploadedAt: 'DESC' },
+      });
 
-  // ✅ Only fallback to document if frontend didn’t send extractedData
-  if (dto.details) {
-  approval.details = {
-    ...(dto.details || {}), // take everything sent from frontend
-    subOrder: {
-      ...(dto.details.subOrder || {}),
-      products: dto.details.subOrder?.products || [],
-    },
-  };
+      // ✅ Only fallback to document if frontend didn’t send extractedData
+      if (dto.details) {
+        approval.details = {
+          ...(dto.details || {}), // take everything sent from frontend
+          subOrder: {
+            ...(dto.details.subOrder || {}),
+            products: dto.details.subOrder?.products || [],
+          },
+        };
 
-  // If backend finds extractedData, only inject it if frontend didn’t already send it
-  if (
-    (!dto.details.extractedData ||
-      Object.keys(dto.details.extractedData).length === 0) &&
-    docs.length > 0
-  ) {
-    const latestDoc = docs[0];
-    approval.details.extractedData = latestDoc.extractedData || {};
+        // If backend finds extractedData, only inject it if frontend didn’t already send it
+        if (
+          (!dto.details.extractedData ||
+            Object.keys(dto.details.extractedData).length === 0) &&
+          docs.length > 0
+        ) {
+          const latestDoc = docs[0];
+          approval.details.extractedData = latestDoc.extractedData || {};
+        }
+      }
+
+    }
+
+
+    return this.approvalRepo.save(approval);
   }
-}
-
-}
-
-
-  return this.approvalRepo.save(approval);
-}
 
 
   // approval.service.ts
-async getApprovalsForOrder(orderSplitId: string) {
-  const approvals = await this.approvalRepo.find({
-    where: { orderSplitId },
-    order: { requestedDate: 'DESC' },
-    relations: ['requestedBy'],
-  });
+  async getApprovalsForOrder(orderSplitId: string) {
+    const approvals = await this.approvalRepo.find({
+      where: { orderSplitId },
+      order: { requestedDate: 'DESC' },
+      relations: ['requestedBy'],
+    });
 
-  console.log('approvals',approvals)
-  return approvals.map((approval) => ({
-    id: approval.displayCode,   // ✅ return displayCode instead of requestId
-    orderId: approval.orderId,
-    orderAmount: approval.orderAmount,
-    customer: approval.customer,
-    requestType: approval.requestType,
-    requestedBy: approval.requestedBy?.email || '',
-    requestedDate: approval.requestedDate,
-    status: approval.status,
-    details: approval.details,
-    orderSplitId: approval.orderSplitId,
-  }));
-}
-
-// approval.service.ts
-// approval.service.ts
-
-async updateStatus(
-  requestId: number,
-  status: 'APPROVED' | 'REJECTED',
-  payloadFromClient?: any,
-  orderId?: string
-) {
-  console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
-
-  // 1️⃣ Update status in DB
-  await this.approvalRepo.update({ requestId }, { status });
-  const approval = await this.approvalRepo.findOne({ where: { requestId } });
-
-  if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
-
-  console.log('Fetched approval from DB:', approval);
-
-  // 2️⃣ Normalize requestType
-  const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
-  console.log('Normalized requestType:', requestType);
-
-  try {
-    if (status === 'APPROVED') {
-      // Map of handlers by requestType
-      const handlers: Record<string, () => Promise<void>> = {
-        PAYMENT: async () => {
-         const details = approval.details || {};
-const extracted = details.extractedData || {};
-
-const lcData: LCData = {
-  Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
-  Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
-  Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'USD',
-  Lc_expiry: payloadFromClient?.Lc_expiry || extracted.lcExpiry || new Date().toISOString().split('T')[0],
-};
-
-          console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
-          const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
-          console.log('SAP Update Response:', sapResponse);
-        },
-
-        LINE_ITEM: async () => {
-          const products = approval.details?.subOrder?.products || [];
-          console.log('Handling LINE_ITEM approval. Products:', products);
-          for (const product of products) {
-            await addLineItemsSoNumber({
-              soNumber: approval.orderId,
-              material: product.material,
-              requestedQuantity: product.requestedQuantity,
-              shipFrom: product.shipFrom || '1001',
-            });
-          }
-        },
-
-        PRICE_CHANGE: async () => {
-          console.log('Handling PRICE_CHANGE approval. Payload:', payloadFromClient);
-          // TODO: add SAP integration for price change here
-        },
-      };
-
-      // Execute the handler if it exists
-      if (handlers[requestType]) {
-        await handlers[requestType]();
-      } else {
-        console.log(`No handler defined for requestType: ${approval.requestType}`);
-      }
-    } else {
-      console.log(`Skipping SAP update since status is ${status}`);
-    }
-  } catch (err) {
-    console.error('Error sending update to SAP:', err);
-    throw new InternalServerErrorException('Failed to update SAP');
+    console.log('approvals', approvals)
+    return approvals.map((approval) => ({
+      id: approval.displayCode,   // ✅ return displayCode instead of requestId
+      orderId: approval.orderId,
+      orderAmount: approval.orderAmount,
+      customer: approval.customer,
+      requestType: approval.requestType,
+      requestedBy: approval.requestedBy?.email || '',
+      requestedDate: approval.requestedDate,
+      status: approval.status,
+      details: approval.details,
+      orderSplitId: approval.orderSplitId,
+    }));
   }
 
-  return approval;
-}
+  // approval.service.ts
+  // approval.service.ts
+
+  async updateStatus(
+    requestId: number,
+    status: 'APPROVED' | 'REJECTED',
+    payloadFromClient?: any,
+    orderId?: string
+  ) {
+    console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
+
+    // 1️⃣ Update status in DB
+    await this.approvalRepo.update({ requestId }, { status });
+    const approval = await this.approvalRepo.findOne({ where: { requestId } });
+
+    if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
+
+    console.log('Fetched approval from DB:', approval);
+
+    // 2️⃣ Normalize requestType
+    const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
+    console.log('Normalized requestType:', requestType);
+
+    try {
+      if (status === 'APPROVED') {
+        // Map of handlers by requestType
+        const handlers: Record<string, () => Promise<void>> = {
+          PAYMENT: async () => {
+            const details = approval.details || {};
+            const extracted = details.extractedData || {};
+
+            const lcData: LCData = {
+              Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
+              Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
+              Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'USD',
+              Lc_expiry: payloadFromClient?.Lc_expiry || extracted.lcExpiry || new Date().toISOString().split('T')[0],
+            };   
+
+
+
+            
+            updateSoDetailsR2R3(orderId, 'X');
+
+            
+
+            console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
+            const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
+            console.log('SAP Update Response:', sapResponse);
+          },
+
+          LINE_ITEM: async () => {
+            const products = approval.details?.subOrder?.products || [];
+            console.log('Handling LINE_ITEM approval. Products:', products);
+            for (const product of products) {
+              await addLineItemsSoNumber({
+                soNumber: approval.orderId,
+                material: product.material,
+                requestedQuantity: product.requestedQuantity,
+                shipFrom: product.shipFrom || '1001',
+              });
+            }
+          },
+
+          PRICE_CHANGE: async () => {
+            console.log('Handling PRICE_CHANGE approval. Payload:', payloadFromClient);
+            // TODO: add SAP integration for price change here
+          },
+        };
+
+        // Execute the handler if it exists
+        if (handlers[requestType]) {
+          await handlers[requestType]();
+        } else {
+          console.log(`No handler defined for requestType: ${approval.requestType}`);
+        }
+      } else {
+        console.log(`Skipping SAP update since status is ${status}`);
+      }
+    } catch (err) {
+      console.error('Error sending update to SAP:', err);
+      throw new InternalServerErrorException('Failed to update SAP');
+    }
+
+    return approval;
+  }
 
 
 
 
 
-async getAllApprovals({
-  page = 1,
-  limit = 10,
-}: {
-  page?: number;
-  limit?: number;
-} = {}): Promise<{ approvals: ApprovalResponse[]; count: number }> {
-  const [approvals, count] = await this.approvalRepo.findAndCount({
-    relations: ['salesOrder', 'salesOrder.paymentDetails', 'requestedBy'], // include user
-    order: { requestedDate: 'DESC' },
-    skip: (page - 1) * limit,
-    take: limit,
-  });
+  async getAllApprovals({
+    page = 1,
+    limit = 10,
+  }: {
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{ approvals: ApprovalResponse[]; count: number }> {
+    const [approvals, count] = await this.approvalRepo.findAndCount({
+      relations: ['salesOrder', 'salesOrder.paymentDetails', 'requestedBy'], // include user
+      order: { requestedDate: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
 
-  const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
-    APPROVED: 'Approved',
-    REJECTED: 'Declined',
-    Pending: 'Pending',
-  };
+    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
+      APPROVED: 'Approved',
+      REJECTED: 'Declined',
+      Pending: 'Pending',
+    };
 
-  const formattedApprovals = approvals.map((approval) => {
+    const formattedApprovals = approvals.map((approval) => {
+      const order = approval.salesOrder;
+
+      const customerName =
+        approval.customer ||
+        order?.billTo ||
+        order?.paymentDetails?.[0]?.extractedData?.customerName ||
+        'Unknown';
+
+      const orderId = (approval as any).orderId || '';
+      const payment = order?.paymentDetails?.[0];
+      const extracted = payment?.extractedData || {};
+
+      const orderAmount =
+        approval.orderAmount ||
+        (order?.totalValue
+          ? `¥${Number(order.totalValue).toLocaleString()}`
+          : '¥0');
+
+      return {
+        id: approval.requestId,
+        orderId,
+        orderAmount,
+        customer: customerName,
+        requestType: approval.requestType,
+        requestedBy: approval.requestedBy?.email || 'Unknown', // ✅ safe access
+        requestedDate: approval.requestedDate
+          ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
+          : '',
+        status: statusMap[approval.status] ?? 'Pending',
+        details: approval.details || {},
+        paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
+        orderSplitId: approval.orderSplitId,
+        salesPerson: order?.salesPerson || null,
+      };
+    });
+    return { approvals: formattedApprovals, count };
+  }
+
+  // src/modules/approval/services/approval.service.ts
+  async getApprovalById(requestId: number): Promise<ApprovalResponse | null> {
+    const approval = await this.approvalRepo.findOne({
+      where: { requestId },
+      relations: [
+        'salesOrder',
+        'salesOrder.paymentDetails',
+        'salesOrder.documents', // <-- fetch documents
+        'requestedBy',
+      ],
+    });
+
+    if (!approval) return null;
+
     const order = approval.salesOrder;
 
-    const customerName =
-      approval.customer ||
-      order?.billTo ||
-      order?.paymentDetails?.[0]?.extractedData?.customerName ||
-      'Unknown';
-
-  const orderId = (approval as any).orderId || '';
-  const payment = order?.paymentDetails?.[0];
+    const payment = order?.paymentDetails?.[0]; // first payment detail
     const extracted = payment?.extractedData || {};
 
-    const orderAmount =
-      approval.orderAmount ||
-      (order?.totalValue
-        ? `¥${Number(order.totalValue).toLocaleString()}`
-        : '¥0');
+    // Find the payment document (assumes the first document is the payment file)
+    const paymentDoc = order?.documents?.[0];
 
-  return {
-    id: approval.requestId,
-    orderId,
-    orderAmount,
-    customer: customerName,
-    requestType: approval.requestType,
-    requestedBy: approval.requestedBy?.email || 'Unknown', // ✅ safe access
-    requestedDate: approval.requestedDate
-      ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
-      : '',
-    status: statusMap[approval.status] ?? 'Pending',
-     details: approval.details || {},
-    paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
-    orderSplitId: approval.orderSplitId,
-    salesPerson: order?.salesPerson || null,
-  };
-});
- return { approvals: formattedApprovals, count };
-}
+    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
+      APPROVED: 'Approved',
+      REJECTED: 'Declined',
+      Pending: 'Pending',
+    };
 
-// src/modules/approval/services/approval.service.ts
-  async getApprovalById(requestId: number): Promise<ApprovalResponse | null> {
-  const approval = await this.approvalRepo.findOne({
-    where: { requestId },
-    relations: [
-      'salesOrder',
-      'salesOrder.paymentDetails',
-      'salesOrder.documents', // <-- fetch documents
-      'requestedBy',
-    ],
-  });
+    return {
+      id: approval.requestId,
+      orderId: approval.orderId,
+      orderAmount:
+        approval.orderAmount ||
+        (order?.totalValue
+          ? `₹${Number(order.totalValue).toLocaleString('en-GB')}`
+          : '₹0'),
+      customer:
+        approval.customer ||
+        order?.billTo ||
+        extracted.customerName ||
+        'Unknown',
+      requestType: approval.requestType,
+      requestedBy: approval.requestedBy?.email || 'Unknown',
+      requestedDate: approval.requestedDate
+        ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
+        : '',
+      status: statusMap[approval.status] ?? 'Pending',
 
-  if (!approval) return null;
-
-  const order = approval.salesOrder;
-
-  const payment = order?.paymentDetails?.[0]; // first payment detail
-  const extracted = payment?.extractedData || {};
-
-  // Find the payment document (assumes the first document is the payment file)
-  const paymentDoc = order?.documents?.[0]; 
-
-  const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
-    APPROVED: 'Approved',
-    REJECTED: 'Declined',
-    Pending: 'Pending',
-  };
-
-  return {
-    id: approval.requestId,
-    orderId: approval.orderId ,
-    orderAmount:
-      approval.orderAmount ||
-      (order?.totalValue
-        ? `₹${Number(order.totalValue).toLocaleString('en-GB')}`
-        : '₹0'),
-    customer:
-      approval.customer ||
-      order?.billTo ||
-      extracted.customerName ||
-      'Unknown',
-    requestType: approval.requestType,
-    requestedBy: approval.requestedBy?.email || 'Unknown',
-    requestedDate: approval.requestedDate
-      ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
-      : '',
-    status: statusMap[approval.status] ?? 'Pending',
-
-    // Payment details
-    paymentRefNo: extracted.paymentRefNo || '',
-    paymentMethod: extracted.paymentMethod || '',
-    lcNumber: extracted.lcNumber || '',
-    lcAmount: extracted.lcAmount || '',
-    bgNumber: extracted.bgNumber || '',
-    bgAmount: extracted.bgAmount || '',
-    validFrom: extracted.validFrom
-      ? new Date(extracted.validFrom).toLocaleDateString('en-GB')
-      : '',
-    validTo: extracted.validTo
-      ? new Date(extracted.validTo).toLocaleDateString('en-GB')
-      : '',
-    paymentDate: extracted.paymentDate
-      ? new Date(extracted.paymentDate).toLocaleDateString('en-GB')
-      : '',
-    paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
-    details: approval.details || {},
-     salesPerson: order?.salesPerson || null,
-  };
-}
+      // Payment details
+      paymentRefNo: extracted.paymentRefNo || '',
+      paymentMethod: extracted.paymentMethod || '',
+      lcNumber: extracted.lcNumber || '',
+      lcAmount: extracted.lcAmount || '',
+      bgNumber: extracted.bgNumber || '',
+      bgAmount: extracted.bgAmount || '',
+      validFrom: extracted.validFrom
+        ? new Date(extracted.validFrom).toLocaleDateString('en-GB')
+        : '',
+      validTo: extracted.validTo
+        ? new Date(extracted.validTo).toLocaleDateString('en-GB')
+        : '',
+      paymentDate: extracted.paymentDate
+        ? new Date(extracted.paymentDate).toLocaleDateString('en-GB')
+        : '',
+      paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
+      details: approval.details || {},
+      salesPerson: order?.salesPerson || null,
+    };
+  }
 
 
 
