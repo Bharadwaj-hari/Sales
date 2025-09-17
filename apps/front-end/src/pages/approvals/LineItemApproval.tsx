@@ -109,20 +109,20 @@ function formatDate(dateString?: string) {
       console.log('selectedApproval.details.orderId',selectedApproval.orderId);
       setSonumber(selectedApproval.orderId || '');
       setCustomer(selectedApproval.customer || '');
-      setOrderDate(formatDate((selectedApproval.details.subOrder.orderDate || '')));
-      setTotalValue(selectedApproval.details.subOrder.totalValue || '');
-      setMasterOrderQuantity(selectedApproval.details.masterOrder.quantity || '')
-      setExpectedDeliveryDate(formatDate(selectedApproval.details.subOrder?.requestedDeliveryDate));
-      setOpportunityId(selectedApproval?.details?.masterOrder?.opportunityId || '');
+      setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
+      setTotalValue(selectedApproval.details.totalValue || '');
+      setMasterOrderQuantity(selectedApproval.details.quantity || '')
+      setExpectedDeliveryDate(selectedApproval.requestedDate);
+      setOpportunityId(selectedApproval?.details.opportunityId || '');
        setSalesPerson(selectedApproval.salesPerson || '');
-       setMaterialCode(selectedApproval?.details?.subOrder?.products[0].code|| '');
-       setMaterialDescription(selectedApproval?.details?.subOrder?.products[0].name|| '');
-       setWattPeak(selectedApproval?.details?.subOrder?.products[0].wattPeak|| '');
-        setOldQuantity(selectedApproval?.details?.subOrder?.products[0].oldQuantity|| '');
-        setNewQuantity(selectedApproval?.details?.subOrder?.products[0].quantity|| '');
-         setPricePerWP(selectedApproval?.details?.subOrder?.products[0].pricePerWp|| '');
-         setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0].totalValue|| '');
-      setCrdd(formatDate(selectedApproval?.details?.masterOrder?.crdd || ''));
+       setMaterialCode(selectedApproval?.details?.subOrder?.products[0]?.code|| '');
+       setMaterialDescription(selectedApproval?.details?.subOrder?.products[0]?.name|| '');
+       setWattPeak(selectedApproval?.details?.subOrder?.products[0]?.wattPeak|| '');
+        setOldQuantity(selectedApproval?.details?.subOrder?.products[0]?.oldQuantity|| '');
+        setNewQuantity(selectedApproval?.details?.subOrder?.products[0]?.quantity|| '');
+         setPricePerWP(selectedApproval?.details?.subOrder?.products[0]?.pricePerWp|| '');
+         setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0]?.totalValue|| '');
+      setCrdd(formatDate(selectedApproval?.details?.crdd || ''));
       console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
          
 
@@ -278,10 +278,10 @@ function formatDate(dateString?: string) {
     </thead>
 
     <tbody className="divide-y divide-gray-200">
-      {selectedApproval?.details?.subOrder?.products?.map((product, index) => (
+      {selectedApproval?.details?.changedProducts?.map((product, index) => (
         <tr key={index}>
-          <td className="py-2 px-3 text-center">{product.code}</td>
-          <td className="py-2 px-3 text-center">{product.name}</td>
+          <td className="py-2 px-3 text-center">{product.materialCode}</td>
+          <td className="py-2 px-3 text-center">{product.materialDescription}</td>
           <td className="py-2 px-3 text-center">{product.wattPeak}</td>
           <td className="py-2 px-3 text-center">
             {product.oldQuantity}
@@ -305,9 +305,9 @@ function formatDate(dateString?: string) {
               return null;
             })()}
           </td>
-          <td className="py-2 px-3 text-center">{product.quantity}</td>
+          <td className="py-2 px-3 text-center">{product.newQuantity}</td>
           <td className="py-2 px-3 text-center">{product.pricePerWp}</td>
-          <td className="py-2 px-3 text-center">{product.totalValue}</td>
+          <td className="py-2 px-3 text-center">{product.total}</td>
           <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
         </tr>
       ))}
