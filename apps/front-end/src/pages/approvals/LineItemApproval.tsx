@@ -38,7 +38,7 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
 }) => {
 
    const { id: approvalId } = useParams<{ id: string }>();
-  const [status, setStatus] = useState('Pending');
+  const [status, setStatus] = useState('');
   const [comment, setComment] = useState('');
   const [soNumber,setSonumber] = useState('');
   const [customer,setCustomer] = useState('');
@@ -61,27 +61,39 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
 
 const handleApprove = async () => {
-  setStatus("Approved");
 
   if (!selectedApproval) return;
 
-  // Build payload for SAP
-  const payload = {
-    soNumber: selectedApproval.orderId,
-    materialCode: selectedApproval?.details?.subOrder?.products?.[0]?.code,
-    newQuantity: selectedApproval?.details?.subOrder?.products?.[0]?.quantity,
-    shipFrom: selectedApproval?.details?.delivery?.shipFrom || "1001",
-  };
+  const salesOrder = selectedApproval.orderId;
+  const plant = selectedApproval?.details?.delivery?.shipFrom || "1001";
 
-  console.log("Line Item Approval Payload:", payload);
+  // Loop over changed products and build payloads
+  const payloads = selectedApproval.details.changedProducts.map((p, index) => {
+    // index starts at 0, so we do (index+1) * 10
+    const salesOrderItem = String((index + 1) * 10).padStart(6, "0"); // "000010", "000020", etc.
+
+    return {
+      SalesOrder: salesOrder,
+      SalesOrderItem: salesOrderItem,
+      Material: p.materialCode,
+      RequestedQuantity: String(p.newQuantity || 0),
+      RequestedQuantityUnit: "EA", // default
+      ProductionPlant: plant
+    };
+  });
+
+  console.log("Line Item Approval Payloads:", payloads);
 
   try {
-    await updateStatus(
-      Number(approvalId),        // requestId
-      "APPROVED",                // status
-      payload,                   // lcDataFromClient (re-using param slot)
-      selectedApproval.orderId   // orderId
-    );
+    // Send all payloads one by one
+    for (const payload of payloads) {
+      await updateStatus(
+        Number(approvalId), // requestId
+        "APPROVED",
+        payload, // send per-row payload
+        selectedApproval.orderId
+      );
+    }
   } catch (err) {
     console.error("Approval update failed:", err);
   }
@@ -123,6 +135,8 @@ function formatDate(dateString?: string) {
          setPricePerWP(selectedApproval?.details?.subOrder?.products[0]?.pricePerWp|| '');
          setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0]?.totalValue|| '');
       setCrdd(formatDate(selectedApproval?.details?.crdd || ''));
+      setStatus(selectedApproval?.status);
+
       console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
          
 
@@ -162,17 +176,18 @@ function formatDate(dateString?: string) {
           <h2 className="text-[16px] font-semibold text-[#0080F7]">
             Sub order detail
           </h2>
-          <span
-            className={`text-sm font-medium px-3 py-1 rounded-full ${
-              status === "Pending"
-                ? "text-[#1D4AB8] bg-[#D4E4FE]"
-                : status === "Approved"
-                ? "text-[#060505] bg-[#E3F3E6]"
-                : "text-red-700 bg-red-100"
-            }`}
-          >
-            {status}
-          </span>
+        <span
+  className={`text-sm font-medium px-3 py-1 rounded-full ${
+    status?.toLowerCase() === "pending"
+      ? "text-[#1D4AB8] bg-[#D4E4FE]"
+      : status?.toLowerCase() === "approved"
+      ? "text-[#060505] bg-[#E3F3E6]"
+      : "text-red-700 bg-red-100"
+  }`}
+>
+  {status}
+</span>
+
         </div>
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">

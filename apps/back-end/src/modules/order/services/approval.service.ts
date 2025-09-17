@@ -212,13 +212,23 @@ async createApproval(dto: CreateApprovalDto) {
           },
 
           LINE_ITEM: async () => {
-            const products = approval.details?.subOrder?.products || [];
-            console.log('Handling LINE_ITEM approval. Products:', products);
+            const products = approval.details.changedProducts || [];
+            console.log('Handling LINE_ITEM approval. Products:', approval.details.changedProducts);
+            /*
+              to_PricingElement: [
+        {
+          ConditionType: "ZEWP",
+          ConditionRateValue: String(p.pricePerWp || "0"),
+          ConditionQuantity: "1",
+          ConditionQuantityUnit: "W",
+        }
+      ],
+             */
             for (const product of products) {
               await addLineItemsSoNumber({
                 soNumber: approval.orderId,
                 material: product.material,
-                requestedQuantity: product.requestedQuantity,
+                requestedQuantity: product.newQuantity,
                 shipFrom: product.shipFrom || '1001',
               });
             }
