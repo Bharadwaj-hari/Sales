@@ -713,106 +713,51 @@ export default function SubOrderFullDetails() {
     setLineItemChanged(false);
   };
 
-  const handleSavePrice = (index: number) => {
-    if (!editData) return;
+const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
+  setApprovals(prev => {
+    const updated = [...prev];
+    updated[approvalIndex].details.changedProducts[productIndex].pricePerWp = newPrice;
+    return updated;
+  });
+};
 
-    const product = editData.subOrder.products[index];
+const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
+  setApprovals(prev => {
+    const updated = [...prev];
+    updated[approvalIndex].details.changedProducts[productIndex].reason = reason;
+    return updated;
+  });
+};
 
-    if (!product.reason) {
-      toast.warn("Reason is required for price change");
-      return;
-    }
+const handleSaveApprovalPrice = (approvalIndex: number, productIndex: number) => {
+  const product = approvals[approvalIndex].details.changedProducts[productIndex];
 
-    if (product.pricePerWp === product.oldPricePerWp) {
-      toast.warn("No change in price");
-      return;
-    }
+  if (!product.reason) {
+    toast.warn("Reason is required for price change");
+    return;
+  }
 
-    const changedProducts = [{
-      materialCode: product.code,
-      materialDescription: product.name,
-      wattPeak: product.wattPeak,
-      oldQuantity: product.oldQuantity || product.quantity,
-      newQuantity: product.quantity,
-      oldPricePerWp: product.oldPricePerWp,
-      pricePerWp: product.pricePerWp,
-      total: product.totalValue,
-      reason: product.reason,
-    }];
+  // Save to pending approvals
+  setPendingApprovals(prev => [...prev, approvals[approvalIndex]]);
+  toast.success("PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'.");
 
-    const approval = {
-      orderSplitId,
-      requestType: "PRICE CHANGE",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: editData.subOrder.customer,
-      orderAmount: product.pricePerWp.toString(),
-      orderId: editData.subOrder.id,
-      details: {
-        soNumber: editData.subOrder.id,
-        customer: editData.subOrder.customer,
-        orderDate: editData.subOrder.orderDate,
-        totalValue: editData.subOrder.totalValue,
-        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-        salesPerson: selectedOrder.salesPerson || "N/A",
-        crdd: editData.subOrder.requestedDeliveryDate,
-        quantity: editData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-        changedProducts,
-      },
-    };
+  setEditingPriceIndex(null);
+};
 
-    setPendingApprovals(prev => [...prev, approval]);
-    toast.success("PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'.");
-
-    setSubOrderData(prev => {
-      const products = [...prev.subOrder.products];
-      products[index] = { ...product };
-      const totalValue = products
-        .filter(p => !p.isRemoved)
-        .reduce((sum, p) => sum + p.totalValue, 0);
-
-      return {
-        ...prev,
-        subOrder: {
-          ...prev.subOrder,
-          products,
-          totalValue
-        },
-        payment: {
-          ...prev.payment,
-          totalAmount: totalValue
-        }
-      };
+const handleCancelApprovalPrice = (productIndex: number) => {
+  setApprovals(prev => {
+    const updated = [...prev];
+    updated.forEach(a => {
+      if (a.details.changedProducts[productIndex]) {
+        a.details.changedProducts[productIndex].pricePerWp =
+          a.details.changedProducts[productIndex].oldPricePerWp;
+        a.details.changedProducts[productIndex].reason = "";
+      }
     });
-
-    setEditingPriceIndex(null);
-    setPricePerWp(false);
-  };
-
-  const handleCancelPrice = (index: number) => {
-    setEditData(prev => {
-      if (!prev) return prev;
-      const products = [...prev.subOrder.products];
-      products[index].pricePerWp = products[index].oldPricePerWp || products[index].pricePerWp;
-      products[index].reason = '';
-      const totalValue = products
-        .filter(p => !p.isRemoved)
-        .reduce((sum, p) => sum + p.totalValue, 0);
-      return {
-        ...prev,
-        subOrder: {
-          ...prev.subOrder,
-          products,
-          totalValue
-        },
-        payment: {
-          ...prev.payment,
-          totalAmount: totalValue
-        }
-      };
-    });
-    setEditingPriceIndex(null);
-  };
+    return updated;
+  });
+  setEditingPriceIndex(null);
+};
 
   const isNonEmptyObject = (obj: any) =>
     obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
@@ -1073,48 +1018,116 @@ export default function SubOrderFullDetails() {
         )}
 
         {/* --- LINE ITEM APPROVALS DISPLAY --- */}
-       {approvalsLoading ? (
+{approvalsLoading ? (
   <div className="text-sm text-gray-500 mt-4">Loading approvals...</div>
 ) : (
   approvals
     .filter((a) => a.requestType === "LINE ITEM" && a.orderSplitId === splitId)
-    .map((approval, index) => (
-      <div key={index}>
-        {/* Show changed products */}
+    .map((approval, approvalIndex) => (
+      <div key={approvalIndex}>
         {approval.details.changedProducts?.length > 0 && (
           <div className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
             {approval.details.changedProducts.map((p, i) => (
               <React.Fragment key={i}>
+                {/* Material Code */}
                 <div>
                   <div className="text-gray-500">Material Code</div>
-                    <div
-                                className="text-blue-600 underline cursor-pointer"
-                                onClick={() => navigateToBom(subOrderData.subOrder.products[0]?.code)}
-                              >
-                                {p.materialCode}
-                              </div>
-
+                  <div
+                    className="text-blue-600 underline cursor-pointer"
+                    onClick={() => navigateToBom(p.materialCode)}
+                  >
+                    {p.materialCode}
+                  </div>
                 </div>
+
+                {/* Material Description */}
                 <div>
                   <div className="text-gray-500">Material Description</div>
-                 <div>{p.materialDescription}</div>
+                  <div>{p.materialDescription}</div>
                 </div>
+
+                {/* Watt Peak */}
                 <div>
                   <div className="text-gray-500">Watt Peak</div>
                   <div>{p.wattPeak}</div>
                 </div>
+
+                {/* Quantity */}
                 <div>
                   <div className="text-gray-500">Quantity</div>
                   <div>{p.newQuantity}</div>
                 </div>
+
+                {/* Price Per Wp (editable) */}
                 <div>
                   <div className="text-gray-500">Price Per Wp</div>
-                  <div>{p.pricePerWp}</div>
+                  {isEditing && pricePerWp && editingPriceIndex === i ? (
+                    <div className="space-y-2">
+                      <input
+                        type="number"
+                        value={p.pricePerWp}
+                        onChange={(e) =>
+                          handleInputChange(
+                            "subOrder",
+                            `products.${i}.pricePerWp`,
+                            Number(e.target.value)
+                          )
+                        }
+                        className="border p-1 rounded"
+                      />
+
+                      <div className="mt-2">
+                        <div className="text-gray-500 text-xs">
+                          Reason for change
+                        </div>
+                        <input
+                          type="text"
+                          value={p.reason || ""}
+                          onChange={(e) =>
+                            handleInputChange(
+                              "subOrder",
+                              `products.${i}.reason`,
+                              e.target.value
+                            )
+                          }
+                          className="border p-1 rounded"
+                        />
+                      </div>
+
+                      <div className="flex gap-2 mt-1">
+                        <button
+                          onClick={() => handleSaveApprovalPrice(approvalIndex, i)}
+                          className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={() => handleCancelApprovalPrice(i)}
+                          className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
+                        >
+                          X
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <div>{p.pricePerWp}</div>
+                      <button
+                        onClick={() => setEditingPriceIndex(i)}
+                        className="px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  )}
                 </div>
+
+                {/* Total */}
                 <div>
                   <div className="text-gray-500">Total Value</div>
                   <div>₹{p.total}</div>
                 </div>
+
                 <div></div>
               </React.Fragment>
             ))}
@@ -1123,6 +1136,7 @@ export default function SubOrderFullDetails() {
       </div>
     ))
 )}
+
 
 
         {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
@@ -1197,119 +1211,14 @@ export default function SubOrderFullDetails() {
 
             <div>
               <div className="text-gray-500 mb-1">Price Per Wp</div>
-              {editingPriceIndex === index ? (
-                <div>
-                  <input
-                    type="number"
-                    value={product.pricePerWp}
-                    onChange={(e) =>
-                      handleInputChange(
-                        "subOrder",
-                        `products.${index}.pricePerWp`,
-                        Number(e.target.value)
-                      )
-                    }
-                    className="border rounded p-1 w-full"
-                  />
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <div>{product.pricePerWp}</div>
-                  <button
-                    onClick={() => setEditingPriceIndex(index)}
-                    className="px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
-                  >
-                    Edit
-                  </button>
-                </div>
-              )}
+              <div>{product.pricePerWp}</div>
             </div>
-
-            {editingPriceIndex === index ? (
-              <div className="mt-2">
-                <div className="text-gray-500 text-xs">Reason for change</div>
-                <input
-                  type="text"
-                  value={product.reason || ""}
-                  onChange={(e) =>
-                    handleInputChange(
-                      "subOrder",
-                      `products.${index}.reason`,
-                      String(e.target.value)
-                    )
-                  }
-                  className="border rounded p-1 w-full"
-                />
-              </div>
-            ) : (
-              (isEditing || product.isNew) && editingLineItemIndex === index && (
-                <div className="mt-2">
-                  <div className="text-gray-500 text-xs">Reason for change</div>
-                  <input
-                    type="text"
-                    value={product.reason || ""}
-                    onChange={(e) =>
-                      handleInputChange(
-                        "subOrder",
-                        `products.${index}.reason`,
-                        String(e.target.value)
-                      )
-                    }
-                    className="border rounded p-1 w-full"
-                  />
-                </div>
-              )
-            )}
+       
 
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="text-gray-500">Total Value</div>
                 <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
-              </div>
-
-              <div className="flex items-center gap-1">
-                {editingPriceIndex === index && (
-                  <>
-                    <button
-                      onClick={() => handleSavePrice(index)}
-                      className="px-2 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => handleCancelPrice(index)}
-                      className="px-2 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                    >
-                      X
-                    </button>
-                  </>
-                )}
-
-                {/*(isEditing || product.isNew) && editingLineItemIndex === index && (
-                  <>
-                    <button
-                      onClick={() => handleSaveLineItem(index)}
-                      className="px-2 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => handleCancelLineItem(index)}
-                      className="px-2 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                    >
-                      X
-                    </button>
-                  </>
-                )*/}
-
-                {(isEditing || product.isNew) && (
-                  <button
-                    onClick={() => handleRemoveLineItem(index)}
-                    className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
-                  >
-                    Remove
-                  </button>
-                )}
               </div>
             </div>
           </div>

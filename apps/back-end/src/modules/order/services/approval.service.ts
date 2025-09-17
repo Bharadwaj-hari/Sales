@@ -76,7 +76,6 @@ export class ApprovalService {
 
  async getMaterialPrices() {
     const priceData = dummy;
-    console.log(priceData)
 
     try {
       const prices = priceData.data.map((item) => ({
@@ -88,7 +87,6 @@ export class ApprovalService {
         validFrom: item.Valid_From,
         validTo: item.Valid_To,
       }));
-     console.log(prices)
       
       return prices;
     } catch (err) {
