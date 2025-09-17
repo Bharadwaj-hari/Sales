@@ -21,3 +21,4 @@ import { api } from "./api.service";
 export const getBomDetails = async (materialno: string) => {
   return await api.get(SALES_API.GET_BOM_DETAILS +materialno);
 };
+

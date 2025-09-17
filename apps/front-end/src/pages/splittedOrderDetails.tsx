@@ -9,6 +9,8 @@ import { useSalesStore } from "../store/sales.store";
 import { ContactsOutlined } from "@mui/icons-material";
 import SalesTable from "./Orderlist";
 import { useActivityStore } from "../store/activity.store";
+import ShipmentDropdown from "./modals/shippment.modal";
+import { createDo } from "Service/sales.service";
 
 
 interface Product {
@@ -154,7 +156,9 @@ export default function SubOrderFullDetails() {
   const [totalValueChanged, setTotalValueChanged] = useState(false);
    const { activities, fetchActivities, addActivity, loading } = useActivityStore();
   const [comment, setComment] = useState("");
+const [selected, setSelected] = useState<string>("");
 
+ const [showModal, setShowModal] = useState(false);
 
   const navigate = useNavigate()
   const navigateToBom = (material_id: string) => {
@@ -427,7 +431,14 @@ console.log('activities',activities);
     }
   };
 
+const handleCreateDispatchOrder = () => {
+console.log("order id")
+createDo(subOrderData.subOrder.id, selected);
+  
+} 
 
+
+// handleCreateDispatchOrder
   const handleSendRequestForApproval = async () => {
     if (isEditingExtracted) {
       handleExtractedSave();
@@ -719,7 +730,7 @@ console.log('activities',activities);
   if (!subOrderData) {
     return <div className="p-6">No suborder data available</div>;
   }
-
+ 
   return (
     <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
       {/* Stepper */}
@@ -728,7 +739,7 @@ console.log('activities',activities);
           currentStep={1}
           steps={[
             { title: "Order Placed" },
-            { title: "In Production" },
+            { title: "Order Approval" },
             { title: "Sub Orders Created" },
             { title: "Dispatch" },
             { title: "Shipped" },
@@ -1415,21 +1426,39 @@ console.log('activities',activities);
         </div>
       </div>
 
-<div className="flex flex-col items-end mt-4 gap-2">
-  <button
-    onClick={handleSendAllApprovals}
-    className="px-4 py-2 bg-[#0080F7] text-white rounded hover:bg-blue-700"
-  >
-    Send for Approval
-  </button>
+<div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
 
+   <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
   <button
-    className="px-4 py-2 bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+    onClick={handleCreateDispatchOrder}
+    className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
   >
-    Send for Exception Approval
+    Create Dispatch Order
   </button>
+  {/* Left side buttons (now on right too) */}
+  <div className="flex flex-col gap-2">
+    <button
+      onClick={handleSendAllApprovals}
+      className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
+    >
+      Send for Approval
+    </button>
+
+    <button
+      className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+    >
+      Send for Exception Approval
+    </button>
+  </div>
+
+  {/* Right side button */}
+  
 </div>
 
+
+
+      
+        
       
     </div>
     

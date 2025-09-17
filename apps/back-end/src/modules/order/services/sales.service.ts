@@ -13,6 +13,7 @@ import { getCustomerData, getPaymentTerm } from 'src/util/extended/User/api.user
 import { EditQuotationHeaderDto, EditQuotationItemDto, EditQuotationPartnerDto } from '../dto/edit.so.dto';
 import { editHeader, editItemQuantitySAP, editShipToPartySAP } from 'src/util/extended/SalesOrder/api.editSo';
 import { getSoDetails } from 'src/util/extended/SalesOrder/api.getSo';
+import { createDoFromSAP, getDoFromSAP } from 'src/util/extended/SalesOrder/api.createDo';
 
 
 @Injectable()
@@ -265,6 +266,47 @@ async getSubOrderDetailsForSo(suborderId:string)
 
   async editShiptoParty(dto: EditQuotationPartnerDto) {
     return await editShipToPartySAP(dto)
+  }
+
+  async createDoNumber(soNumber,shippmentRoute){
+    let foundSalesOrder=await getSoDetails(soNumber);
+    let DeliveryQty='';
+    let SalesItem='';
+    let SalesOrder=soNumber;
+    let SalesUnit= 'EA,';
+
+    let ShippingPoint='1001';
+   
+    foundSalesOrder.d.to_Item.results.forEach((item) => {
+        
+        if(item.RequestedQuantity){
+            DeliveryQty+=item.RequestedQuantity+',';
+        }
+        if(item.SalesOrderItem){
+            SalesItem=SalesItem+item.SalesOrderItem+',';
+        }
+        
+        
+        
+
+    });
+
+
+    let data={
+         "d" : {
+    "SalesOrder" : SalesOrder,
+    "SalesItem" : SalesItem,
+    "ShippingPoint" : ShippingPoint,
+    "DeliveryQty" : DeliveryQty,
+    "SalesUnit" : "EA,",
+    "ShipmentRoute" : shippmentRoute,
+        }
+
+      }
+
+    let response=await createDoFromSAP(data);
+    return response;
+
   }
 
 
