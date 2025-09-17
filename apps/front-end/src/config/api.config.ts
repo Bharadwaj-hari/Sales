@@ -65,6 +65,7 @@ export const APPROVAL_API_ENDPOINTS = {
   GET_APPROVAL_BY_ID: (id: string) => `${APPROVAL_BASE_URL}/request/${id}`,
   UPDATE_STATUS: (id: string) => `${APPROVAL_BASE_URL}/${id}/status`,
   CREATE_APPROVAL: `${APPROVAL_BASE_URL}`,
+  GET_PRICES:`${APPROVAL_BASE_URL}/get-price`,
 };
 
 

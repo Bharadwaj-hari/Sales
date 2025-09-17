@@ -9,6 +9,7 @@ import { useSalesStore } from "../store/sales.store";
 import { ContactsOutlined } from "@mui/icons-material";
 import SalesTable from "./Orderlist";
 import { useActivityStore } from "../store/activity.store";
+import React from "react";
 
 interface Product {
   code: string;
@@ -149,7 +150,7 @@ export default function SubOrderFullDetails() {
   const { splitId } = location.state || {};
   const [approvalRequested, setApprovalRequested] = useState(false);
   const [paymentApprovals, setPaymentApprovals] = useState<Approval[]>([]);
-  const { approvals, fetchApprovals, loading: approvalsLoading } = useApprovalStore();
+  const { approvals, fetchApprovals, loading: approvalsLoading, prices, fetchPrices } = useApprovalStore();
   const [subOrderData, setSubOrderData] = useState<SubOrderData | null>(null);
   const [editData, setEditData] = useState<SubOrderData | null>(null);
   const [originalTotal, setOriginalTotal] = useState<number | null>(null);
@@ -160,6 +161,8 @@ export default function SubOrderFullDetails() {
   const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
   const [pricePerWp, setPricePerWp] = useState(false);
   const [editingLineItemIndex, setEditingLineItemIndex] = useState<number | null>(null);
+  const [showLineItemInputs, setShowLineItemInputs] = useState(false);
+
 
   const navigate = useNavigate();
   const navigateToBom = (material_id: string) => {
@@ -178,6 +181,9 @@ export default function SubOrderFullDetails() {
         });
     }
   }, [orderSplitId, fetchActivities]);
+
+  console.log('prices', prices);
+  console.log('approvals',approvals);
 
   const handleSend = async () => {
     if (!comment.trim()) return;
@@ -245,6 +251,12 @@ export default function SubOrderFullDetails() {
       setPaymentApprovals(related);
     }
   }, [approvals, orderSplitId]);
+
+  useEffect(() => {
+    fetchPrices();
+  }, [fetchPrices]);
+
+
 
   useEffect(() => {
     if (!extractedData) {
@@ -469,39 +481,40 @@ export default function SubOrderFullDetails() {
     setEditData(prev => {
       if (!prev) return prev;
 
-      if (section === 'subOrder' && field === 'totalValue') {
-        setPricePerWp(true);
-      }
-
-      if (section === 'subOrder' && field.startsWith('products.')) {
-        const parts = field.split('.');
+      if (section === "subOrder" && field.startsWith("products.")) {
+        const parts = field.split(".");
         const productIndex = parseInt(parts[1]);
         const productField = parts[2];
 
         const updatedProducts = [...prev.subOrder.products];
-        const currentProduct = updatedProducts[productIndex];
+        const currentProduct = { ...updatedProducts[productIndex] };
 
-        updatedProducts[productIndex] = {
-          ...currentProduct,
-          [productField]: value,
-          totalValue:
-            productField === 'quantity'
-              ? value * currentProduct.pricePerWp
-              : productField === 'pricePerWp'
-                ? currentProduct.quantity * value
-                : currentProduct.totalValue,
-        };
+        currentProduct[productField] = value;
 
-        if (productField === 'pricePerWp') {
-          setPricePerWp(true);
+        // 👇 Auto-populate when Material Code changes
+        if (productField === "code") {
+          const matchedPrice = prices.find(p => p.material === value);
+
+          if (matchedPrice) {
+            currentProduct.name = matchedPrice.description;
+            currentProduct.wattPeak = matchedPrice.wattPeak.toString();
+            currentProduct.pricePerWp = Number(matchedPrice.price);
+            currentProduct.totalValue = Number(currentProduct.quantity) * currentProduct.pricePerWp;
+          }
         }
 
-        if ((productField === 'quantity' || productField === 'code' || productField === 'name' || productField === 'wattPeak') && !currentProduct.isNew) {
-          setLineItemChanged(true);
+
+        // Recalculate totals
+        if (productField === "quantity") {
+          currentProduct.totalValue = value * currentProduct.pricePerWp;
+        }
+        if (productField === "pricePerWp") {
+          currentProduct.totalValue = currentProduct.quantity * value;
         }
 
-        const totalValue = updatedProducts
-          .filter(p => !p.isRemoved)
+        updatedProducts[productIndex] = currentProduct;
+
+        const totalValue = updatedProducts.filter(p => !p.isRemoved)
           .reduce((sum, product) => sum + product.totalValue, 0);
 
         return {
@@ -509,12 +522,12 @@ export default function SubOrderFullDetails() {
           subOrder: {
             ...prev.subOrder,
             products: updatedProducts,
-            totalValue: totalValue
+            totalValue,
           },
           payment: {
             ...prev.payment,
-            totalAmount: totalValue
-          }
+            totalAmount: totalValue,
+          },
         };
       }
 
@@ -522,14 +535,15 @@ export default function SubOrderFullDetails() {
         ...prev,
         [section]: {
           ...prev[section],
-          [field]: value
-        }
+          [field]: value,
+        },
       };
     });
   };
 
   const handleAddLineItem = () => {
     setLineItemChanged(true);
+    setShowLineItemInputs(true);
     setEditData(prev => {
       if (!prev) return prev;
 
@@ -804,104 +818,107 @@ export default function SubOrderFullDetails() {
     obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
 
   const handleSendAllApprovals = async () => {
-  if (!orderSplitId || !user?.id || !subOrderData) {
-    toast.error("Missing order or user information");
-    return;
-  }
+    if (!orderSplitId || !user?.id || !subOrderData) {
+      toast.error("Missing order or user information");
+      return;
+    }
 
-  const approvalsToSend: any[] = [];
+    const approvalsToSend: any[] = [];
 
-  // 1️⃣ Include any saved approvals (Price Change, etc.) from pendingApprovals
-  if (pendingApprovals.length > 0) {
-    approvalsToSend.push(...pendingApprovals);
-  }
+    // 1️⃣ Include any saved approvals (Price Change, etc.) from pendingApprovals
+    if (pendingApprovals.length > 0) {
+      approvalsToSend.push(...pendingApprovals);
+    }
 
-  // 2️⃣ Handle unsaved LINE ITEM approvals directly
-  const changedLineItems = editData?.subOrder.products
-    .filter(p => p.isNew || p.quantity !== p.oldQuantity)
-    .map(p => ({
-      materialCode: p.code,
-      materialDescription: p.name,
-      wattPeak: p.wattPeak,
-      oldQuantity: p.oldQuantity || p.quantity,
-      newQuantity: p.quantity,
-      oldPricePerWp: p.oldPricePerWp,
-      pricePerWp: p.pricePerWp,
-      total: p.totalValue,
-      reason: p.reason || "N/A",
-    }));
+    // 2️⃣ Handle unsaved LINE ITEM approvals directly
+    const changedLineItems = editData?.subOrder.products
+      .filter(p => p.isNew)
+      .map(p => ({
+        materialCode: p.code,
+        materialDescription: p.name,
+        wattPeak: p.wattPeak,
+        oldQuantity: p.oldQuantity || p.quantity,
+        newQuantity: p.quantity,
+        oldPricePerWp: p.oldPricePerWp,
+        pricePerWp: p.pricePerWp,
+        total: p.totalValue,
+        reason: p.reason || "N/A",
+      }));
 
-  if (changedLineItems.length > 0) {
-    approvalsToSend.push({
-      orderSplitId,
-      requestType: "LINE ITEM",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(),
-      orderId: subOrderData.subOrder.id,
-      details: {
-        soNumber: subOrderData.subOrder.id,
+    if (changedLineItems.length > 0) {
+      approvalsToSend.push({
+        orderSplitId,
+        requestType: "LINE ITEM",
+        requestedBy: user.id,
+        status: "Pending",
         customer: subOrderData.subOrder.customer,
-        orderDate: subOrderData.subOrder.orderDate,
-        totalValue: subOrderData.subOrder.totalValue,
-        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-        salesPerson: selectedOrder.salesPerson || "N/A",
-        crdd: subOrderData.subOrder.requestedDeliveryDate,
-        quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-        changedProducts: changedLineItems,
-      },
-    });
-  }
-
-  // 3️⃣ Handle unsaved PAYMENT approvals (if edited)
-  if (isNonEmptyObject(editExtractedData)) {
-    approvalsToSend.push({
-      orderSplitId,
-      requestType: "PAYMENT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(),
-      orderId: subOrderData.subOrder.id,
-      details: {
-        subOrder: {
+        orderAmount: subOrderData.subOrder.totalValue.toString(),
+        orderId: subOrderData.subOrder.id,
+        details: {
+          soNumber: subOrderData.subOrder.id,
           customer: subOrderData.subOrder.customer,
           orderDate: subOrderData.subOrder.orderDate,
           totalValue: subOrderData.subOrder.totalValue,
-          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-          expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
-        },
-        masterOrder: {
           opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          customer: subOrderData.masterOrder.customer,
           salesPerson: selectedOrder.salesPerson || "N/A",
-          totalValue: subOrderData.masterOrder.totalValue,
-          quantity: subOrderData.masterOrder.quantity,
-          crdd: subOrderData.masterOrder.orderDate,
+          crdd: subOrderData.subOrder.requestedDeliveryDate,
+          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+          changedProducts: changedLineItems,
         },
-        extractedData: editExtractedData,
-      },
-    });
-  }
-
-  if (approvalsToSend.length === 0) {
-    toast.warn("⚠️ No changes to send for approval");
-    return;
-  }
-
-  try {
-    for (const req of approvalsToSend) {
-      await sendApprovalRequest(req);
-      toast.success(`${req.requestType} approval request sent!`);
+      });
     }
 
-    setPendingApprovals([]); // clear saved approvals after sending
-    await fetchApprovals();
-  } catch (error: any) {
-    toast.error(error.response?.data?.message || "Failed to send one or more approval requests");
-  }
-};
+    // 3️⃣ Handle unsaved PAYMENT approvals (if edited)
+    if (isNonEmptyObject(editExtractedData)) {
+      approvalsToSend.push({
+        orderSplitId,
+        requestType: "PAYMENT",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: subOrderData.subOrder.customer,
+        orderAmount: subOrderData.subOrder.totalValue.toString(),
+        orderId: subOrderData.subOrder.id,
+        details: {
+          subOrder: {
+            customer: subOrderData.subOrder.customer,
+            orderDate: subOrderData.subOrder.orderDate,
+            totalValue: subOrderData.subOrder.totalValue,
+            quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+            expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
+          },
+          masterOrder: {
+            opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+            customer: subOrderData.masterOrder.customer,
+            salesPerson: selectedOrder.salesPerson || "N/A",
+            totalValue: subOrderData.masterOrder.totalValue,
+            quantity: subOrderData.masterOrder.quantity,
+            crdd: subOrderData.masterOrder.orderDate,
+          },
+          extractedData: editExtractedData,
+        },
+      });
+    }
+
+    if (approvalsToSend.length === 0) {
+      toast.warn("⚠️ No changes to send for approval");
+      return;
+    }
+
+    try {
+      for (const req of approvalsToSend) {
+        await sendApprovalRequest(req);
+        toast.success(`${req.requestType} approval request sent!`);
+      }
+
+      setPendingApprovals([]); // clear saved approvals after sending
+      setShowLineItemInputs(false);
+      await fetchApprovals();
+      setShowExtractedData(false);
+      setEditExtractedData(null);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send one or more approval requests");
+    }
+  };
 
   if (isLoading) {
     return <div className="p-6">Loading suborder details...</div>;
@@ -1019,7 +1036,96 @@ export default function SubOrderFullDetails() {
           </button>
         </div>
 
-        {editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
+        {!showLineItemInputs && (
+          <div className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+            <div>
+              <div className="text-gray-500">Material Code</div>
+              <div
+                className="text-blue-600 underline cursor-pointer"
+                onClick={() => navigateToBom(subOrderData.subOrder.products[0]?.code)}
+              >
+                {subOrderData.subOrder.products[0]?.code}
+              </div>
+
+            </div>
+            <div>
+              <div className="text-gray-500">Material Description</div>
+              <div>{subOrderData.subOrder.products[0]?.name}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Watt Peak</div>
+              <div>{subOrderData.subOrder.products[0]?.wattPeak}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Quantity</div>
+              <div>{subOrderData.subOrder.products[0]?.quantity}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Price Per Wp</div>
+              <div>{subOrderData.subOrder.products[0]?.pricePerWp}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Total Value</div>
+              <div>₹{subOrderData.subOrder.products[0]?.totalValue}</div>
+            </div>
+            <div></div>
+          </div>
+        )}
+
+        {/* --- LINE ITEM APPROVALS DISPLAY --- */}
+       {approvalsLoading ? (
+  <div className="text-sm text-gray-500 mt-4">Loading approvals...</div>
+) : (
+  approvals
+    .filter((a) => a.requestType === "LINE ITEM" && a.orderSplitId === splitId)
+    .map((approval, index) => (
+      <div key={index}>
+        {/* Show changed products */}
+        {approval.details.changedProducts?.length > 0 && (
+          <div className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+            {approval.details.changedProducts.map((p, i) => (
+              <React.Fragment key={i}>
+                <div>
+                  <div className="text-gray-500">Material Code</div>
+                    <div
+                                className="text-blue-600 underline cursor-pointer"
+                                onClick={() => navigateToBom(subOrderData.subOrder.products[0]?.code)}
+                              >
+                                {p.materialCode}
+                              </div>
+
+                </div>
+                <div>
+                  <div className="text-gray-500">Material Description</div>
+                 <div>{p.materialDescription}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Watt Peak</div>
+                  <div>{p.wattPeak}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Quantity</div>
+                  <div>{p.newQuantity}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Price Per Wp</div>
+                  <div>{p.pricePerWp}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Total Value</div>
+                  <div>₹{p.total}</div>
+                </div>
+                <div></div>
+              </React.Fragment>
+            ))}
+          </div>
+        )}
+      </div>
+    ))
+)}
+
+
+        {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
           <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md">
             <div>
               <div className="text-gray-500">Material Code</div>
@@ -1027,7 +1133,9 @@ export default function SubOrderFullDetails() {
                 <input
                   type="text"
                   value={product.code}
-                  onChange={(e) => handleInputChange('subOrder', `products.${index}.code`, e.target.value)}
+                  onChange={(e) =>
+                    handleInputChange("subOrder", `products.${index}.code`, e.target.value)
+                  }
                   className="border rounded p-1 w-full"
                 />
               ) : (
@@ -1038,34 +1146,36 @@ export default function SubOrderFullDetails() {
                   {product.code}
                 </div>
               )}
+
+              {/* 👇 Show details if we found a match */}
+              {prices?.find(p => p.Material === product.code) && (
+                <div className="mt-2 p-2 border rounded bg-gray-50 text-xs">
+                  {(() => {
+                    const matched = prices.find(p => p.Material === product.code);
+                    return (
+                      <>
+                        <div><strong>{matched.Material_Description}</strong></div>
+                        <div>Price: {matched.Amount} {matched.Condition_Currency}</div>
+                        <div>Unit: {matched.Unit_of_Measure}</div>
+                        <div>Valid: {matched.Valid_From} → {matched.Valid_To}</div>
+                        <div>Watpeak: {matched.Watpeak}</div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
 
+
             <div>
-              <div className="text-gray-500">Product Name</div>
-              {(isEditing || product.isNew) ? (
-                <input
-                  type="text"
-                  value={product.name}
-                  onChange={(e) => handleInputChange('subOrder', `products.${index}.name`, e.target.value)}
-                  className="border rounded p-1 w-full"
-                />
-              ) : (
-                <div>{product.name}</div>
-              )}
+              <div className="text-gray-500">Material Description</div>
+              <div>{product.name}</div>
             </div>
 
             <div>
               <div className="text-gray-500">Watt Peak</div>
-              {(isEditing || product.isNew) ? (
-                <input
-                  type="text"
-                  value={product.wattPeak}
-                  onChange={(e) => handleInputChange('subOrder', `products.${index}.wattPeak`, e.target.value)}
-                  className="border rounded p-1 w-full"
-                />
-              ) : (
-                <div>{product.wattPeak}</div>
-              )}
+              <div>{product.wattPeak}</div>
+
             </div>
 
             <div>
@@ -1508,13 +1618,13 @@ export default function SubOrderFullDetails() {
 
             const extractedFields = extracted
               ? {
-                  paymentType: extracted.paymentType || '',
-                  lcNumber: extracted.lcNumber || '',
-                  dateOfIssue: extracted.dateOfIssue || '',
-                  amount: extracted.amount || '',
-                  latestShipmentDate: extracted.latestShipmentDate || '',
-                  pendingAmount: extracted.mandatory?.balance_amount?.value,
-                }
+                paymentType: extracted.paymentType || '',
+                lcNumber: extracted.lcNumber || '',
+                dateOfIssue: extracted.dateOfIssue || '',
+                amount: extracted.amount || '',
+                latestShipmentDate: extracted.latestShipmentDate || '',
+                pendingAmount: extracted.mandatory?.balance_amount?.value,
+              }
               : {};
 
             return (
@@ -1523,10 +1633,10 @@ export default function SubOrderFullDetails() {
                   <div className="mt-2 border-t pt-3 text-sm text-gray-700">
                     <span
                       className={`px-2 py-1 rounded text-xs font-medium ${approval.status === "Pending"
-                          ? "bg-yellow-100 text-yellow-700"
-                          : approval.status === "Approved"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-red-100 text-red-700"
+                        ? "bg-yellow-100 text-yellow-700"
+                        : approval.status === "Approved"
+                          ? "bg-green-100 text-green-700"
+                          : "bg-red-100 text-red-700"
                         }`}
                     >
                       {approval.status}

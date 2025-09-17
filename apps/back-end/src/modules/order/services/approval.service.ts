@@ -6,6 +6,31 @@ import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Document } from '../entity/document.entity';
 import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
 import { addLineItemsSoNumber } from 'src/util/extended/SalesOrder/api.addLineItems';
+import { readFileSync } from "fs";
+import { join } from "path";
+import { Logger } from '@nestjs/common';
+import { readFile } from 'fs/promises';
+import { dummy } from './priceData';
+
+interface PriceDataItem {
+  Material: string;
+  Material_Description: string;
+  Watpeak: number;
+  Amount: string;
+  Condition_Currency: string;
+  Valid_From: string;
+  Valid_To: string;
+}
+
+export interface PriceResponse {
+  material: string;
+  description: string;
+  wattPeak: number;
+  price: number;
+  currency: string;
+  validFrom: string;
+  validTo: string;
+}
 
 export interface ApprovalResponse {
   id:number;
@@ -41,10 +66,36 @@ interface LCData {
 
 @Injectable()
 export class ApprovalService {
+  private readonly logger = new Logger(ApprovalService.name);
   constructor(
     @InjectRepository(Approval)
     private approvalRepo: Repository<Approval>,
   ) {}
+
+
+
+ async getMaterialPrices() {
+    const priceData = dummy;
+    console.log(priceData)
+
+    try {
+      const prices = priceData.data.map((item) => ({
+        material: item.Material,
+        description: item.Material_Description,
+        wattPeak: item.Watpeak,
+        price: parseFloat(item.Amount),
+        currency: item.Condition_Currency,
+        validFrom: item.Valid_From,
+        validTo: item.Valid_To,
+      }));
+     console.log(prices)
+      
+      return prices;
+    } catch (err) {
+      this.logger.error(`Error processing price data: ${err.message}`);
+      throw new InternalServerErrorException('Failed to process material prices');
+    }
+  }
 
 async createApproval(dto: CreateApprovalDto) {
   const approval = this.approvalRepo.create({
@@ -96,7 +147,7 @@ async getApprovalsForOrder(orderSplitId: string) {
     relations: ['requestedBy'],
   });
 
-  console.log('approvals',approvals)
+  //console.log('approvals',approvals)
   return approvals.map((approval) => ({
     id: approval.displayCode,   // ✅ return displayCode instead of requestId
     orderId: approval.orderId,

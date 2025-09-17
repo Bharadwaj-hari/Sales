@@ -6,12 +6,14 @@ import { toast } from "react-toastify";
 interface ApprovalState {
   approvals: Approval[];
   selectedApproval: Approval | null;
+  prices: any[]; 
   loading: boolean;
   totalCount: number;
   currentPage: number;
   pageSize: number;
   fetchApprovals: (page: number, limit: number) => Promise<void>;
   fetchApprovalById: (id: string) => Promise<void>;
+  fetchPrices: (orderId: string) => Promise<void>;  
   updateStatus: (id: number, status: "APPROVED" | "REJECTED") => Promise<void>;
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
@@ -20,6 +22,7 @@ interface ApprovalState {
 export const useApprovalStore = create<ApprovalState>((set,get) => ({
   approvals: [],
   selectedApproval: null,
+  prices: [],
   loading: false,
   totalCount: 0,
   currentPage: 1,
@@ -153,6 +156,20 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
       set({ loading: false });
     }
   },
+
+  fetchPrices: async () => {
+  set({ loading: true });
+  try {
+    const prices = await approvalService.getPrices(); // 👈 no orderId
+    console.log("Fetched prices:", prices);
+    set({ prices }); // store only the prices array
+  } catch (error) {
+    console.error("Error fetching prices:", error);
+    toast.error("Failed to fetch prices");
+  } finally {
+    set({ loading: false });
+  }
+},
 
   setPage: (page: number) => set({ currentPage: page }),
   setPageSize: (size: number) => set({ pageSize: size }),
