@@ -10,6 +10,9 @@ import { ContactsOutlined } from "@mui/icons-material";
 import SalesTable from "./Orderlist";
 import { useActivityStore } from "../store/activity.store";
 import React from "react";
+import ShipmentDropdown from "./modals/shippment.modal";
+import { createDo } from "Service/sales.service";
+
 
 interface Product {
   code: string;
@@ -157,6 +160,13 @@ export default function SubOrderFullDetails() {
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const { activities, fetchActivities, addActivity, loading } = useActivityStore();
   const [comment, setComment] = useState("");
+
+  const [selected, setSelected] = useState<string>("");
+
+  const [showModal, setShowModal] = useState(false);
+
+  const navigate = useNavigate()
+
   const [editingPriceIndex, setEditingPriceIndex] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
   const [pricePerWp, setPricePerWp] = useState(false);
@@ -164,7 +174,8 @@ export default function SubOrderFullDetails() {
   const [showLineItemInputs, setShowLineItemInputs] = useState(false);
 
 
-  const navigate = useNavigate();
+
+
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
@@ -183,7 +194,7 @@ export default function SubOrderFullDetails() {
   }, [orderSplitId, fetchActivities]);
 
   console.log('prices', prices);
-  console.log('approvals',approvals);
+  console.log('approvals', approvals);
 
   const handleSend = async () => {
     if (!comment.trim()) return;
@@ -477,6 +488,71 @@ export default function SubOrderFullDetails() {
     }
   };
 
+
+  const handleCreateDispatchOrder = () => {
+    console.log("order id")
+    createDo(subOrderData.subOrder.id, selected);
+
+  }
+
+
+  // handleCreateDispatchOrder
+  const handleSendRequestForApproval = async () => {
+    if (isEditingExtracted) {
+      handleExtractedSave();
+    }
+
+    if (!orderSplitId || !user?.id || !subOrderData) {
+      toast.error("Missing order or user information");
+      return;
+    }
+
+    // Construct payload with required + edited extracted data
+    // find the splitOrder matching the orderSplitId
+    const currentSplitOrder = selectedOrder.splitOrders.find(
+      (so) => so.id === orderSplitId
+    );
+
+    const payload = {
+      orderSplitId,
+      requestType: "PAYMENT",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: {
+        subOrder: {
+          customer: subOrderData.subOrder.customer,
+          orderDate: subOrderData.subOrder.orderDate,
+          totalValue: subOrderData.subOrder.totalValue,
+          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+          expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
+        },
+        masterOrder: {
+          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+          customer: subOrderData.masterOrder.customer,
+          salesPerson: currentSplitOrder?.salesPerson || "N/A", // ✅ use salesperson from splitOrder
+          totalValue: subOrderData.masterOrder.totalValue,
+          quantity: subOrderData.masterOrder.quantity,
+          crdd: subOrderData.masterOrder.orderDate,
+        },
+        extractedData: editExtractedData || extractedData, // 🔹 include edited extracted data
+      },
+    };
+
+
+    try {
+      await sendApprovalRequest(payload);
+      setApprovalRequested(true);
+      toast.success("Approval request sent successfully!");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
+    }
+  };
+
+
+
   const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
     setEditData(prev => {
       if (!prev) return prev;
@@ -713,51 +789,51 @@ export default function SubOrderFullDetails() {
     setLineItemChanged(false);
   };
 
-const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
-  setApprovals(prev => {
-    const updated = [...prev];
-    updated[approvalIndex].details.changedProducts[productIndex].pricePerWp = newPrice;
-    return updated;
-  });
-};
-
-const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
-  setApprovals(prev => {
-    const updated = [...prev];
-    updated[approvalIndex].details.changedProducts[productIndex].reason = reason;
-    return updated;
-  });
-};
-
-const handleSaveApprovalPrice = (approvalIndex: number, productIndex: number) => {
-  const product = approvals[approvalIndex].details.changedProducts[productIndex];
-
-  if (!product.reason) {
-    toast.warn("Reason is required for price change");
-    return;
-  }
-
-  // Save to pending approvals
-  setPendingApprovals(prev => [...prev, approvals[approvalIndex]]);
-  toast.success("PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'.");
-
-  setEditingPriceIndex(null);
-};
-
-const handleCancelApprovalPrice = (productIndex: number) => {
-  setApprovals(prev => {
-    const updated = [...prev];
-    updated.forEach(a => {
-      if (a.details.changedProducts[productIndex]) {
-        a.details.changedProducts[productIndex].pricePerWp =
-          a.details.changedProducts[productIndex].oldPricePerWp;
-        a.details.changedProducts[productIndex].reason = "";
-      }
+  const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
+    setApprovals(prev => {
+      const updated = [...prev];
+      updated[approvalIndex].details.changedProducts[productIndex].pricePerWp = newPrice;
+      return updated;
     });
-    return updated;
-  });
-  setEditingPriceIndex(null);
-};
+  };
+
+  const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
+    setApprovals(prev => {
+      const updated = [...prev];
+      updated[approvalIndex].details.changedProducts[productIndex].reason = reason;
+      return updated;
+    });
+  };
+
+  const handleSaveApprovalPrice = (approvalIndex: number, productIndex: number) => {
+    const product = approvals[approvalIndex].details.changedProducts[productIndex];
+
+    if (!product.reason) {
+      toast.warn("Reason is required for price change");
+      return;
+    }
+
+    // Save to pending approvals
+    setPendingApprovals(prev => [...prev, approvals[approvalIndex]]);
+    toast.success("PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'.");
+
+    setEditingPriceIndex(null);
+  };
+
+  const handleCancelApprovalPrice = (productIndex: number) => {
+    setApprovals(prev => {
+      const updated = [...prev];
+      updated.forEach(a => {
+        if (a.details.changedProducts[productIndex]) {
+          a.details.changedProducts[productIndex].pricePerWp =
+            a.details.changedProducts[productIndex].oldPricePerWp;
+          a.details.changedProducts[productIndex].reason = "";
+        }
+      });
+      return updated;
+    });
+    setEditingPriceIndex(null);
+  };
 
   const isNonEmptyObject = (obj: any) =>
     obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
@@ -880,7 +956,7 @@ const handleCancelApprovalPrice = (productIndex: number) => {
           currentStep={1}
           steps={[
             { title: "Order Placed" },
-            { title: "In Production" },
+            { title: "Order Approval" },
             { title: "Sub Orders Created" },
             { title: "Dispatch" },
             { title: "Shipped" },
@@ -935,8 +1011,8 @@ const handleCancelApprovalPrice = (productIndex: number) => {
             <div>₹{subOrderData.subOrder.totalValue}</div>
           </div>
         </div>
-      
-       
+
+
         <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
           <div>
@@ -964,7 +1040,7 @@ const handleCancelApprovalPrice = (productIndex: number) => {
             <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
           </div>
         </div>
-    
+
       </div>
 
 
@@ -1018,124 +1094,124 @@ const handleCancelApprovalPrice = (productIndex: number) => {
         )}
 
         {/* --- LINE ITEM APPROVALS DISPLAY --- */}
-{approvalsLoading ? (
-  <div className="text-sm text-gray-500 mt-4">Loading approvals...</div>
-) : (
-  approvals
-    .filter((a) => a.requestType === "LINE ITEM" && a.orderSplitId === splitId)
-    .map((approval, approvalIndex) => (
-      <div key={approvalIndex}>
-        {approval.details.changedProducts?.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
-            {approval.details.changedProducts.map((p, i) => (
-              <React.Fragment key={i}>
-                {/* Material Code */}
-                <div>
-                  <div className="text-gray-500">Material Code</div>
-                  <div
-                    className="text-blue-600 underline cursor-pointer"
-                    onClick={() => navigateToBom(p.materialCode)}
-                  >
-                    {p.materialCode}
-                  </div>
-                </div>
-
-                {/* Material Description */}
-                <div>
-                  <div className="text-gray-500">Material Description</div>
-                  <div>{p.materialDescription}</div>
-                </div>
-
-                {/* Watt Peak */}
-                <div>
-                  <div className="text-gray-500">Watt Peak</div>
-                  <div>{p.wattPeak}</div>
-                </div>
-
-                {/* Quantity */}
-                <div>
-                  <div className="text-gray-500">Quantity</div>
-                  <div>{p.newQuantity}</div>
-                </div>
-
-                {/* Price Per Wp (editable) */}
-                <div>
-                  <div className="text-gray-500">Price Per Wp</div>
-                  {isEditing && pricePerWp && editingPriceIndex === i ? (
-                    <div className="space-y-2">
-                      <input
-                        type="number"
-                        value={p.pricePerWp}
-                        onChange={(e) =>
-                          handleInputChange(
-                            "subOrder",
-                            `products.${i}.pricePerWp`,
-                            Number(e.target.value)
-                          )
-                        }
-                        className="border p-1 rounded"
-                      />
-
-                      <div className="mt-2">
-                        <div className="text-gray-500 text-xs">
-                          Reason for change
+        {approvalsLoading ? (
+          <div className="text-sm text-gray-500 mt-4">Loading approvals...</div>
+        ) : (
+          approvals
+            .filter((a) => a.requestType === "LINE ITEM" && a.orderSplitId === splitId)
+            .map((approval, approvalIndex) => (
+              <div key={approvalIndex}>
+                {approval.details.changedProducts?.length > 0 && (
+                  <div className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+                    {approval.details.changedProducts.map((p, i) => (
+                      <React.Fragment key={i}>
+                        {/* Material Code */}
+                        <div>
+                          <div className="text-gray-500">Material Code</div>
+                          <div
+                            className="text-blue-600 underline cursor-pointer"
+                            onClick={() => navigateToBom(p.materialCode)}
+                          >
+                            {p.materialCode}
+                          </div>
                         </div>
-                        <input
-                          type="text"
-                          value={p.reason || ""}
-                          onChange={(e) =>
-                            handleInputChange(
-                              "subOrder",
-                              `products.${i}.reason`,
-                              e.target.value
-                            )
-                          }
-                          className="border p-1 rounded"
-                        />
-                      </div>
 
-                      <div className="flex gap-2 mt-1">
-                        <button
-                          onClick={() => handleSaveApprovalPrice(approvalIndex, i)}
-                          className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
-                        >
-                          Save
-                        </button>
-                        <button
-                          onClick={() => handleCancelApprovalPrice(i)}
-                          className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
-                        >
-                          X
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <div>{p.pricePerWp}</div>
-                      <button
-                        onClick={() => setEditingPriceIndex(i)}
-                        className="px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
-                      >
-                        Edit
-                      </button>
-                    </div>
-                  )}
-                </div>
+                        {/* Material Description */}
+                        <div>
+                          <div className="text-gray-500">Material Description</div>
+                          <div>{p.materialDescription}</div>
+                        </div>
 
-                {/* Total */}
-                <div>
-                  <div className="text-gray-500">Total Value</div>
-                  <div>₹{p.total}</div>
-                </div>
+                        {/* Watt Peak */}
+                        <div>
+                          <div className="text-gray-500">Watt Peak</div>
+                          <div>{p.wattPeak}</div>
+                        </div>
 
-                <div></div>
-              </React.Fragment>
-            ))}
-          </div>
+                        {/* Quantity */}
+                        <div>
+                          <div className="text-gray-500">Quantity</div>
+                          <div>{p.newQuantity}</div>
+                        </div>
+
+                        {/* Price Per Wp (editable) */}
+                        <div>
+                          <div className="text-gray-500">Price Per Wp</div>
+                          {isEditing && pricePerWp && editingPriceIndex === i ? (
+                            <div className="space-y-2">
+                              <input
+                                type="number"
+                                value={p.pricePerWp}
+                                onChange={(e) =>
+                                  handleInputChange(
+                                    "subOrder",
+                                    `products.${i}.pricePerWp`,
+                                    Number(e.target.value)
+                                  )
+                                }
+                                className="border p-1 rounded"
+                              />
+
+                              <div className="mt-2">
+                                <div className="text-gray-500 text-xs">
+                                  Reason for change
+                                </div>
+                                <input
+                                  type="text"
+                                  value={p.reason || ""}
+                                  onChange={(e) =>
+                                    handleInputChange(
+                                      "subOrder",
+                                      `products.${i}.reason`,
+                                      e.target.value
+                                    )
+                                  }
+                                  className="border p-1 rounded"
+                                />
+                              </div>
+
+                              <div className="flex gap-2 mt-1">
+                                <button
+                                  onClick={() => handleSaveApprovalPrice(approvalIndex, i)}
+                                  className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  onClick={() => handleCancelApprovalPrice(i)}
+                                  className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
+                                >
+                                  X
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <div>{p.pricePerWp}</div>
+                              <button
+                                onClick={() => setEditingPriceIndex(i)}
+                                className="px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
+                              >
+                                Edit
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Total */}
+                        <div>
+                          <div className="text-gray-500">Total Value</div>
+                          <div>₹{p.total}</div>
+                        </div>
+
+                        <div></div>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
         )}
-      </div>
-    ))
-)}
 
 
 
@@ -1213,7 +1289,7 @@ const handleCancelApprovalPrice = (productIndex: number) => {
               <div className="text-gray-500 mb-1">Price Per Wp</div>
               <div>{product.pricePerWp}</div>
             </div>
-       
+
 
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -1669,18 +1745,33 @@ const handleCancelApprovalPrice = (productIndex: number) => {
         </div>
       </div>
 
-      <div className="flex flex-col items-end mt-4 gap-2">
+      <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
+
+        <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown>
         <button
-          onClick={handleSendAllApprovals}
-          className="px-4 py-2 bg-[#0080F7] text-white rounded hover:bg-blue-700"
+          onClick={handleCreateDispatchOrder}
+          className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
         >
-          Send for Approval
+          Create Dispatch Order
         </button>
-        <button
-          className="px-4 py-2 bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
-        >
-          Send for Exception Approval
-        </button>
+        {/* Left side buttons (now on right too) */}
+        <div className="flex flex-col gap-2">
+          <button
+            onClick={handleSendAllApprovals}
+            className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
+          >
+            Send for Approval
+          </button>
+
+          <button
+            className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+          >
+            Send for Exception Approval
+          </button>
+        </div>
+
+        {/* Right side button */}
+
       </div>
     </div>
   );

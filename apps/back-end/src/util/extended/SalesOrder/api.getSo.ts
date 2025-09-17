@@ -1,7 +1,7 @@
 import { authGetCSRFToken } from "./api.createSo";
 
 export async function getSoDetails(soNumber: string) {
-    let url = process.env.SAP_API + "/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder" + "('" + soNumber + "')";
+    let url = process.env.SAP_API + "/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder" + "('" + soNumber + "')"+"?$expand=to_Item";
 
     const { csrfToken, cookies, etag } = await authGetCSRFToken();
 
