@@ -521,9 +521,19 @@ const handleExtractedSave = async () => {
       </div>*/}
 
       {/* Order Details */}
+      
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-start mb-4">
-          <h3 className="font-medium text-[#0080F7]">Order Details</h3>
+          
+         <div className="flex items-center gap-3">
+      <button
+        onClick={() => window.history.back()}
+        className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+      >
+        ← Back
+      </button>
+      <h3 className="font-medium text-[#0080F7]">Order Details</h3>
+    </div>
           <div className="flex gap-2">
             {isEditing ? (
               <>
