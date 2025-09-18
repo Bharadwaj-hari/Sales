@@ -22,8 +22,6 @@ export class ApprovalController {
 
    @Get('/get-price')
   async getPrices() { // Add return type
-
-    console.log("its calling")
     return await this.approvalService.getMaterialPrices();
   }
 

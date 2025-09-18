@@ -64,25 +64,40 @@ export async function addLineItemsSoNumber({
     "X-Requested-With": "XMLHttpRequest",
   });
 
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(reqBody),
-      credentials: "include",
-    });
+try {
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(reqBody),
+    credentials: "include",
+  });
 
-    if (!response.ok) {
-      const text = await response.text();
-      console.error("SAP addLineItem error:", text);
-      return null;
-    }
+  const text = await response.text();
 
-    const text = await response.text();
-    return text ? JSON.parse(text) : null;
+  // ✅ Log raw response text (for debugging)
+  
+  
 
-  } catch (err) {
-    console.error("Error sending update to SAP:", err);
-    throw err;
+  if (!response.ok) {
+    console.error("SAP addLineItem error:", text);
+    return null;
   }
+
+  let parsed: any = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch (err) {
+    console.error("❌ Failed to parse SAP response JSON:", err);
+  }
+
+  // ✅ Log parsed JSON response
+  console.log("=== SAP API Response (parsed) ===");
+  console.dir(parsed, { depth: null });
+
+  return parsed;
+} catch (err) {
+  console.error("Error sending update to SAP:", err);
+  throw err;
+}
+
 }
