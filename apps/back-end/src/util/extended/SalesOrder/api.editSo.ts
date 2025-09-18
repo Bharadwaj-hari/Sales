@@ -113,7 +113,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
 
 
   export function SapLineItemEdit(payload:any){
-            let url=SAP_BASE_URL+"sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrderItem"; 
+            let url=SAP_BASE_URL+"sap/opu/odata/sap/API_SALES_ORDER_SRV/API_SALES_ORDER_SRV"; 
             return this.makeSapRequest(url,'POST',payload);
   }
 

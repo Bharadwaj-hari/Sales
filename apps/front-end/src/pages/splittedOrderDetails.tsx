@@ -655,36 +655,56 @@ useEffect(() => {
   };
 
   // New functions for approval price editing
-  const handleEditApprovalPrice = (approvalIndex: number, productIndex: number) => {
-    setEditingApprovalPrice({ approvalIndex, productIndex });
-    const approval = approvals[approvalIndex];
-    const product = approval.details.changedProducts[productIndex];
-    setApprovalReasons(prev => ({
-      ...prev,
-      [`${approvalIndex}-${productIndex}`]: product.reason || ""
-    }));
-  };
+const handleEditApprovalPrice = (
+  approvalIndex: number,
+  productIndex: number,
+  product: any
+) => {
+  setEditingApprovalPrice({ approvalIndex, productIndex });
 
-const handleSaveApprovalPrice = (approvalIndex: number, productIndex: number) => {
+  setApprovalReasons(prev => ({
+    ...prev,
+    [`${approvalIndex}-${productIndex}`]: product?.reason || ""
+  }));
+};
+
+const handleSaveApprovalPrice = (
+  approvalIndex: number,
+  productIndex: number,
+  product: any
+) => {
   const reason = approvalReasons[`${approvalIndex}-${productIndex}`];
   if (!reason) {
     toast.warn("Reason is required for price change");
     return;
   }
 
+  if (!product) {
+    console.error("No product found for save", { approvalIndex, productIndex });
+    return;
+  }
+
   const newPrice = editedApprovalPrices[`${approvalIndex}-${productIndex}`];
   const originalApproval = approvals[approvalIndex];
-  const product = originalApproval.details.changedProducts[productIndex];
-  
+
+  console.log(
+    "Saving new price",
+    newPrice,
+    "for product",
+    product.materialCode,
+    "reason:",
+    reason
+  );
+
   if (newPrice === product.oldPricePerWp) {
     toast.warn("No change in price");
     return;
   }
 
-  // Create a proper approval request object
+  // ✅ Build approval request directly from product param
   const approvalRequest = {
     orderSplitId: originalApproval.orderSplitId,
-    requestType: "PRICE CHANGE", // Ensure this matches what the backend expects
+    requestType: "PRICE CHANGE",
     requestedBy: user.id,
     status: "Pending",
     customer: originalApproval.customer,
@@ -699,31 +719,37 @@ const handleSaveApprovalPrice = (approvalIndex: number, productIndex: number) =>
       salesPerson: originalApproval.details.salesPerson || "N/A",
       crdd: originalApproval.details.crdd,
       quantity: originalApproval.details.quantity,
-      changedProducts: [{
-        materialCode: product.materialCode,
-        materialDescription: product.materialDescription,
-        wattPeak: product.wattPeak,
-        oldQuantity: product.oldQuantity,
-        newQuantity: product.newQuantity,
-        oldPricePerWp: product.oldPricePerWp,
-        pricePerWp: newPrice,
-        total: product.newQuantity * newPrice, // Recalculate total
-        reason: reason,
-      }],
+      changedProducts: [
+        {
+          materialCode: product.materialCode,
+          materialDescription: product.materialDescription,
+          wattPeak: product.wattPeak,
+          oldQuantity: product.oldQuantity,
+          newQuantity: product.newQuantity,
+          oldPricePerWp: product.oldPricePerWp,
+          pricePerWp: newPrice,
+          total: product.newQuantity * newPrice,
+          reason: reason,
+        },
+      ],
     },
   };
 
-  setPendingApprovals(prev => [...prev, approvalRequest]);
-  toast.success("PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'.");
-  
-  setEditedApprovalPrices(prev => {
-    const newState = {...prev};
+  setPendingApprovals((prev) => [...prev, approvalRequest]);
+  toast.success(
+    "PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'."
+  );
+
+  // cleanup
+  setEditedApprovalPrices((prev) => {
+    const newState = { ...prev };
     delete newState[`${approvalIndex}-${productIndex}`];
     return newState;
   });
-  
+
   setEditingApprovalPrice(null);
 };
+
 
 const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) => {
   setEditedApprovalPrices(prev => {
@@ -1058,7 +1084,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                     className="border rounded p-1 w-full"
                     placeholder="Enter reason"
                   />
-                  <div className="flex gap-2">
+                  {/*<div className="flex gap-2">
                     <button
                       onClick={() => editingPriceIndex === index ? handleSavePrice(index) : handleSaveLineItem(index)}
                       className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
@@ -1071,7 +1097,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                     >
                       Cancel
                     </button>
-                  </div>
+                  </div>*/}
                 </div>
               )}
             </div>
@@ -1167,7 +1193,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
   {/* ✅ Show button only if status is Approved */}
   {approval.status === "Approved" && (
     <button
-      onClick={() => handleEditApprovalPrice(approvalIndex, productIndex)}
+      onClick={() => handleEditApprovalPrice(approvalIndex, productIndex,p)}
       className="mt-2 px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
     >
       Edit Price
@@ -1195,7 +1221,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                       />
                       <div className="flex gap-2">
                         <button
-                          onClick={() => handleSaveApprovalPrice(approvalIndex, productIndex)}
+                          onClick={() => handleSaveApprovalPrice(approvalIndex, productIndex,p)}
                           className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
                         >
                           Save
