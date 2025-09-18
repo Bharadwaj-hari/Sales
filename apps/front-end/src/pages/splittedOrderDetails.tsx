@@ -12,6 +12,9 @@ import { useActivityStore } from "../store/activity.store";
 import React from "react";
 import ShipmentDropdown from "./modals/shippment.modal";
 import { createDo } from "Service/sales.service";
+import { getAccountInformation } from "../Service/sales.service";
+import { approvalService } from "Service/approval.service";
+import { aM } from "vitest/dist/chunks/reporters.d.DL9pg5DB.js";
 
 interface Product {
   code: string;
@@ -163,12 +166,59 @@ export default function SubOrderFullDetails() {
   const [approvalReasons, setApprovalReasons] = useState<{[key: string]: string}>({});
   const [editedApprovalPrices, setEditedApprovalPrices] = useState<{[key: string]: number}>({});
    const [selected, setSelected] = useState<string>("");
+   const [loadingLedger,setLoadingLedger] =useState(false);
+   const [ledgerBalance,setLedgerBalance]= useState('');
+   const [ledgerAmount, setLedgerAmount] = useState<number | null>(null);
+
+   
+
 
   const navigate = useNavigate();
 
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
+
+useEffect(() => {
+  console.log("selectedOrder", selectedOrder);
+
+  const fetchLedger = async () => {
+    const soldToPartyId = selectedOrder?.splitOrders?.[32]?.accountInfo?.shipToParties?.[0]?.value;
+
+    if (!soldToPartyId) {
+      console.warn("⚠️ No soldToPartyId found in selectedOrder");
+      return;
+    }
+
+    console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
+    setLoadingLedger(true);
+
+   try {
+  const data = await approvalService.getLedgerBalance(soldToPartyId);
+
+  const amount =data?.response
+
+  console.log("💰 Ledger Amount:", amount);
+
+  setLedgerAmount(amount ? parseFloat(amount) : null);
+  setLedgerBalance(data);
+} catch (error: any) {
+  console.error("❌ Error fetching ledger balance:", error);
+  toast.error("Failed to fetch ledger balance");
+} finally {
+  setLoadingLedger(false);
+}
+
+  };
+
+  if (selectedOrder) {
+    fetchLedger();
+  }
+}, [selectedOrder]);
+
+
+
+  
 
   useEffect(() => {
     if (orderSplitId) {
@@ -678,90 +728,6 @@ const handleEditApprovalPrice = (
     [`${approvalIndex}-${productIndex}`]: product?.reason || ""
   }));
 };
-
-/*const handleSaveApprovalPrice = (
-  approvalIndex: number,
-  productIndex: number,
-  product: any
-) => {
-  const reason = approvalReasons[`${approvalIndex}-${productIndex}`];
-  if (!reason) {
-    toast.warn("Reason is required for price change");
-    return;
-  }
-
-  if (!product) {
-    console.error("No product found for save", { approvalIndex, productIndex });
-    return;
-  }
-
-  const newPrice = editedApprovalPrices[`${approvalIndex}-${productIndex}`];
-  const originalApproval = approvals[approvalIndex];
-
-
-  console.log(
-    "Saving new price",
-    newPrice,
-    "for product",
-    product.materialCode,
-    "reason:",
-    reason
-  );
-
-  if (newPrice === product.oldPricePerWp) {
-    toast.warn("No change in price");
-    return;
-  }
-
-  // ✅ Build approval request directly from product param
-  const approvalRequest = {
-    orderSplitId: originalApproval.orderSplitId,
-    requestType: "PRICE CHANGE",
-    requestedBy: user.id,
-    status: "Pending",
-    customer: originalApproval.customer,
-    orderAmount: newPrice.toString(),
-    orderId: originalApproval.orderId,
-    details: {
-      soNumber: originalApproval.details.soNumber,
-      customer: originalApproval.details.customer,
-      orderDate: originalApproval.details.orderDate,
-      totalValue: originalApproval.details.totalValue,
-      opportunityId: originalApproval.details.opportunityId || "N/A",
-      salesPerson: originalApproval.details.salesPerson || "N/A",
-      crdd: originalApproval.details.crdd,
-      quantity: product.newQuantity, // ✅ correct quantity
-      changedProducts: [
-        {
-          materialCode: product.materialCode,
-          materialDescription: product.materialDescription,
-          wattPeak: product.wattPeak,
-          oldQuantity: product.oldQuantity,
-          newQuantity: product.newQuantity,
-          oldPricePerWp: product.oldPricePerWp,
-          pricePerWp: newPrice,
-          total: product.newQuantity * newPrice,
-          reason: reason,
-          salesOrderItem: product.salesOrderItem || null, // ✅ keep track of SO item
-        },
-      ],
-    },
-  };
-
-  setPendingApprovals((prev) => [...prev, approvalRequest]);
-  toast.success(
-    "PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'."
-  );
-
-  // cleanup
-  setEditedApprovalPrices((prev) => {
-    const newState = { ...prev };
-    delete newState[`${approvalIndex}-${productIndex}`];
-    return newState;
-  });
-
-  setEditingApprovalPrice(null);
-};*/
 
 const handleSaveApprovalPrice = (
   approvalIndex: number,
@@ -1479,6 +1445,14 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
             <div className="text-gray-500">Validity date</div>
             <div>{subOrderData.payment.validity}</div>
           </div>
+
+          <div className="flex justify-between py-1">
+  <span className="font-medium text-gray-600"> Credit</span>
+  <span className="font-bold text-green-600 text-lg">
+    {ledgerAmount || ''}
+  </span>
+</div>
+
         </div>
 
         <div className="mt-4 border-t pt-4 text-sm">
@@ -1708,7 +1682,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
       </div>
 
       {/* Activity Feed */}
-      <div className="space-y-4">
+      <div className="space-y-4 bg-[#FFFFFF]">
         {activities?.filter(Boolean).map((act) => {
           const userEmail = act?.user?.email || "Unknown User";
           let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
@@ -1721,7 +1695,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                 </div>
-                <div className="font-medium text-[#868686]">
+                <div className="font-medium text-[#868686]" >
                   <span className="text-[#000000] mr-2">{displayName}:</span>
                   {act?.comment || act?.activityName || "No comment"}
                 </div>
@@ -1743,7 +1717,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Type your comment..."
-            className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="flex-1 border border-gray-300 bg-[#FFFFFF] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
           <button onClick={handleSend} className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
             Send

@@ -47,6 +47,11 @@ export class ApprovalController {
     );
   }
 
+    @Get('/ledger-balance/:soldToPartyId')
+  async getLedgerBalance(@Param('soldToPartyId') soldToPartyId: string) {
+    return this.approvalService.getLedgerBalanceByCustomer(soldToPartyId);
+  }
+
  
 
   @Get('request/:requestId')

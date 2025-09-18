@@ -7,6 +7,7 @@ import {
   IsArray,
   IsDateString,
   IsBoolean,
+  IsObject
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -37,8 +38,7 @@ class MaterialDto {
   quantity: number;
 
   @IsNotEmpty()
-  @IsNumber()
-  pricePerWp: number;
+  pricePerWp: any;
 
   @IsNotEmpty()
   @IsNumber()
@@ -125,4 +125,9 @@ export class CreateOrderSplitDto {
 
   @IsOptional()
   salesPerson?: string; 
+
+  @IsOptional()
+  @IsObject()
+  accountInfo?: any;
+
 }

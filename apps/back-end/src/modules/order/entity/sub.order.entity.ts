@@ -62,4 +62,7 @@ requestedDeliveryDate?: string;
  @Column({ type: 'varchar', length: 255, nullable: true })
   salesPerson?: string;
 
+  @Column({ type: 'jsonb', nullable: true })
+  accountInfo?: any; 
+
 }
