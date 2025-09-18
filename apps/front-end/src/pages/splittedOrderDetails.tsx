@@ -245,6 +245,8 @@ export default function SubOrderFullDetails() {
     loadApprovals();
   }, []);
 
+
+
   useEffect(() => {
     console.log(
       "Approvals subOrders:",
@@ -1745,30 +1747,42 @@ export default function SubOrderFullDetails() {
         </div>
       </div>
 
-      <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
+<div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
 
-        <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown>
-        <button
-          onClick={handleCreateDispatchOrder}
-          className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
-        >
-          Create Dispatch Order
-        </button>
-        {/* Left side buttons (now on right too) */}
-        <div className="flex flex-col gap-2">
-          <button
-            onClick={handleSendAllApprovals}
-            className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
-          >
-            Send for Approval
-          </button>
+   <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
+  <button
+    onClick={handleCreateDispatchOrder}
+    className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
+  >
+    Create Dispatch Order
+  </button>
+  {/* Left side buttons (now on right too) */}
+  <div className="flex flex-col gap-2">
+    <button
+      onClick={handleSendAllApprovals}
+      className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
+    >
+      Send for Approval
+    </button>
 
-          <button
-            className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
-          >
-            Send for Exception Approval
-          </button>
-        </div>
+    <button
+    onClick={handleExceptionApporval}
+      className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+    >
+      Send for Exception Approval
+    </button>
+  </div>
+
+  {/* Right side button */}
+  
+</div>
+
+
+
+      
+        
+      
+
 
         {/* Right side button */}
 

@@ -30,11 +30,16 @@ export async function updateSoDetailsR2R3(soNumber: string,status:string) {
         headers
     })
 
-    if (response.ok && response.status == 200) {
-        return response.json();
+
+    
+    if (response.ok) {
+        return {success:true,data:"so updated"}
     }
     else {
-        console.log("there is error to get so", response.json())
+        let data=await response.json()
+        console.log("there is error to get so", data)
+
+
         return null;
     }
 }

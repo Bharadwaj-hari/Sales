@@ -166,7 +166,7 @@ async createApproval(dto: CreateApprovalDto) {
 
   async updateStatus(
     requestId: number,
-    status: 'APPROVED' | 'REJECTED',
+    status: 'APPROVED' | 'REJECTED'|"PARTIAL_APPROVED",
     payloadFromClient?: any,
     orderId?: string
   ) {
@@ -185,7 +185,7 @@ async createApproval(dto: CreateApprovalDto) {
     console.log('Normalized requestType:', requestType);
 
     try {
-      if (status === 'APPROVED') {
+      if (status === 'APPROVED' || requestType === 'EXCEPTION') {
         // Map of handlers by requestType
         const handlers: Record<string, () => Promise<void>> = {
           PAYMENT: async () => {
@@ -228,6 +228,12 @@ async createApproval(dto: CreateApprovalDto) {
             console.log('Handling PRICE_CHANGE approval. Payload:', payloadFromClient);
             // TODO: add SAP integration for price change here
           },
+
+          EXCEPTION:async()=>{
+               await this.approvalRepo.update({ requestId }, { status: 'PARTIAL_APPROVED' });
+               status === 'APPROVED' ? updateSoDetailsR2R3(orderId, 'X'): updateSoDetailsR2R3(orderId, ' '); 
+               
+          }
         };
 
         // Execute the handler if it exists
