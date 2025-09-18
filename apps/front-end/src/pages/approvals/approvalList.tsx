@@ -52,11 +52,11 @@ const ApprovalsTable: React.FC = () => {
   };
 
   const columns = [
-    {
+   /* {
       id: 'id',
       label: 'Requested Id',
       width: '10%',
-    },
+    },*/
     {
       id: 'orderId',
       label: 'SO Number',
@@ -67,12 +67,12 @@ const ApprovalsTable: React.FC = () => {
       label: 'Customer',
       width: '20%',
     },
-    {
+   /* {
       id: 'orderAmount',
       label: 'Amount',
       width: '15%',
       align: 'right' as const,
-    },
+    },*/
     {
       id: 'requestType',
       label: 'Type',

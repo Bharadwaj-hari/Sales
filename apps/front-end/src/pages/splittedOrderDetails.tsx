@@ -234,6 +234,7 @@ export default function SubOrderFullDetails() {
 
 
   useEffect(() => {
+    console.log('approvals',approvals);
     console.log(
       "Approvals subOrders:",
       approvals.map((a) => a.details?.subOrder)
@@ -678,7 +679,7 @@ const handleEditApprovalPrice = (
   }));
 };
 
-const handleSaveApprovalPrice = (
+/*const handleSaveApprovalPrice = (
   approvalIndex: number,
   productIndex: number,
   product: any
@@ -696,6 +697,7 @@ const handleSaveApprovalPrice = (
 
   const newPrice = editedApprovalPrices[`${approvalIndex}-${productIndex}`];
   const originalApproval = approvals[approvalIndex];
+
 
   console.log(
     "Saving new price",
@@ -728,7 +730,7 @@ const handleSaveApprovalPrice = (
       opportunityId: originalApproval.details.opportunityId || "N/A",
       salesPerson: originalApproval.details.salesPerson || "N/A",
       crdd: originalApproval.details.crdd,
-      quantity: originalApproval.details.quantity,
+      quantity: product.newQuantity, // ✅ correct quantity
       changedProducts: [
         {
           materialCode: product.materialCode,
@@ -740,6 +742,7 @@ const handleSaveApprovalPrice = (
           pricePerWp: newPrice,
           total: product.newQuantity * newPrice,
           reason: reason,
+          salesOrderItem: product.salesOrderItem || null, // ✅ keep track of SO item
         },
       ],
     },
@@ -758,36 +761,89 @@ const handleSaveApprovalPrice = (
   });
 
   setEditingApprovalPrice(null);
-};
+};*/
 
+const handleSaveApprovalPrice = (
+  approvalIndex: number,
+  productIndex: number,
+  product: any
+) => {
+  const reason = approvalReasons[`${approvalIndex}-${productIndex}`];
+  if (!reason) {
+    toast.warn("Reason is required for price change");
+    return;
+  }
 
-const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) => {
-  setEditedApprovalPrices(prev => {
-    const newState = {...prev};
+  if (!product) {
+    console.error("No product found for save", { approvalIndex, productIndex });
+    return;
+  }
+
+  const newPrice = editedApprovalPrices[`${approvalIndex}-${productIndex}`];
+  const originalApproval = approvals[approvalIndex];
+
+  if (newPrice === product.oldPricePerWp) {
+    toast.warn("No change in price");
+    return;
+  }
+
+  // ✅ Build approval request same way as LINE ITEM
+  const approvalRequest = {
+    orderSplitId: originalApproval.orderSplitId,
+    requestType: "PRICE CHANGE",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: subOrderData.subOrder.customer,
+    orderAmount: subOrderData.subOrder.totalValue.toString(), // same as line item
+    orderId: subOrderData.subOrder.id,
+    details: {
+      soNumber: subOrderData.subOrder.id,
+      customer: subOrderData.subOrder.customer,
+      orderDate: subOrderData.subOrder.orderDate,
+      totalValue: subOrderData.subOrder.totalValue,
+      opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+      salesPerson: selectedOrder.salesPerson || "N/A",
+      crdd: subOrderData.subOrder.requestedDeliveryDate,
+      quantity: subOrderData.subOrder.products.reduce(
+        (sum, p) => sum + p.quantity,
+        0
+      ),
+      changedProducts: [
+        {
+          materialCode: product.materialCode,
+          materialDescription: product.materialDescription,
+          wattPeak: product.wattPeak,
+          oldQuantity: product.oldQuantity,
+          newQuantity: product.newQuantity,
+          oldPricePerWp: product.oldPricePerWp,
+          pricePerWp: newPrice,
+          total: product.newQuantity * newPrice,
+          reason: reason,
+          salesOrderItem: product.salesOrderItem || null,
+        },
+      ],
+    },
+  };
+
+  console.log('approvalRequest',approvalRequest);
+
+  setPendingApprovals((prev) => [...prev, approvalRequest]);
+  toast.success(
+    "PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'."
+  );
+
+  // cleanup
+  setEditedApprovalPrices((prev) => {
+    const newState = { ...prev };
     delete newState[`${approvalIndex}-${productIndex}`];
     return newState;
   });
+
   setEditingApprovalPrice(null);
 };
 
-  const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
-  setEditedApprovalPrices(prev => ({
-    ...prev,
-    [`${approvalIndex}-${productIndex}`]: newPrice
-  }));
-};
 
-  const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
-    setApprovalReasons(prev => ({
-      ...prev,
-      [`${approvalIndex}-${productIndex}`]: reason
-    }));
-  };
-
-  const isNonEmptyObject = (obj: any) =>
-    obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
-
-  const handleSendAllApprovals = async () => {
+ const handleSendAllApprovals = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
       return;
@@ -886,6 +942,35 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
   };
 
 
+const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) => {
+  setEditedApprovalPrices(prev => {
+    const newState = {...prev};
+    delete newState[`${approvalIndex}-${productIndex}`];
+    return newState;
+  });
+  setEditingApprovalPrice(null);
+};
+
+  const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
+  setEditedApprovalPrices(prev => ({
+    ...prev,
+    [`${approvalIndex}-${productIndex}`]: newPrice
+  }));
+};
+
+  const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
+    setApprovalReasons(prev => ({
+      ...prev,
+      [`${approvalIndex}-${productIndex}`]: reason
+    }));
+  };
+
+  const isNonEmptyObject = (obj: any) =>
+    obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
+
+ 
+
+
   const handleExceptionApporval = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
@@ -933,7 +1018,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
   }
 
   return (
-    <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
+    <div className="rounded-lg space-y-6 p-4">
       <div className="bg-white p-4 shadow-sm rounded-md">
         <Stepper
           currentStep={1}
@@ -1017,7 +1102,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
       </div>
 
       {/* Product Details */}
-      <div className="bg-[#F3F3F3] p-4 rounded-md shadow-sm">
+      <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
           <button
@@ -1695,13 +1780,6 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
   {/* Right side button */}
   
 </div>
-
-
-
-      
-        
-      
-
 
         {/* Right side button */}
 

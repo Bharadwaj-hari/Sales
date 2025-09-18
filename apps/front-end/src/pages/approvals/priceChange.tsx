@@ -60,7 +60,45 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
 
   const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
 
-  const handleApprove = () => setStatus('Approved');
+const handleApprove = async () => {
+
+  if (!selectedApproval) return;
+
+  const salesOrder = selectedApproval.orderId;
+  const plant = selectedApproval?.details?.delivery?.shipFrom || "1001";
+
+  // Loop over changed products and build payloads
+  const payloads = selectedApproval.details.changedProducts.map((p, index) => {
+    // index starts at 0, so we do (index+1) * 10
+    const salesOrderItem = String((index + 1) * 10).padStart(6, "0"); // "000010", "000020", etc.
+
+    return {
+      SalesOrder: salesOrder,
+      SalesOrderItem: salesOrderItem,
+      Material: p.materialCode,
+      RequestedQuantity: String(p.newQuantity || 0),
+      RequestedQuantityUnit: "EA", // default
+      ProductionPlant: plant
+    };
+  });
+
+  console.log("Line Item Approval Payloads:", payloads);
+
+  try {
+    // Send all payloads one by one
+    for (const payload of payloads) {
+      await updateStatus(
+        Number(approvalId), // requestId
+        "APPROVED",
+        payload, // send per-row payload
+        selectedApproval.orderId
+      );
+    }
+  } catch (err) {
+    console.error("Approval update failed:", err);
+  }
+};
+
   const handleReject = () => setStatus('Rejected');
 
   useEffect(() => {

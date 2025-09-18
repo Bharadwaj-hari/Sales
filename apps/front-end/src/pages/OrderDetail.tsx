@@ -506,7 +506,7 @@ const handleExtractedSave = async () => {
   if (!orderData) return <div><Loader></Loader></div>;
 
   return (
-    <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
+    <div className=" box-lg space-y-6 p-4">
       {/* Stepper 
       <div className="bg-white p-4 shadow-sm rounded-md">
         <Stepper
