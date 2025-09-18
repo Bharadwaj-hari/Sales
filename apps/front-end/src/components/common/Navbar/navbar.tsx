@@ -62,11 +62,11 @@ const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2 cursor-pointer"
             onClick={() => setIsDropdownOpen((prev) => !prev)}
           >
-            <img
+            {/*<img
               src={userImageSrc}
               alt="User"
               className="h-8 w-8 rounded-full object-cover"
-            />
+            />*/}
             <span className="text-sm text-black font-medium">{userName}</span>
             <FaChevronDown className="text-sm text-disabled-text" />
           </div>
