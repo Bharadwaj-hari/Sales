@@ -280,7 +280,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
       const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
       const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
-      newMaterials[index].totalValue = quantity * pricePerWp;
+      newMaterials[index].totalValue = quantity * pricePerWp *Number(newMaterials[index].materialCode.slice(-4,-1)) ;
     }
 
     setMaterialItems(newMaterials);
