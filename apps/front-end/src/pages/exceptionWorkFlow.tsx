@@ -109,7 +109,7 @@ function transformOrder(master: any, sub: any): SubOrderData {
     };
 }
 
-export default function ExceptionWorkFlow() {
+export default function ExceptionWorkFlow({SubOrderData}:any) {
     const { uploadFile, uploading, extractedData } = useDocumentStore();
     const [isEditing, setIsEditing] = useState(false);
     const selectedOrder = useSalesStore((state) => state.orderSelected);
