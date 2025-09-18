@@ -165,6 +165,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     sdDocumentReason: 'A01'
   });
 
+  console.log('accountInfo',accountInfo);
   // Refs for dropdowns
   const paymentTermsRef = useRef<HTMLDivElement>(null);
 
@@ -329,8 +330,9 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       const requestData = {
         ...formData,
         materials: materialItems,
-        additionalDetails: showAdditionalDetails ? additionalDetails : undefined
-      };
+        additionalDetails: showAdditionalDetails ? additionalDetails : undefined,
+        accountInfo: accountInfo
+    };
 
       const newSplitOrder = await splitOrder(requestData);
       

@@ -28,13 +28,24 @@ const SAP_BASE_URL = process.env.SAP_API ;
       'Cookie': cookies.replace("path=/", ""),
       'Accept': 'application/json'
     };
+    let response=null;
 
-    const response = await fetch(url, {
+    if(method=="GET"){
+      response=await fetch(url, {
+      method,
+      headers,
+      redirect: 'follow'
+    });
+    }else{
+     response=await fetch(url, {
       method,
       headers,
       body: JSON.stringify(payload),
       redirect: 'follow'
     });
+  }
+
+
     console.log("Order Edit API ----------------",response)
     if (!response.ok) {
       console.log(await response.json());
@@ -53,11 +64,14 @@ const SAP_BASE_URL = process.env.SAP_API ;
   }
 
 
- export function SapLineItemEdit(payload: any) {
+ export async function SapLineItemEdit(payload: any) {
   console.log('payload', payload);
   const url = process.env.SAP_API + 
-    `/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrderItem(SalesOrder='${payload.SalesOrder}',SalesOrderItem='${payload.SalesOrderItem}')`; 
-  return makeSapRequest(url, 'PATCH', payload, payload.SalesOrder); // call directly
+    `/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrderItem(SalesOrder='${payload.SalesOrder}',SalesOrderItem='${payload.SalesOrderItem}')/to_PricingElement`; 
+  let data= await makeSapRequest(url, 'GET', payload, payload.SalesOrder);
+  
+  console.log(data,"this is to get line item details"); 
+  // call directly
 }
 
 
