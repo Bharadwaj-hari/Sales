@@ -1099,7 +1099,8 @@ const handleExtractedSave = async () => {
             return {
               materialCode: v.material_code,
               quantity: v.quantity,
-              grand_total: orderData.grand_total
+              grand_total: orderData.grand_total,
+              pricePerWp: v.sales_price_per_wp,
             };
           })}
           onClose={() => setShowModal(false)} 
