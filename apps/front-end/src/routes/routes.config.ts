@@ -63,9 +63,11 @@ export const privateRoutes: RouteConfig[] = [
   },
 
   {
-    path: "/approvals/exceptionFlow/:id",
-    component: lazy(() => import("../pages/exceptionWorkFlow")),
+    path: "/approvals/exception/:id",
+    component: lazy(() => import("../pages/approvals/exceptionFLow")),
   },
+
+  
   // Keep the old route for backward compatibility (redirects to payment)
   {
     path: "/approvals/:id",

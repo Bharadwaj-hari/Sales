@@ -112,6 +112,16 @@ export class SalesController {
     }
 
 
+     @Post('/createDo/:soNumber')
+    async createDo(@Param('soNumber') soNumber:string,@Body() dto:any){
+             try{
+                      return {success:true,data:await this.salesService.createDoNumber(soNumber,dto.shipmentRoute)}
+             }catch(ex){
+                  console.log(ex);
+                return {success:false,data:"unable to get so details"}
+             }
+    }
+
     
  
 

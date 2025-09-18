@@ -59,3 +59,8 @@ export async function getOrderDetails(orderNo: string) {
   export const getPaymentTerms=async(search: string) => {
     return await api.get(`${SALES_API.GET_PAYMENT_TERMS}${search}`);
   };
+
+
+  export const createDo=async(soNumber: string,data:any) => {
+    return await api.post(`${SALES_API.CREATE_DO}${soNumber}`,{shipmentRoute:data});
+  };

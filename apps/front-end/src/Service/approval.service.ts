@@ -94,6 +94,21 @@ async sendApprovalRequest(payload: {
     const res = await api.post(APPROVAL_API_ENDPOINTS.CREATE_APPROVAL, payload);
     return res.data;
   },
+
+ // approval.service.ts
+async getPrices(): Promise<any> {
+  try {
+    const res = await api.get<{ success: boolean; data: any }>(
+      APPROVAL_API_ENDPOINTS.GET_PRICES   // ✅ no () call
+    );
+    console.log("Prices response:", res);
+    return res; // usually you'd want res.data not full axios response
+  } catch (error) {
+    console.error("Error fetching prices", error);
+    throw error;
+  }
+}
+
 };
 
 

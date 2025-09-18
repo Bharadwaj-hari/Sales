@@ -3,8 +3,8 @@ import { authGetCSRFToken } from "./api.createSo";
 export async function updateSoDetailsR2R3(soNumber: string,status:string) {
 
     // blank for r2 in X and R3 will be blank
-    let url = process.env.SAP_API + `/sap/opu/odata/sap/ZODATA_SO_RELEASE_SRV/SO_RELEASESet(Sales_order='${soNumber}',Status='X')`;
-
+    let url = process.env.SAP_API + `/sap/opu/odata/sap/ZODATA_SO_RELEASE_SRV/SO_RELEASESet(Sales_order='${soNumber}',Status='${status}')`;
+     console.log("url",url)
     const { csrfToken, cookies, etag } = await authGetCSRFToken();
 
     const username = process.env.SAP_API_USERNAME;
@@ -26,14 +26,20 @@ export async function updateSoDetailsR2R3(soNumber: string,status:string) {
 
     let response = await fetch(url, {
         method: 'PUT',
+        body: JSON.stringify({}),
         headers
     })
 
-    if (response.ok && response.status == 200) {
-        return response.json();
+
+    
+    if (response.ok) {
+        return {success:true,data:"so updated"}
     }
     else {
-        console.log("there is error to get so", response.json())
+        let data=await response.json()
+        console.log("there is error to get so", data)
+
+
         return null;
     }
 }

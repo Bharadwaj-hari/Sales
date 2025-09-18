@@ -9,17 +9,22 @@ import { useSalesStore } from "../store/sales.store";
 import { ContactsOutlined } from "@mui/icons-material";
 import SalesTable from "./Orderlist";
 import { useActivityStore } from "../store/activity.store";
-
+import React from "react";
+import ShipmentDropdown from "./modals/shippment.modal";
+import { createDo } from "Service/sales.service";
 
 interface Product {
   code: string;
   name: string;
   wattPeak: string;
   quantity: number;
-   oldQuantity?: number;
+  oldQuantity?: number;
   pricePerWp: number;
+  oldPricePerWp?: number;
   totalValue: number;
   reason?: string;
+  isNew?: boolean;
+  isRemoved?: boolean;
 }
 
 interface SubOrderData {
@@ -64,36 +69,32 @@ interface Approval {
   status: string;
   customer: string;
   orderAmount: string | number;
-  createdAt: string; // timestamp
+  createdAt: string;
+  details: any;
 }
 
-
-
 function transformOrder(master: any, sub: any): SubOrderData {
-  // Get materials from subOrder or use lineItems from master
   const materials = sub.materials || master.lineItems || [];
-
-  // Transform materials into products
   const products = materials.map((material: any) => {
     const productCode = material?.materialCode || "200100093050";
     const productName = material?.name || master.module_type || "M10";
     const wattPeak = material?.wattPeak || (master.total_watt_peak_order ? `${master.total_watt_peak_order} kW` : "8134.16 kW");
-
     const quantity = material?.quantity || Number(material?.quantity) || 0;
     const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || 0;
     const totalValue = material?.totalValue || (quantity * pricePerWp);
-
     return {
       code: productCode,
       name: productName,
       wattPeak: wattPeak,
       quantity: quantity,
+      oldQuantity: quantity,
       pricePerWp: pricePerWp,
-      totalValue: totalValue
+      oldPricePerWp: pricePerWp,
+      totalValue: totalValue,
+      isRemoved: false
     };
   });
 
-  // Calculate total value of all products
   const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
 
   return {
@@ -121,11 +122,11 @@ function transformOrder(master: any, sub: any): SubOrderData {
     payment: {
       term: sub.paymentTerm || master.payment_term_cost || "Z002",
       billedTo: sub.billTo || master.opportunity?.account?.bill_to_name || "Darshan",
-      type: "LC", // Default value
-      lcNumber: "0997877657", // Default value
-      validity: "09/12/2025", // Default value
+      type: "LC",
+      lcNumber: "0997877657",
+      validity: "09/12/2025",
       totalAmount: totalValue,
-      received: 0, // Default value
+      received: 0,
     },
   };
 }
@@ -146,63 +147,63 @@ export default function SubOrderFullDetails() {
   const { splitId } = location.state || {};
   const [approvalRequested, setApprovalRequested] = useState(false);
   const [paymentApprovals, setPaymentApprovals] = useState<Approval[]>([]);
-  const { approvals, fetchApprovals, loading: approvalsLoading } = useApprovalStore();
+  const { approvals, fetchApprovals, loading: approvalsLoading, prices, fetchPrices } = useApprovalStore();
   const [subOrderData, setSubOrderData] = useState<SubOrderData | null>(null);
   const [editData, setEditData] = useState<SubOrderData | null>(null);
   const [originalTotal, setOriginalTotal] = useState<number | null>(null);
   const [lineItemChanged, setLineItemChanged] = useState(false);
-  const [totalValueChanged, setTotalValueChanged] = useState(false);
-   const { activities, fetchActivities, addActivity, loading } = useActivityStore();
+  const { activities, fetchActivities, addActivity, loading } = useActivityStore();
   const [comment, setComment] = useState("");
+  const [editingPriceIndex, setEditingPriceIndex] = useState<number | null>(null);
+  const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
+  const [pricePerWp, setPricePerWp] = useState(false);
+  const [editingLineItemIndex, setEditingLineItemIndex] = useState<number | null>(null);
+  const [showLineItemInputs, setShowLineItemInputs] = useState(false);
+  const [editingApprovalPrice, setEditingApprovalPrice] = useState<{approvalIndex: number, productIndex: number} | null>(null);
+  const [approvalReasons, setApprovalReasons] = useState<{[key: string]: string}>({});
+  const [editedApprovalPrices, setEditedApprovalPrices] = useState<{[key: string]: number}>({});
+   const [selected, setSelected] = useState<string>("");
 
+  const navigate = useNavigate();
 
-  const navigate = useNavigate()
   const navigateToBom = (material_id: string) => {
-    navigate('/bom/' + material_id)
-  }
-console.log('activities',activities);
-   useEffect(() => {
-  if (orderSplitId) {
-    console.log("Fetching activities for splitOrderId:", orderSplitId); // log the id
-    fetchActivities(orderSplitId)
-      .then((res) => {
-        console.log("Fetched activities:", res); // log the fetched data
-      })
-      .catch((err) => {
-        console.error("Error fetching activities:", err); // log errors if any
+    navigate('/bom/' + material_id);
+  };
+
+  useEffect(() => {
+    if (orderSplitId) {
+      fetchActivities(orderSplitId)
+        .then((res) => {
+          console.log("Fetched activities:", res);
+        })
+        .catch((err) => {
+          console.error("Error fetching activities:", err);
+        });
+    }
+  }, [orderSplitId, fetchActivities]);
+
+  const handleSend = async () => {
+    if (!comment.trim()) return;
+    try {
+      const newActivity = await addActivity({
+        activityUserId: user.id,
+        activityName: "Comment Added",
+        comment,
+        relationId: orderSplitId,
       });
-  }
-}, [orderSplitId, fetchActivities]);
+      fetchActivities(orderSplitId).then((res) => {
+        console.log("Updated activities:", res);
+      });
+      setComment("");
+    } catch (err) {
+      console.error("Failed to add comment:", err);
+      toast.error("Failed to add comment");
+    }
+  };
 
 
- const handleSend = async () => {
-  if (!comment.trim()) return;
 
-  try {
-    // Add the activity
-    const newActivity = await addActivity({
-      activityUserId: user.id,
-      activityName: "Comment Added",
-      comment,
-      relationId: orderSplitId,
-    });
-
-    // Immediately update local state so UI reflects the change
-    fetchActivities(orderSplitId).then((res) => {
-      console.log("Updated activities:", res);
-    });
-
-    // OR directly append the new activity to the activities array in store
-    // setActivities((prev) => [...prev, newActivity]); // if you have local state for activities
-
-    setComment(""); // reset input
-  } catch (err) {
-    console.error("Failed to add comment:", err);
-    toast.error("Failed to add comment");
-  }
-};
-
-
+  
   useEffect(() => {
     const fetchOrderDetails = async () => {
       if (selectedOrder) {
@@ -230,144 +231,96 @@ console.log('activities',activities);
     loadApprovals();
   }, []);
 
+
+
   useEffect(() => {
-    // log subOrder for quick reference
     console.log(
       "Approvals subOrders:",
       approvals.map((a) => a.details?.subOrder)
     );
 
-    /*if (approvals && orderSplitId) {
-    const related = approvals.filter(
-      (a) => a.orderSplitId === orderSplitId // match by splitId from params
-    );*/
-
-
     if (approvals && orderSplitId) {
       const related = approvals.filter(
         (a) => a.requestType === "PAYMENT" && a.orderSplitId === splitId
       );
-
-      console.log("All approvals:", approvals);
-      console.log("Related approvals for split:", related);
-
       setPaymentApprovals(related);
     }
-
   }, [approvals, orderSplitId]);
 
-
-  console.log('subOrderData', subOrderData);
-
   useEffect(() => {
-    if (!extractedData) {
-      setEditExtractedData({
-        paymentType: "",
-        lcNumber: "",
-        dateOfIssue: "",
-        amount: "",
-        latestShipmentDate: "",
-        pendingAmount: "",
-      });
-      setShowExtractedData(true); // show inputs even if extraction failed
-    } else {
-      setEditExtractedData(extractedData);
-      setShowExtractedData(true);
-    }
-  }, [extractedData]);
+    fetchPrices();
+  }, [fetchPrices]);
 
-
-
-
+useEffect(() => {
+  if (extractedData) {
+    setEditExtractedData(extractedData);
+    // Only show extracted data if we actually have data
+    setShowExtractedData(true);
+  } else {
+    // Don't automatically show empty boxes
+    setEditExtractedData({
+      paymentType: "",
+      lcNumber: "",
+      dateOfIssue: "",
+      amount: "",
+      latestShipmentDate: "",
+      pendingAmount: "",
+    });
+    // Don't set showExtractedData to true here
+  }
+}, [extractedData]);
 
 
   useEffect(() => {
     if (selectedOrder && splitId) {
       const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
-
       if (currentSubOrder) {
         const output = transformOrder(selectedOrder, currentSubOrder);
-        console.log('output', output);
         setSubOrderData(output);
         setEditData(output);
-      } else {
-        // toast.error("No suborder found for the given splitId");
       }
     }
   }, [selectedOrder, splitId]);
 
-  // Handle edit button click
+    const handleCreateDispatchOrder = () => {
+    console.log("order id")
+    createDo(subOrderData.subOrder.id, selected);
+
+  }
+
   const handleEdit = () => {
     setEditData(subOrderData);
     setOriginalTotal(subOrderData?.subOrder.totalValue || 0);
     setIsEditing(true);
   };
 
-
-  // Handle save button click
-  const handleSave = async () => {
+  const handleSave = () => {
     if (editData) {
-      if (lineItemChanged && totalValueChanged) {
-        toast.warn("⚠️ Only one type of request (Line Item OR Price Change) can be sent at a time.");
+      if (lineItemChanged && pricePerWp) {
+        toast.warn("⚠️ Only one type of request (Line Item OR Price Change) can be saved at a time.");
         return;
       }
-
       setSubOrderData(editData);
       setIsEditing(false);
-
-      let requestType: string | null = null;
-
-      if (totalValueChanged) {
-        requestType = "PRICE CHANGE";
-      }
-      if (lineItemChanged) {
-        requestType = "LINE ITEM";
-      }
-
-      if (requestType) {
-        try {
-          await sendApprovalRequest({
-            orderSplitId,
-            requestType,
-            requestedBy: user.id,
-            status: "Pending",
-            customer: editData.subOrder.customer,
-            orderAmount: editData.subOrder.totalValue.toString(),
-            orderId: editData.subOrder.id,
-            details: editData,
-          });
-          toast.success(`${requestType} approval request sent successfully!`);
-        } catch (error: any) {
-          toast.error(error.response?.data?.message || "Failed to send approval request");
-        }
-      }
-
-      // reset
       setLineItemChanged(false);
-      setTotalValueChanged(false);
+      setPricePerWp(false);
       setOriginalTotal(null);
-
-      toast.success("Changes saved successfully!");
     }
   };
 
-  // Handle cancel button click
   const handleCancel = () => {
     setEditData(subOrderData);
     setIsEditing(false);
-
-    // 🔑 Reset change flags
     setLineItemChanged(false);
-    setTotalValueChanged(false);
+    setPricePerWp(false);
     setOriginalTotal(null);
-
+    setEditingLineItemIndex(null);
     toast.info("Changes discarded");
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length || !orderSplitId || !user?.id) return;
     const file = e.target.files[0];
-
     try {
       await uploadFile(file, orderSplitId, user.id);
       setShowExtractedData(true);
@@ -377,18 +330,6 @@ console.log('activities',activities);
       console.error("Upload error:", error);
     }
   };
-
-  useEffect(() => {
-    if (extractedData) {
-      setEditExtractedData(extractedData);
-    }
-  }, [extractedData]);
-
-  useEffect(() => {
-    if (!extractedData) {
-      setShowExtractedData(false);
-    }
-  }, [extractedData]);
 
   const handleExtractedChange = (field: string, value: string) => {
     setEditExtractedData((prev: any) => ({
@@ -402,22 +343,13 @@ console.log('activities',activities);
       toast.error("No extracted data to save");
       return;
     }
-
     try {
       const savedData = {
         ...editExtractedData,
         orderId: splitId,
       };
-
-      // Save to backend
       await updateExtractedData(savedData);
-
-      // ✅ Update local state
       setEditExtractedData(savedData);
-
-      // ✅ Update the store so showExtractedData reads updated values
-      updateExtractedData(savedData); // this should update `extractedData` inside your store
-
       setIsEditingExtracted(false);
       setShowExtractedData(true);
       toast.success("Extracted data saved successfully!");
@@ -427,160 +359,227 @@ console.log('activities',activities);
     }
   };
 
-
-  const handleSendRequestForApproval = async () => {
-    if (isEditingExtracted) {
-      handleExtractedSave();
-    }
-
-    if (!orderSplitId || !user?.id || !subOrderData) {
-      toast.error("Missing order or user information");
-      return;
-    }
-
-    // Construct payload with required + edited extracted data
-    // find the splitOrder matching the orderSplitId
-    const currentSplitOrder = selectedOrder.splitOrders.find(
-      (so) => so.id === orderSplitId
-    );
-
-    const payload = {
-      orderSplitId,
-      requestType: "PAYMENT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(),
-      orderId: subOrderData.subOrder.id,
-      details: {
-        subOrder: {
-          customer: subOrderData.subOrder.customer,
-          orderDate: subOrderData.subOrder.orderDate,
-          totalValue: subOrderData.subOrder.totalValue,
-          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-          expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
-        },
-        masterOrder: {
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          customer: subOrderData.masterOrder.customer,
-          salesPerson: currentSplitOrder?.salesPerson || "N/A", // ✅ use salesperson from splitOrder
-          totalValue: subOrderData.masterOrder.totalValue,
-          quantity: subOrderData.masterOrder.quantity,
-          crdd: subOrderData.masterOrder.orderDate,
-        },
-        extractedData: editExtractedData || extractedData, // 🔹 include edited extracted data
-      },
-    };
-
-
-    try {
-      await sendApprovalRequest(payload);
-      setApprovalRequested(true);
-      toast.success("Approval request sent successfully!");
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to send approval request");
-    }
-  };
-
-
-  const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
-    setEditData(prev => {
-      if (!prev) return prev;
-
-      if (section === 'subOrder' && field === 'totalValue') {
-        setTotalValueChanged(true);
+ const handleInputChange = (section: keyof SubOrderData, field: string, value: any) => {
+  setEditData(prev => {
+    if (!prev) return prev;
+    if (section === "subOrder" && field.startsWith("products.")) {
+      const parts = field.split(".");
+      const productIndex = parseInt(parts[1]);
+      const productField = parts[2];
+      const updatedProducts = [...prev.subOrder.products];
+      const currentProduct = { ...updatedProducts[productIndex] };
+      currentProduct[productField] = value;
+      
+      // 👇 Auto-populate when Material Code changes - FIXED VERSION
+      if (productField === "code") {
+        // Try different possible property names for material code
+        const matchedPrice = prices.find(p => 
+          p.Material === value || 
+          p.material === value || 
+          p.Material_Code === value ||
+          p.materialCode === value
+        );
+        
+        if (matchedPrice) {
+          // Try different possible property names for description
+          currentProduct.name = matchedPrice.description || 
+                               matchedPrice.Material_Description || 
+                               matchedPrice.name ||
+                               "Unknown Material";
+          
+          // Try different possible property names for watt peak
+          currentProduct.wattPeak = (matchedPrice.wattPeak || 
+                                    matchedPrice.Wattpeak || 
+                                    matchedPrice.Watt_Peak ||
+                                    matchedPrice.watt_peak ||
+                                    "0").toString();
+          
+          // Try different possible property names for price
+          currentProduct.pricePerWp = Number(matchedPrice.price || 
+                                           matchedPrice.Amount || 
+                                           matchedPrice.Price ||
+                                           0);
+          
+          // Recalculate total value
+          currentProduct.totalValue = Number(currentProduct.quantity) * currentProduct.pricePerWp;
+          
+          console.log('Auto-populated product:', currentProduct);
+        }
       }
-
-      if (section === 'subOrder' && field.startsWith('products.')) {
-        const parts = field.split('.');
-        const productIndex = parseInt(parts[1]);
-        const productField = parts[2];
-
-        const updatedProducts = [...prev.subOrder.products];
-        updatedProducts[productIndex] = {
-          ...updatedProducts[productIndex],
-          [productField]: value
-        };
-
-        // Recalculate total value
-        const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
-
-        return {
-          ...prev,
-          subOrder: {
-            ...prev.subOrder,
-            products: updatedProducts,
-            totalValue: totalValue
-          },
-          payment: {
-            ...prev.payment,
-            totalAmount: totalValue
-          }
-        };
+      
+      // Recalculate totals
+      if (productField === "quantity") {
+        currentProduct.totalValue = value * currentProduct.pricePerWp;
       }
-
+      if (productField === "pricePerWp") {
+        currentProduct.totalValue = currentProduct.quantity * value;
+      }
+      
+      updatedProducts[productIndex] = currentProduct;
+      const totalValue = updatedProducts.filter(p => !p.isRemoved)
+        .reduce((sum, product) => sum + product.totalValue, 0);
+      
       return {
         ...prev,
-        [section]: {
-          ...prev[section],
-          [field]: value
-        }
+        subOrder: {
+          ...prev.subOrder,
+          products: updatedProducts,
+          totalValue,
+        },
+        payment: {
+          ...prev.payment,
+          totalAmount: totalValue,
+        },
+      };
+    }
+    return {
+      ...prev,
+      [section]: {
+        ...prev[section],
+        [field]: value,
+      },
+    };
+  });
+};
+
+  const handleAddLineItem = () => {
+    setLineItemChanged(true);
+    setShowLineItemInputs(true);
+    setEditData(prev => {
+      if (!prev) return prev;
+      const newProduct: Product = {
+        code: "",
+        name: "",
+        wattPeak: "",
+        oldQuantity: 0,
+        quantity: 0,
+        oldPricePerWp: 0,
+        pricePerWp: 0,
+        totalValue: 0,
+        reason: "",
+        isNew: true,
+        isRemoved: false,
+      };
+      const updatedProducts = [...prev.subOrder.products, newProduct];
+      const totalValue = updatedProducts
+        .filter(p => !p.isRemoved)
+        .reduce((sum, p) => sum + p.totalValue, 0);
+      return {
+        ...prev,
+        subOrder: {
+          ...prev.subOrder,
+          products: updatedProducts,
+          totalValue,
+        },
+        payment: {
+          ...prev.payment,
+          totalAmount: totalValue,
+        },
       };
     });
   };
 
-  const handleAddLineItem = () => {
+ const handleRemoveLineItem = (index: number) => {
   setLineItemChanged(true);
   setEditData(prev => {
     if (!prev) return prev;
 
-    const newProduct: Product = {
-      code: "",
-      name: "",
-      wattPeak: "",
-      oldQuantity: 0,
-      quantity: 0,
-      pricePerWp: 0,
-      totalValue: 0,
-      reason: "",
-      isNew: true,
-    };
+    const updatedProducts = [...prev.subOrder.products];
 
-    const updatedProducts = [...prev.subOrder.products, newProduct];
-    const totalValue = updatedProducts.reduce((sum, p) => sum + p.totalValue, 0);
+    // If product is new, just splice it out
+    if (updatedProducts[index].isNew) {
+      updatedProducts.splice(index, 1);
+    } else {
+      // Otherwise, mark as removed
+      updatedProducts[index].isRemoved = true;
+    }
+
+    const totalValue = updatedProducts
+      .filter(p => !p.isRemoved)
+      .reduce((sum, product) => sum + product.totalValue, 0);
 
     return {
       ...prev,
       subOrder: {
         ...prev.subOrder,
         products: updatedProducts,
-        totalValue,
+        totalValue
       },
       payment: {
         ...prev.payment,
-        totalAmount: totalValue,
-      },
+        totalAmount: totalValue
+      }
     };
   });
 };
 
 
-  const handleRemoveLineItem = (index: number) => {
-    setLineItemChanged(true);
+  const handleSaveLineItem = (index: number) => {
+    if (!editData) return;
+    const product = editData.subOrder.products[index];
+    if (!product.reason && (product.isNew || product.quantity !== product.oldQuantity)) {
+      toast.warn("Reason is required for line item change");
+      return;
+    }
+    if (!product.isNew && product.quantity === product.oldQuantity) {
+      toast.warn("No change in line item");
+      return;
+    }
+    const changedProducts = [{
+      materialCode: product.code,
+      materialDescription: product.name,
+      wattPeak: product.wattPeak,
+      oldQuantity: product.oldQuantity || product.quantity,
+      newQuantity: product.quantity,
+      oldPricePerWp: product.oldPricePerWp,
+      pricePerWp: product.pricePerWp,
+      total: product.totalValue,
+      reason: product.reason,
+    }];
+    const approval = {
+      orderSplitId,
+      requestType: "LINE ITEM",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: editData.subOrder.customer,
+      orderAmount: editData.subOrder.totalValue.toString(),
+      orderId: editData.subOrder.id,
+      details: {
+        soNumber: editData.subOrder.id,
+        customer: editData.subOrder.customer,
+        orderDate: editData.subOrder.orderDate,
+        totalValue: editData.subOrder.totalValue,
+        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+        salesPerson: selectedOrder.salesPerson || "N/A",
+        crdd: editData.subOrder.requestedDeliveryDate,
+        quantity: editData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+        changedProducts,
+      },
+    };
+    setPendingApprovals(prev => [...prev, approval]);
+    toast.success("LINE ITEM approval saved! Will be sent when you click 'Send for Approval'.");
+    setEditingLineItemIndex(null);
+  };
+
+  const handleCancelLineItem = (index: number) => {
     setEditData(prev => {
       if (!prev) return prev;
-
-      const updatedProducts = [...prev.subOrder.products];
-      updatedProducts.splice(index, 1);
-
-      const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
-
+      const products = [...prev.subOrder.products];
+      if (products[index].isNew) {
+        products.splice(index, 1);
+      } else {
+        products[index].quantity = products[index].oldQuantity || products[index].quantity;
+        products[index].reason = '';
+      }
+      const totalValue = products
+        .filter(p => !p.isRemoved)
+        .reduce((sum, p) => sum + p.totalValue, 0);
       return {
         ...prev,
         subOrder: {
           ...prev.subOrder,
-          products: updatedProducts,
-          totalValue: totalValue
+          products,
+          totalValue
         },
         payment: {
           ...prev.payment,
@@ -588,6 +587,201 @@ console.log('activities',activities);
         }
       };
     });
+    setEditingLineItemIndex(null);
+    setLineItemChanged(false);
+  };
+
+  const handleSavePrice = (index: number) => {
+    if (!editData) return;
+    const product = editData.subOrder.products[index];
+    if (!product.reason) {
+      toast.warn("Reason is required for price change");
+      return;
+    }
+    if (product.pricePerWp === product.oldPricePerWp) {
+      toast.warn("No change in price");
+      return;
+    }
+    const changedProducts = [{
+      materialCode: product.code,
+      materialDescription: product.name,
+      wattPeak: product.wattPeak,
+      oldQuantity: product.oldQuantity || product.quantity,
+      newQuantity: product.quantity,
+      oldPricePerWp: product.oldPricePerWp,
+      pricePerWp: product.pricePerWp,
+      total: product.totalValue,
+      reason: product.reason,
+    }];
+    const approval = {
+      orderSplitId,
+      requestType: "PRICE CHANGE",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: editData.subOrder.customer,
+      orderAmount: product.pricePerWp.toString(),
+      orderId: editData.subOrder.id,
+      details: {
+        soNumber: editData.subOrder.id,
+        customer: editData.subOrder.customer,
+        orderDate: editData.subOrder.orderDate,
+        totalValue: editData.subOrder.totalValue,
+        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+        salesPerson: selectedOrder.salesPerson || "N/A",
+        crdd: editData.subOrder.requestedDeliveryDate,
+        quantity: editData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+        changedProducts,
+      },
+    };
+    setPendingApprovals(prev => [...prev, approval]);
+    toast.success("PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'.");
+    setEditingPriceIndex(null);
+    setPricePerWp(false);
+  };
+
+  const handleCancelPrice = (index: number) => {
+    setEditData(prev => {
+      if (!prev) return prev;
+      const products = [...prev.subOrder.products];
+      products[index].pricePerWp = products[index].oldPricePerWp || products[index].pricePerWp;
+      products[index].reason = '';
+      const totalValue = products
+        .filter(p => !p.isRemoved)
+        .reduce((sum, p) => sum + p.totalValue, 0);
+      return {
+        ...prev,
+        subOrder: {
+          ...prev.subOrder,
+          products,
+          totalValue
+        },
+        payment: {
+          ...prev.payment,
+          totalAmount: totalValue
+        }
+      };
+    });
+    setEditingPriceIndex(null);
+  };
+
+  // New functions for approval price editing
+const handleEditApprovalPrice = (
+  approvalIndex: number,
+  productIndex: number,
+  product: any
+) => {
+  setEditingApprovalPrice({ approvalIndex, productIndex });
+
+  setApprovalReasons(prev => ({
+    ...prev,
+    [`${approvalIndex}-${productIndex}`]: product?.reason || ""
+  }));
+};
+
+const handleSaveApprovalPrice = (
+  approvalIndex: number,
+  productIndex: number,
+  product: any
+) => {
+  const reason = approvalReasons[`${approvalIndex}-${productIndex}`];
+  if (!reason) {
+    toast.warn("Reason is required for price change");
+    return;
+  }
+
+  if (!product) {
+    console.error("No product found for save", { approvalIndex, productIndex });
+    return;
+  }
+
+  const newPrice = editedApprovalPrices[`${approvalIndex}-${productIndex}`];
+  const originalApproval = approvals[approvalIndex];
+
+  console.log(
+    "Saving new price",
+    newPrice,
+    "for product",
+    product.materialCode,
+    "reason:",
+    reason
+  );
+
+  if (newPrice === product.oldPricePerWp) {
+    toast.warn("No change in price");
+    return;
+  }
+
+  // ✅ Build approval request directly from product param
+  const approvalRequest = {
+    orderSplitId: originalApproval.orderSplitId,
+    requestType: "PRICE CHANGE",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: originalApproval.customer,
+    orderAmount: newPrice.toString(),
+    orderId: originalApproval.orderId,
+    details: {
+      soNumber: originalApproval.details.soNumber,
+      customer: originalApproval.details.customer,
+      orderDate: originalApproval.details.orderDate,
+      totalValue: originalApproval.details.totalValue,
+      opportunityId: originalApproval.details.opportunityId || "N/A",
+      salesPerson: originalApproval.details.salesPerson || "N/A",
+      crdd: originalApproval.details.crdd,
+      quantity: originalApproval.details.quantity,
+      changedProducts: [
+        {
+          materialCode: product.materialCode,
+          materialDescription: product.materialDescription,
+          wattPeak: product.wattPeak,
+          oldQuantity: product.oldQuantity,
+          newQuantity: product.newQuantity,
+          oldPricePerWp: product.oldPricePerWp,
+          pricePerWp: newPrice,
+          total: product.newQuantity * newPrice,
+          reason: reason,
+        },
+      ],
+    },
+  };
+
+  setPendingApprovals((prev) => [...prev, approvalRequest]);
+  toast.success(
+    "PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'."
+  );
+
+  // cleanup
+  setEditedApprovalPrices((prev) => {
+    const newState = { ...prev };
+    delete newState[`${approvalIndex}-${productIndex}`];
+    return newState;
+  });
+
+  setEditingApprovalPrice(null);
+};
+
+
+const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) => {
+  setEditedApprovalPrices(prev => {
+    const newState = {...prev};
+    delete newState[`${approvalIndex}-${productIndex}`];
+    return newState;
+  });
+  setEditingApprovalPrice(null);
+};
+
+  const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
+  setEditedApprovalPrices(prev => ({
+    ...prev,
+    [`${approvalIndex}-${productIndex}`]: newPrice
+  }));
+};
+
+  const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
+    setApprovalReasons(prev => ({
+      ...prev,
+      [`${approvalIndex}-${productIndex}`]: reason
+    }));
   };
 
   const isNonEmptyObject = (obj: any) =>
@@ -598,28 +792,47 @@ console.log('activities',activities);
       toast.error("Missing order or user information");
       return;
     }
-
-    const requests: any[] = [];
-
-    const finalExtractedData =
-      editExtractedData && Object.keys(editExtractedData).length > 0
-        ? editExtractedData
-        : extractedData;
-
-    // ✅ find the splitOrder matching the orderSplitId
-    const currentSplitOrder = selectedOrder.splitOrders.find(
-      (so) => so.id === orderSplitId
-    );
-
-    console.log('currentSplitOrder', currentSplitOrder);
-    // ✅ Only push Payment request if mandatory fields are filled
-    const paymentData = editExtractedData || extractedData;
-    const hasPaymentData =
-      paymentData &&
-      (paymentData.lcNumber || paymentData.amount || paymentData.paymentType);
-
-    if (hasPaymentData) {
-      requests.push({
+    const approvalsToSend: any[] = [];
+    if (pendingApprovals.length > 0) {
+      approvalsToSend.push(...pendingApprovals);
+    }
+    const changedLineItems = editData?.subOrder.products
+      .filter(p => p.isNew)
+      .map(p => ({
+        materialCode: p.code,
+        materialDescription: p.name,
+        wattPeak: p.wattPeak,
+        oldQuantity: p.oldQuantity || p.quantity,
+        newQuantity: p.quantity,
+        oldPricePerWp: p.oldPricePerWp,
+        pricePerWp: p.pricePerWp,
+        total: p.totalValue,
+        reason: p.reason || "N/A",
+      }));
+    if (changedLineItems.length > 0) {
+      approvalsToSend.push({
+        orderSplitId,
+        requestType: "LINE ITEM",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: subOrderData.subOrder.customer,
+        orderAmount: subOrderData.subOrder.totalValue.toString(),
+        orderId: subOrderData.subOrder.id,
+        details: {
+          soNumber: subOrderData.subOrder.id,
+          customer: subOrderData.subOrder.customer,
+          orderDate: subOrderData.subOrder.orderDate,
+          totalValue: subOrderData.subOrder.totalValue,
+          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+          salesPerson: selectedOrder.salesPerson || "N/A",
+          crdd: subOrderData.subOrder.requestedDeliveryDate,
+          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+          changedProducts: changedLineItems,
+        },
+      });
+    }
+    if (isNonEmptyObject(editExtractedData)) {
+      approvalsToSend.push({
         orderSplitId,
         requestType: "PAYMENT",
         requestedBy: user.id,
@@ -638,91 +851,89 @@ console.log('activities',activities);
           masterOrder: {
             opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
             customer: subOrderData.masterOrder.customer,
-            salesPerson: currentSplitOrder?.salesPerson || "N/A",
+            salesPerson: selectedOrder.salesPerson || "N/A",
             totalValue: subOrderData.masterOrder.totalValue,
             quantity: subOrderData.masterOrder.quantity,
             crdd: subOrderData.masterOrder.orderDate,
           },
-          extractedData: finalExtractedData,
+          extractedData: editExtractedData,
         },
       });
     }
-
-    // ✅ LINE ITEM change
- if (lineItemChanged) {
-  requests.push({
-    orderSplitId,
-    requestType: "LINE ITEM",
-    requestedBy: user.id,
-    status: "Pending",
-    customer: subOrderData.subOrder.customer,
-    orderAmount: subOrderData.subOrder.totalValue.toString(),
-    orderId: subOrderData.subOrder.id,
-    details: {
-      subOrder: {
-        ...subOrderData.subOrder,
-        products: editData.subOrder.products,
-        expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate, // ✅ add expectedDeliveryDate
-      },
-      masterOrder: {
-        ...subOrderData.masterOrder,
-        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A", // ✅ add opportunityId
-        salesPerson: currentSplitOrder?.salesPerson || "N/A",              // ✅ add salesPerson
-        crdd: subOrderData.masterOrder.orderDate,                          // ✅ add crdd
-      },
-       delivery: {
-        shipFrom: subOrderData.delivery.shipFrom, // ✅ include shipFrom
-        shipTo: subOrderData.delivery.shipTo,     // optional but useful
-        incoterm: subOrderData.delivery.incoterm, // optional too
-      },
-    },
-  });
-}
+    if (approvalsToSend.length === 0) {
+      toast.warn("⚠️ No changes to send for approval");
+      return;
+    }
+    try {
+      for (const req of approvalsToSend) {
+          console.log("Sending approval request:", req); 
+        await sendApprovalRequest(req);
+        toast.success(`${req.requestType} approval request sent!`);
+      }
+      setPendingApprovals([]);
+      setShowLineItemInputs(false);
+      await fetchApprovals();
+      setShowExtractedData(false);
+      setEditExtractedData(null);
+    } catch (error: any) {
+    console.error("Error sending approval request:", error); // Add detailed logging
+    const errorMessage = error.response?.data?.message || 
+                         error.response?.data?.error || 
+                         error.message || 
+                         "Failed to send one or more approval requests";
+    toast.error(errorMessage);
+  }
+  };
 
 
-    // ✅ PRICE CHANGE
-    if (totalValueChanged) {
-      requests.push({
+  const handleExceptionApporval = async () => {
+    if (!orderSplitId || !user?.id || !subOrderData) {
+      toast.error("Missing order or user information");
+      return;
+    }
+    
+  
+      let req={
         orderSplitId,
-        requestType: "PRICE CHANGE",
+        requestType: "EXCEPTION",
         requestedBy: user.id,
         status: "Pending",
         customer: subOrderData.subOrder.customer,
         orderAmount: subOrderData.subOrder.totalValue.toString(),
         orderId: subOrderData.subOrder.id,
-        details: subOrderData,
-      });
-    }
-
-    if (requests.length === 0) {
-      toast.warn("⚠️ No changes detected for approval");
-      return;
-    }
-
-    try {
-      for (const req of requests) {
-        await sendApprovalRequest(req);
-        toast.success(`${req.requestType} approval request sent!`);
+        details: {
+          ...subOrderData
+        },
       }
+    
+  
+    try {
+      
+          console.log("Sending approval request:", req); 
+        await sendApprovalRequest(req);
+        toast.success(`Exception approval request sent!`);
+        await fetchApprovals();
+      
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to send one or more approval requests");
-    }
-  };
-
-
-
+    console.error("Error sending approval request:", error); // Add detailed logging
+    const errorMessage = error.response?.data?.message || 
+                         error.response?.data?.error || 
+                         error.message || 
+                         "Failed to send one or more approval requests";
+    toast.error(errorMessage);
+  }
+  }
+  
 
   if (isLoading) {
     return <div className="p-6">Loading suborder details...</div>;
   }
-
   if (!subOrderData) {
     return <div className="p-6">No suborder data available</div>;
   }
 
   return (
     <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
-      {/* Stepper */}
       <div className="bg-white p-4 shadow-sm rounded-md">
         <Stepper
           currentStep={1}
@@ -743,28 +954,17 @@ console.log('activities',activities);
           <div className="flex gap-2">
             {isEditing ? (
               <>
-                <button
-                  onClick={handleSave}
-                  className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
-                >
+                <button onClick={handleSave} className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700">
                   Save
                 </button>
-                <button
-                  onClick={handleCancel}
-                  className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                >
+                <button onClick={handleCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                   Cancel
                 </button>
               </>
             ) : (
-              <>
-                <button
-                  onClick={handleEdit}
-                  className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                >
-                  Edit
-                </button>
-              </>
+              <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
+                Edit
+              </button>
             )}
           </div>
         </div>
@@ -783,22 +983,10 @@ console.log('activities',activities);
           </div>
           <div>
             <div className="text-gray-500">Total Value</div>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editData?.subOrder.totalValue}
-                onChange={(e) => handleInputChange('subOrder', 'totalValue', e.target.value)}
-                disabled={lineItemChanged}
-                className={`border rounded p-1 w-full 
-                  ${lineItemChanged ? "bg-gray-100 cursor-not-allowed" : ""}`}
-              />
-            ) : (
-              <div>₹{subOrderData.subOrder.totalValue}</div>
-            )}
+            <div>₹{subOrderData.subOrder.totalValue}</div>
           </div>
         </div>
-      
-       
+
         <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
           <div>
@@ -826,142 +1014,315 @@ console.log('activities',activities);
             <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
           </div>
         </div>
-    
       </div>
 
-       
       {/* Product Details */}
       <div className="bg-[#F3F3F3] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
-            <button
-              onClick={handleAddLineItem}
-              disabled={totalValueChanged}
-              className={`px-3 py-1 text-sm border rounded 
-                ${totalValueChanged ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
-            >
-              Add Line Item
-            </button>
-          
+          <button
+            onClick={handleAddLineItem}
+            disabled={pricePerWp}
+            className={`px-3 py-1 text-sm border rounded ${pricePerWp ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
+          >
+            Add Line Item
+          </button>
         </div>
 
-    {editData?.subOrder.products.map((product, index) => (
-  <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md">
-    <div>
-      <div className="text-gray-500">Material Code</div>
-    {(isEditing || product.isNew) ? (
-  <input
-    type="text"
-    value={product.code}
-    onChange={(e) => handleInputChange('subOrder', `products.${index}.code`, e.target.value)}
-    className="border rounded p-1 w-full"
-  />
+
+          {/* Line Item Inputs */}
+        {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
+          <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
+            {/* Remove Button */}
+            {product.isNew && (
+              <button
+                onClick={() => handleRemoveLineItem(index)}
+                className="absolute top-2 right-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
+              >
+                Remove
+              </button>
+            )}
+
+            <div>
+              <div className="text-gray-500">Material Code</div>
+              {(isEditing || product.isNew) ? (
+                <input
+                  type="text"
+                  value={product.code}
+                  onChange={(e) => handleInputChange("subOrder", `products.${index}.code`, e.target.value)}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code as string)}>
+                  {product.code}
+                </div>
+              )}
+              {prices?.find(p => p.Material === product.code) && (
+                <div className="mt-2 p-2 border rounded bg-gray-50 text-xs">
+                  {(() => {
+                    const matched = prices.find(p => p.Material === product.code);
+                    return (
+                      <>
+                        <div><strong>{matched.Material_Description}</strong></div>
+                        <div>Price: {matched.Amount} {matched.Condition_Currency}</div>
+                        <div>Unit: {matched.Unit_of_Measure}</div>
+                        <div>Valid: {matched.Valid_From} → {matched.Valid_To}</div>
+                        <div>Watpeak: {matched.Watpeak}</div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className="text-gray-500">Material Description</div>
+              <div>{product.name}</div>
+            </div>
+
+            <div>
+              <div className="text-gray-500">Watt Peak</div>
+              <div>{product.wattPeak}</div>
+            </div>
+
+            <div>
+              <div className="text-gray-500">Quantity</div>
+              {(isEditing || product.isNew) ? (
+                <input
+                  type="number"
+                  value={product.quantity}
+                  onChange={(e) => {
+                    handleInputChange('subOrder', `products.${index}.quantity`, Number(e.target.value));
+                    setEditingLineItemIndex(index);
+                  }}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div>{product.quantity}</div>
+              )}
+            </div>
+
+            <div>
+              <div className="text-gray-500">Price Per Wp</div>
+              {editingPriceIndex === index ? (
+                <input
+                  type="number"
+                  value={product.pricePerWp}
+                  onChange={(e) => handleInputChange("subOrder", `products.${index}.pricePerWp`, Number(e.target.value))}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div className="flex items-center gap-2">
+                  <div>{product.pricePerWp}</div>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className="text-gray-500">Total Value</div>
+              <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
+            </div>
+
+            <div>
+              {(editingPriceIndex === index || editingLineItemIndex === index) && (
+                <div className="space-y-2">
+                  <div className="text-gray-500 text-xs">Reason for change</div>
+                  <input
+                    type="text"
+                    value={product.reason || ""}
+                    onChange={(e) => handleInputChange("subOrder", `products.${index}.reason`, e.target.value)}
+                    className="border rounded p-1 w-full"
+                    placeholder="Enter reason"
+                  />
+                  {/*<div className="flex gap-2">
+                    <button
+                      onClick={() => editingPriceIndex === index ? handleSavePrice(index) : handleSaveLineItem(index)}
+                      className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={() => editingPriceIndex === index ? handleCancelPrice(index) : handleCancelLineItem(index)}
+                      className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>*/}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {/* Existing Product Display */}
+        {!showLineItemInputs && (
+          <div className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+            <div>
+              <div className="text-gray-500">Material Code</div>
+              <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(subOrderData.subOrder.products[0]?.code)}>
+                {subOrderData.subOrder.products[0]?.code}
+              </div>
+            </div>
+            <div>
+              <div className="text-gray-500">Material Description</div>
+              <div>{subOrderData.subOrder.products[0]?.name}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Watt Peak</div>
+              <div>{subOrderData.subOrder.products[0]?.wattPeak}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Quantity</div>
+              <div>{subOrderData.subOrder.products[0]?.quantity}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Price Per Wp</div>
+              <div>{subOrderData.subOrder.products[0]?.pricePerWp}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Total Value</div>
+              <div>₹{subOrderData.subOrder.products[0]?.totalValue}</div>
+            </div>
+            <div></div>
+          </div>
+        )}
+
+        {/* Approval Price Editing */}
+       {approvalsLoading ? (
+  <div className="text-sm text-gray-500 mt-4">Loading approvals...</div>
 ) : (
-  <div
-    className="text-blue-600 underline cursor-pointer"
-    onClick={() => navigateToBom(product.code as string)}
-  >
-    {product.code}
-  </div>
-)}
+  approvals
+    .filter((a) => a.requestType === "LINE ITEM" && a.orderSplitId === splitId)
+    .map((approval, approvalIndex) => (
+      <div key={approvalIndex}>
+        {approval.details.changedProducts?.length > 0 && (
+          <div className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+            {approval.details.changedProducts.map((p, productIndex) => (
+              <React.Fragment key={productIndex}>
+                <div>
+                  <div className="text-gray-500">Material Code</div>
+                  <div
+                    className="text-blue-600 underline cursor-pointer"
+                    onClick={() => navigateToBom(p.materialCode)}
+                  >
+                    {p.materialCode}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Material Description</div>
+                  <div>{p.materialDescription}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Watt Peak</div>
+                  <div>{p.wattPeak}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Quantity</div>
+                  <div>{p.newQuantity}</div>
+                </div>
+               <div>
+  <div className="text-gray-500">Price Per Wp</div>
+  {editingApprovalPrice?.approvalIndex === approvalIndex &&
+  editingApprovalPrice?.productIndex === productIndex ? (
+    <input
+      type="number"
+      value={
+        editedApprovalPrices[`${approvalIndex}-${productIndex}`] !== undefined
+          ? editedApprovalPrices[`${approvalIndex}-${productIndex}`]
+          : p.pricePerWp
+      }
+      onChange={(e) =>
+        handleApprovalPriceChange(approvalIndex, productIndex, Number(e.target.value))
+      }
+      className="border rounded p-1 w-full"
+    />
+  ) : (
+    <div>{p.pricePerWp}</div>
+  )}
 
-    </div>
+  {/* ✅ Show button only if status is Approved */}
+  {approval.status === "Approved" && (
+    <button
+      onClick={() => handleEditApprovalPrice(approvalIndex, productIndex,p)}
+      className="mt-2 px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
+    >
+      Edit Price
+    </button>
+  )}
+</div>
 
-    <div>
-      <div className="text-gray-500">Product Name</div>
-     {(isEditing || product.isNew) ? (
-        <input
-          type="text"
-          value={product.name}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.name`, e.target.value)}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.name}</div>
-      )}
-    </div>
+                <div>
+                  <div className="text-gray-500">Total Value</div>
+                  <div>₹{p.total}</div>
+                </div>
+                <div>
+                  {editingApprovalPrice?.approvalIndex === approvalIndex &&
+                  editingApprovalPrice?.productIndex === productIndex ? (
+                    <div className="space-y-2">
+                      <div className="text-gray-500 text-xs">Reason for change</div>
+                      <input
+                        type="text"
+                        value={approvalReasons[`${approvalIndex}-${productIndex}`] || ""}
+                        onChange={(e) =>
+                          handleApprovalReasonChange(approvalIndex, productIndex, e.target.value)
+                        }
+                        className="border rounded p-1 w-full"
+                        placeholder="Enter reason"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleSaveApprovalPrice(approvalIndex, productIndex,p)}
+                          className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={() => handleCancelApprovalPrice(approvalIndex, productIndex)}
+                          className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      {p.reason && (
+                        <>
+                          <div className="text-gray-500 text-xs">Reason</div>
+                          <div>{p.reason}</div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
 
-    <div>
-      <div className="text-gray-500">Watt Peak</div>
-     {(isEditing || product.isNew) ? (
-        <input
-          type="text"
-          value={product.wattPeak}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.wattPeak`, e.target.value)}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.wattPeak}</div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Quantity</div>
-     {(isEditing || product.isNew) ? (
-        <input
-          type="number"
-          value={product.quantity}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.quantity`, Number(e.target.value))}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.quantity}</div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Price Per Wp</div>
-     {(isEditing || product.isNew) ? (
-        <input
-          type="number"
-          value={product.pricePerWp}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.pricePerWp`, Number(e.target.value))}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{product.pricePerWp}</div>
-      )}
-    </div>
-
-    <div>
-      <div className="text-gray-500">Reason for change</div>
-    {(isEditing || product.isNew) ? (
-        <input
-          type="text"
-          value={product.reason}
-          onChange={(e) => handleInputChange('subOrder', `products.${index}.reason`, String(e.target.value))}
-          className="border rounded p-1 w-full"
-        />
-      ) : (
-        <div>{' '}</div>
-      )}
-    </div>
-
-   {/*} <div className="flex items-center gap-2">
-      <div>
-        <div className="text-gray-500">Total Value</div>
-        <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
+                {/* ✅ Status Badge */}
+                <div className="flex items-center">
+                  <span
+                    className={`text-sm font-medium px-3 py-1 rounded-full ${
+                      approval.status === "Pending"
+                        ? "text-[#1D4AB8] bg-[#D4E4FE]"
+                        : approval.status === "Approved"
+                        ? "text-[#060505] bg-[#E3F3E6]"
+                        : "text-red-700 bg-red-100"
+                    }`}
+                  >
+                    {approval.status}
+                  </span>
+                </div>
+              </React.Fragment>
+            ))}
+          </div>
+        )}
       </div>
-      {isEditing && (
-        <button
-          onClick={() => handleRemoveLineItem(index)}
-          className="px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
-        >
-          Remove
-        </button>
-      )}
-    </div>*/}
-  </div>
-))}
+    ))
+)}
 
 
         <div className="text-xs italic text-blue-400 mt-2">
           Click on product code to view BOM details
         </div>
       </div>
-
-      {/* Master Order Detail */}
-      
 
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
@@ -1015,7 +1376,7 @@ console.log('activities',activities);
         <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
           <div>
             <div className="text-gray-500">Payment Term</div>
-            <div></div>
+            <div>{subOrderData.payment.term}</div>
           </div>
           <div>
             <div className="text-gray-500">Billed To</div>
@@ -1035,28 +1396,19 @@ console.log('activities',activities);
           </div>
         </div>
 
-        {/* Totals */}
         <div className="mt-4 border-t pt-4 text-sm">
           <div className="flex justify-between py-1">
             <span className="font-medium text-gray-600">Total order amount</span>
-            {isEditing ? (
-              <span className="font-bold text-gray-900 text-lg">
-                ₹{editData?.payment.totalAmount.toLocaleString("en-IN")}
-              </span>
-            ) : (
-              <span className="font-bold text-gray-900 text-lg">
-                ₹{subOrderData.payment.totalAmount.toLocaleString("en-IN")}
-              </span>
-            )}
+            <span className="font-bold text-gray-900 text-lg">
+              ₹{subOrderData.payment.totalAmount.toLocaleString("en-IN")}
+            </span>
           </div>
-
           <div className="flex justify-between py-1">
             <span className="font-medium text-gray-600">Received amount</span>
             <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
               ₹{subOrderData.payment.received.toLocaleString("en-IN")}
             </span>
           </div>
-
           <div className="flex justify-between py-1">
             <span className="font-medium text-gray-600">Pending amount</span>
             <span className="font-bold text-blue-600 underline cursor-pointer">
@@ -1065,9 +1417,7 @@ console.log('activities',activities);
           </div>
 
           <div className="border-t border-gray-200 my-6"></div>
-
           <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
-
           <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-[80%] h-32 flex flex-col items-center justify-center">
             <input
               type="file"
@@ -1089,41 +1439,22 @@ console.log('activities',activities);
             <div className="mt-6 bg-white p-4 rounded shadow-sm">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="font-medium text-blue-800">Payment Details</h3>
-
                 {isEditingExtracted ? (
                   <div className="flex gap-2">
-                    <button
-                      onClick={handleSendRequestForApproval}
-                      className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
-                    >
-                      Send Request for Approval
+                    <button onClick={handleExtractedSave} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700">
+                      Save
                     </button>
-                    <button
-                      onClick={() => setIsEditingExtracted(false)}
-                      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                    >
+                    <button onClick={() => setIsEditingExtracted(false)} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                       Cancel
                     </button>
                   </div>
                 ) : (
                   !approvalRequested && (
                     <div className="flex gap-2">
-                      <button
-                        onClick={() => setIsEditingExtracted(true)}
-                        className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
-                      >
+                      <button onClick={() => setIsEditingExtracted(true)} className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
                         Edit
                       </button>
-                      <button
-                        onClick={handleSendRequestForApproval}
-                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
-                      >
-                        Send Request for Approval
-                      </button>
-                      <button
-                        onClick={() => setShowExtractedData(false)}
-                        className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50"
-                      >
+                      <button onClick={() => setShowExtractedData(false)} className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50">
                         Cancel
                       </button>
                     </div>
@@ -1131,17 +1462,14 @@ console.log('activities',activities);
                 )}
               </div>
 
-              {/* Success message */}
               {approvalRequested && (
                 <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center mb-4">
                   ✅ Approval request has been sent successfully and is pending review.
                 </div>
               )}
 
-              {/* Two column layout */}
               <div className="flex gap-8 text-sm">
                 <div className="flex-1 space-y-3">
-                  {/* Payment Type */}
                   <div className="flex justify-between items-center">
                     <span className="text-gray-500 font-medium">Payment Type</span>
                     {isEditingExtracted ? (
@@ -1155,8 +1483,6 @@ console.log('activities',activities);
                       <span>{editExtractedData?.paymentType || "—"}</span>
                     )}
                   </div>
-
-                  {/* LC Number */}
                   <div className="flex justify-between items-center">
                     <span className="text-gray-500 font-medium">LC Number</span>
                     {isEditingExtracted ? (
@@ -1170,8 +1496,6 @@ console.log('activities',activities);
                       <span>{editExtractedData?.lcNumber || "—"}</span>
                     )}
                   </div>
-
-                  {/* Date of Issue */}
                   <div className="flex justify-between items-center">
                     <span className="text-gray-500 font-medium">Date of Issue</span>
                     {isEditingExtracted ? (
@@ -1190,7 +1514,6 @@ console.log('activities',activities);
                 <div className="w-px bg-gray-300"></div>
 
                 <div className="flex-1 space-y-3">
-                  {/* Amount */}
                   <div className="flex justify-between items-center">
                     <span className="text-gray-500 font-medium">Amount</span>
                     {isEditingExtracted ? (
@@ -1204,8 +1527,6 @@ console.log('activities',activities);
                       <span>₹{editExtractedData?.amount || "—"}</span>
                     )}
                   </div>
-
-                  {/* Latest Shipment Date */}
                   <div className="flex justify-between items-center">
                     <span className="text-gray-500 font-medium">Latest Shipment Date</span>
                     {isEditingExtracted ? (
@@ -1219,8 +1540,6 @@ console.log('activities',activities);
                       <span>{editExtractedData?.latestShipmentDate || "—"}</span>
                     )}
                   </div>
-
-                  {/* Pending Amount */}
                   <div className="flex justify-between items-center">
                     <span className="text-gray-500 font-medium">Pending Amount</span>
                     {isEditingExtracted ? (
@@ -1241,23 +1560,16 @@ console.log('activities',activities);
             </div>
           )}
 
-
-
-          {/* Payment Approvals h */}
-
           {paymentApprovals.map((approval) => {
             const extracted = approval.details?.extractedData;
-            console.log('extracted', extracted);
-
-            // Flatten only required fields
             const extractedFields = extracted
               ? {
-                paymentType: extracted.paymentType || '', // doc_type = LC
+                paymentType: extracted.paymentType || '',
                 lcNumber: extracted.lcNumber || '',
                 dateOfIssue: extracted.dateOfIssue || '',
                 amount: extracted.amount || '',
                 latestShipmentDate: extracted.latestShipmentDate || '',
-                pendingAmount: extracted.mandatory?.balance_amount?.value, // or another logic
+                pendingAmount: extracted.mandatory?.balance_amount?.value,
               }
               : {};
 
@@ -1265,64 +1577,37 @@ console.log('activities',activities);
               <div key={approval.id} className="p-4 rounded-md space-y-4">
                 {extracted && (
                   <div className="mt-2 border-t pt-3 text-sm text-gray-700">
-                    <span
-                      className={`px-2 py-1 rounded text-xs font-medium ${approval.status === "Pending"
-                          ? "bg-yellow-100 text-yellow-700"
-                          : approval.status === "Approved"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-red-100 text-red-700"
-                        }`}
-                    >
+                    <span className={`px-2 py-1 rounded text-xs font-medium ${approval.status === "Pending"
+                        ? "text-[#1D4AB8] bg-[#D4E4FE]"
+                        : approval.status === "Approved"
+                          ? "bg-green-100 text-green-700"
+                          : "bg-red-100 text-red-700"
+                      }`}>
                       {approval.status}
                     </span>
-
                     <div className="flex gap-8">
-                      {/* Left section */}
                       <div className="flex-1 space-y-3">
                         {["paymentType", "lcNumber", "dateOfIssue"].map((field) => (
-                          <div
-                            key={field}
-                            className="flex justify-between items-center"
-                          >
+                          <div key={field} className="flex justify-between items-center">
                             <span className="text-gray-500 font-medium">
-                              {field
-                                .replace(/([A-Z])/g, " $1")
-                                .replace(/^./, (str) => str.toUpperCase())}
+                              {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
                             </span>
                             <span>{extractedFields[field]}</span>
                           </div>
                         ))}
                       </div>
-
-                      {/* Divider */}
                       <div className="w-px bg-gray-300"></div>
-
-                      {/* Right section */}
                       <div className="flex-1 space-y-3">
                         {["amount", "latestShipmentDate", "pendingAmount"].map((field) => {
                           const value = extractedFields[field];
                           if (field === "pendingAmount" && value === undefined) return null;
-
                           return (
-                            <div
-                              key={field}
-                              className="flex justify-between items-center"
-                            >
+                            <div key={field} className="flex justify-between items-center">
                               <span className="text-gray-500 font-medium">
-                                {field
-                                  .replace(/([A-Z])/g, " $1")
-                                  .replace(/^./, (str) => str.toUpperCase())}
+                                {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
                               </span>
-                              <span
-                                className={
-                                  field === "pendingAmount"
-                                    ? "font-semibold text-red-500"
-                                    : ""
-                                }
-                              >
-                                {field === "amount" || field === "pendingAmount"
-                                  ? `₹${value}`
-                                  : value}
+                              <span className={field === "pendingAmount" ? "font-semibold text-red-500" : ""}>
+                                {field === "amount" || field === "pendingAmount" ? `₹${value}` : value}
                               </span>
                             </div>
                           );
@@ -1334,68 +1619,37 @@ console.log('activities',activities);
               </div>
             );
           })}
-
-
-
-
-
         </div>
       </div>
 
-      {/* Approvals List */}
-
-
+      {/* Activity Feed */}
+      <div className="space-y-4">
+        {activities?.filter(Boolean).map((act) => {
+          const userEmail = act?.user?.email || "Unknown User";
+          let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
+          displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+          return (
+            <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+              <div className="flex items-start gap-3 flex-1">
+                <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
+                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </div>
+                <div className="font-medium text-[#868686]">
+                  <span className="text-[#000000] mr-2">{displayName}:</span>
+                  {act?.comment || act?.activityName || "No comment"}
+                </div>
+              </div>
+              <div className="text-xs text-gray-500 whitespace-nowrap">
+                {act?.dateTime ? new Date(act.dateTime).toLocaleString() : "No date"}
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
       {/* Comment Input */}
-{/* Comment List */}
-<div className="space-y-4">
-  {activities?.filter(Boolean).map((act) => {
-    const userEmail = act?.user?.email || "Unknown User";
-    let displayName = userEmail.includes("@")
-      ? userEmail.split("@")[0]
-      : userEmail;
-
-    // Capitalize first letter
-    displayName =
-      displayName.charAt(0).toUpperCase() + displayName.slice(1);
-
-    return (
-      <div key={act?.id} className="flex items-start justify-between gap-3 relative">
-        <div className="flex items-start gap-3 flex-1">
-          <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
-            <svg
-              className="w-5 h-5 text-blue-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-              />
-            </svg>
-          </div>
-          <div className="font-medium text-[#868686]">
-            <span className="text-[#000000] mr-2">{displayName}:</span>
-            {act?.comment || act?.activityName || "No comment"}
-          </div>
-        </div>
-        <div className="text-xs text-gray-500 whitespace-nowrap">
-          {act?.dateTime ? new Date(act.dateTime).toLocaleString() : "No date"}
-        </div>
-      </div>
-    );
-  })}
-</div>
-
-
-
-
-
-
-      {/* Comment input */}
       <div className="mt-6 pt-4 border-t border-gray-200">
         <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
         <div className="flex gap-2">
@@ -1406,32 +1660,52 @@ console.log('activities',activities);
             placeholder="Type your comment..."
             className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
-          <button
-            onClick={handleSend}
-            className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
-          >
+          <button onClick={handleSend} className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
             Send
           </button>
         </div>
       </div>
 
-<div className="flex flex-col items-end mt-4 gap-2">
-  <button
-    onClick={handleSendAllApprovals}
-    className="px-4 py-2 bg-[#0080F7] text-white rounded hover:bg-blue-700"
-  >
-    Send for Approval
-  </button>
+<div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
 
+   <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
   <button
-    className="px-4 py-2 bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+    onClick={handleCreateDispatchOrder}
+    className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
   >
-    Send for Exception Approval
+    Create Dispatch Order
   </button>
+  {/* Left side buttons (now on right too) */}
+  <div className="flex flex-col gap-2">
+    <button
+      onClick={handleSendAllApprovals}
+      className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
+    >
+      Send for Approval
+    </button>
+
+    <button
+    onClick={handleExceptionApporval}
+      className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+    >
+      Send for Exception Approval
+    </button>
+  </div>
+
+  {/* Right side button */}
+  
 </div>
 
+
+
       
-    </div>
+        
+      
+
+
+        {/* Right side button */}
+
+      </div>
     
   );
 }

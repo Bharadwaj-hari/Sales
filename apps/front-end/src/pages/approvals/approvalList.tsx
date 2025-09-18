@@ -39,10 +39,14 @@ const ApprovalsTable: React.FC = () => {
     if (row.requestType?.toLowerCase().includes('line item') || 
         row.requestType?.toLowerCase().includes('edit')) {
       typeRoute = 'line-item';
-    } else if (row.requestType?.toLowerCase().includes('price') || 
+      } else if (row.requestType?.toLowerCase().includes('price') || 
               row.requestType?.toLowerCase().includes('change')) {
       typeRoute = 'price-change';
     }
+    else if(row.requestType?.toLowerCase().includes('exception')){
+      typeRoute = 'exception';
+    }
+
     
     navigate(`/approvals/${typeRoute}/${row.id}`);
   };

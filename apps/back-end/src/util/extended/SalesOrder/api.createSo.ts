@@ -95,10 +95,10 @@ const SAP_BASE_URL = process.env.SAP_API ;
 
           let product=products?.find((v2)=>v2.Material==v.Material)[0];
           return {
-            "Material": v.Material ||"202040703950",
+            "Material": "200400995400" ,
             "RequestedQuantity": v.RequestedQuantity||"2",
             "RequestedQuantityUnit": "EA",
-            "ProductionPlant": payload.plant,
+            "ProductionPlant": '1015',
             "to_PricingElement": [
                 {
                     "ConditionType": product?.Condition_Type ||"ZEWP",
@@ -134,7 +134,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
     "ShippingCondition": "01",
     "CompleteDeliveryIsDefined": false,
     "IncotermsClassification": `${payload.IncotermsClassification}`,
-    "CustomerPaymentTerms":`${payload.CustomerPaymentTerms}`,
+    "CustomerPaymentTerms":`Z001`,
     "PriceListType": "01",
     "to_Item": [
          ...items

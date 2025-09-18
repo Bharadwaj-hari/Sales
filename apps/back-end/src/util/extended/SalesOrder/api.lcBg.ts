@@ -11,68 +11,70 @@ export async function updateSalesOrderLCStrictJSON(
 ): Promise<any> {
   try {
     const { csrfToken, cookies } = await authGetCSRFToken();
-    
+
     const username = process.env.SAP_API_USERNAME?.toString();
     const password = process.env.SAP_API_PASSWORD?.toString();
-    
+
     if (!username || !password) {
-      throw new Error('SAP API credentials not found');
+      throw new Error("SAP API credentials not found");
     }
 
-    const base64Credentials = btoa(`${username}:${password}`);
+    const base64Credentials = Buffer.from(`${username}:${password}`).toString("base64");
 
     const headers = new Headers({
-      'Authorization': `Basic ${base64Credentials}`,
-      'x-csrf-token': csrfToken,
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'Cookie': cookies,
-      'X-Requested-With': 'XMLHttpRequest'
+      Authorization: `Basic ${base64Credentials}`,
+      "x-csrf-token": csrfToken,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Cookie: cookies,
+      "X-Requested-With": "XMLHttpRequest",
     });
 
-    const requestData = {
-      d: lcData
-    };
+    const requestData = { d: lcData };
+    console.log("requestData", requestData);
 
-    console.log('requestData',requestData)
+    const url =
+      process.env.SAP_API +
+      `/sap/opu/odata/sap/ZODATA_SO_UPDATE_LC_SRV/so_update_lcSet(Sales_order='${salesOrder}')`;
 
-    const url = process.env.SAP_API+`/sap/opu/odata/sap/ZODATA_SO_UPDATE_LC_SRV/so_update_lcSet(Sales_order='${salesOrder}')`;
+    console.log("url", url);
 
-    console.log('url',url);
-   const response = await fetch(url, {
-  method: 'PUT',
-  headers: headers,
-  body: JSON.stringify(requestData),
-  credentials: 'include'
-});
+    const response = await fetch(url, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(requestData),
+      credentials: "include",
+    });
 
-if (!response.ok) {
-  const text = await response.text(); // capture raw SAP error if available
-  throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
-}
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`HTTP error! status: ${response.status}, body: ${text}`);
+    }
 
-let responseData: any = null;
+    // ✅ handle no content / empty body
+    if (response.status === 204) {
+      console.log("SAP responded with 204 No Content – update successful.");
+      return { success: true };
+    }
 
-// Some SAP updates return 204 No Content (empty body)
-if (response.status !== 204) {
-  const text = await response.text();
-  console.log('text',text);
-  if (text) {
+    const text = await response.text();
+    if (!text) {
+      console.log("SAP responded with empty body – treating as success.");
+      return { success: true };
+    }
+
+    let responseData: any;
     try {
       responseData = JSON.parse(text);
     } catch (e) {
       console.warn("Non-JSON response from SAP:", text);
       responseData = text;
     }
-  }
-}
 
-console.log("SAP response:", responseData);
-return responseData;
-
-
+    console.log("SAP response:", responseData);
+    return responseData;
   } catch (error) {
-    console.error('Error updating sales order LC:', error);
+    console.error("Error updating sales order LC:", error);
     throw error;
   }
 }

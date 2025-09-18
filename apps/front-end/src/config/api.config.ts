@@ -53,7 +53,8 @@ export const  SALES_API={
       GET_ORDER_DETAILS: SALES_BASE_URL+'/order/',
       SPLIT_ORDER:SALES_BASE_URL+'/order/split',
       GET_ACCOUNT_INFORMATION:SALES_BASE_URL+'/order/account/',
-      GET_PAYMENT_TERMS:SALES_BASE_URL+'/order/getPaymentTerms/'
+      GET_PAYMENT_TERMS:SALES_BASE_URL+'/order/getPaymentTerms/',
+      CREATE_DO:SALES_BASE_URL+'/createDo/'
 
 }
 
@@ -65,6 +66,7 @@ export const APPROVAL_API_ENDPOINTS = {
   GET_APPROVAL_BY_ID: (id: string) => `${APPROVAL_BASE_URL}/request/${id}`,
   UPDATE_STATUS: (id: string) => `${APPROVAL_BASE_URL}/${id}/status`,
   CREATE_APPROVAL: `${APPROVAL_BASE_URL}`,
+  GET_PRICES:`${APPROVAL_BASE_URL}/get-price`,
 };
 
 
