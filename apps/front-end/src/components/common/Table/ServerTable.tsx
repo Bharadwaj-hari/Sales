@@ -45,6 +45,12 @@ export const ServerTable: React.FC<ServerTableProps> = ({
     if (page < totalPages) onPageChange(page + 1);
   };
 
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      onPageChange(newPage);
+    }
+  };
+
   const handlePageSizeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     onPageSizeChange(Number(e.target.value));
   };
@@ -65,6 +71,55 @@ export const ServerTable: React.FC<ServerTableProps> = ({
       default:
         return 'text-left';
     }
+  };
+
+  // Generate page numbers to show
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5; // Number of page buttons to show
+    
+    if (totalPages <= maxVisiblePages) {
+      // If total pages is less than max visible, show all pages
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      // Always show first page
+      pages.push(1);
+      
+      let startPage = Math.max(2, page - 1);
+      let endPage = Math.min(totalPages - 1, page + 1);
+      
+      // Adjust if we're at the beginning
+      if (page <= 3) {
+        endPage = 4;
+      }
+      
+      // Adjust if we're at the end
+      if (page >= totalPages - 2) {
+        startPage = totalPages - 3;
+      }
+      
+      // Add ellipsis after first page if needed
+      if (startPage > 2) {
+        pages.push('ellipsis-left');
+      }
+      
+      // Add middle pages
+      for (let i = startPage; i <= endPage; i++) {
+        pages.push(i);
+      }
+      
+      // Add ellipsis before last page if needed
+      if (endPage < totalPages - 1) {
+        pages.push('ellipsis-right');
+      }
+      
+      // Always show last page
+      pages.push(totalPages);
+    }
+    
+    return pages;
   };
 
   return (
@@ -149,7 +204,8 @@ export const ServerTable: React.FC<ServerTableProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-between space-y-4 sm:space-y-0">
           {/* Items info */}
           <div className="text-sm text-gray-700">
-            Showing <span className="font-medium">{data.length}</span> of{' '}
+            Showing <span className="font-medium">{(page - 1) * pageSize + 1}</span> to{' '}
+            <span className="font-medium">{(page - 1) * pageSize + data.length}</span> of{' '}
             <span className="font-medium">{total}</span> items
           </div>
 
@@ -185,10 +241,33 @@ export const ServerTable: React.FC<ServerTableProps> = ({
                 Previous
               </button>
               
-              <span className="text-sm text-gray-700">
-                Page <span className="font-medium">{page}</span> of{' '}
-                <span className="font-medium">{totalPages}</span>
-              </span>
+              {/* Page numbers */}
+              <div className="flex space-x-1">
+                {generatePageNumbers().map((pageNum, index) => {
+                  if (pageNum === 'ellipsis-left' || pageNum === 'ellipsis-right') {
+                    return (
+                      <span key={index} className="px-2 py-1 text-sm text-gray-500">
+                        ...
+                      </span>
+                    );
+                  }
+                  
+                  return (
+                    <button
+                      key={index}
+                      onClick={() => handlePageChange(pageNum as number)}
+                      disabled={loading}
+                      className={`w-8 h-8 flex items-center justify-center text-sm border rounded-md ${
+                        page === pageNum
+                          ? 'bg-blue-500 text-white border-blue-500'
+                          : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                      } disabled:opacity-50 disabled:cursor-not-allowed transition-colors`}
+                    >
+                      {pageNum}
+                    </button>
+                  );
+                })}
+              </div>
               
               <button
                 onClick={handleNext}
