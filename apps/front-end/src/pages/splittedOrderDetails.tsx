@@ -819,6 +819,10 @@ export default function SubOrderFullDetails() {
       console.error("No product found for save", { approvalIndex, productIndex });
       return;
     }
+    if (!product) {
+      console.error("No product found for save", { approvalIndex, productIndex });
+      return;
+    }
 
     const editedData = editedApprovalData[`${approvalIndex}-${productIndex}`];
     const originalApproval = approvals[approvalIndex];
@@ -929,6 +933,7 @@ export default function SubOrderFullDetails() {
     }));
   };
 
+  
   const handleSendAllApprovals = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
@@ -1080,8 +1085,8 @@ export default function SubOrderFullDetails() {
           currentStep={1}
           steps={[
             { title: "Order Placed" },
-            { title: "In Production" },
             { title: "Sub Orders Created" },
+            { title: "In Production" },
             { title: "Dispatch" },
             { title: "Shipped" },
           ]}
@@ -1940,4 +1945,5 @@ export default function SubOrderFullDetails() {
       </div>
     </div >
   );
-}
+
+  }
