@@ -14,6 +14,7 @@ import { EditQuotationHeaderDto, EditQuotationItemDto, EditQuotationPartnerDto }
 import { editHeader, editItemQuantitySAP, editShipToPartySAP } from 'src/util/extended/SalesOrder/api.editSo';
 import { getSoDetails } from 'src/util/extended/SalesOrder/api.getSo';
 import { createDoFromSAP, getDoFromSAP } from 'src/util/extended/SalesOrder/api.createDo';
+import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 
 
 @Injectable()
@@ -275,8 +276,8 @@ async getSubOrderDetailsForSo(suborderId:string)
     let SalesOrder=soNumber;
     let SalesUnit= 'EA,';
 
-    let ShippingPoint='1001';
-   
+    let ShippingPoint='1015';
+    await updateSoDetailsR2R3(SalesOrder,' ');
     foundSalesOrder.d.to_Item.results.forEach((item) => {
         
         if(item.RequestedQuantity){

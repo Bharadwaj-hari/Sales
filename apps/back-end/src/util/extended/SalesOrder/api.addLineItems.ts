@@ -39,7 +39,7 @@ export async function addLineItemsSoNumber({
     Material: material,
     RequestedQuantity: String(requestedQuantity),
     RequestedQuantityUnit: "EA",
-    ProductionPlant: shipFrom,
+    ProductionPlant: "1015",
   //  to_PricingElement: [
     //  { ConditionType: "ZEWP", ConditionRateValue: priceInfo?.baseRate || "0", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
       //{ ConditionType: "ZMDR", ConditionRateValue: priceInfo?.discountRate || "0", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
