@@ -15,6 +15,8 @@ import { createDo } from "Service/sales.service";
 import { getAccountInformation } from "../Service/sales.service";
 import { approvalService } from "Service/approval.service";
 import { aM } from "vitest/dist/chunks/reporters.d.DL9pg5DB.js";
+import Delete from '../assets/icons/Delete.png';
+
 
 interface Product {
   code: string;
@@ -910,7 +912,7 @@ const handleSaveApprovalPrice = (
       });
     }
     if (approvalsToSend.length === 0) {
-      toast.warn("⚠️ No changes to send for approval");
+      toast.warn("No changes to send for approval");
       return;
     }
     try {
@@ -928,9 +930,24 @@ const handleSaveApprovalPrice = (
       }
       setPendingApprovals([]);
       setShowLineItemInputs(false);
-      await fetchApprovals();
       setShowExtractedData(false);
       setEditExtractedData(null);
+
+      setEditData(prev => ({
+  ...prev,
+  subOrder: {
+    ...prev.subOrder,
+    products: prev.subOrder.products.map(p => ({
+      ...p,
+      isNew: false,   // 👈 reset so they don’t trigger again
+      oldQuantity: p.quantity, 
+      oldPricePerWp: p.pricePerWp
+    }))
+  }
+}));
+
+await fetchApprovals();
+      
     } catch (error: any) {
     console.error("Error sending approval request:", error); // Add detailed logging
     const errorMessage = error.response?.data?.message || 
@@ -1042,7 +1059,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
-          <span className="text-sm font-medium">Back</span>
+         
         </button>
           </div>
         <Stepper
@@ -1142,16 +1159,9 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
 
             {/* Line Item Inputs */}
           {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
-            <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
+            <div key={index} className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
               {/* Remove Button */}
-              {product.isNew && (
-                <button
-                  onClick={() => handleRemoveLineItem(index)}
-                  className="absolute top-2 right-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
-                >
-                  Remove
-                </button>
-              )}
+             
 
               <div>
                 <div className="text-gray-500">Material Code</div>
@@ -1179,10 +1189,13 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                           <div>Valid: {matched.Valid_From} → {matched.Valid_To}</div>
                           <div>Watpeak: {matched.Watpeak}</div>
                         </>
+                        
                       );
                     })()}
                   </div>
                 )}
+
+                
               </div>
 
               <div>
@@ -1261,7 +1274,22 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                   </div>
                 )}
               </div>
+
+              {product.isNew && (
+  <div className="flex items-center justify-center">
+    <img
+      src={Delete}
+      alt="Delete"
+      className="w-1o h-10 cursor-pointer"
+      onClick={() => handleRemoveLineItem(index)}
+    />
+  </div>
+)}
+
+
+              
             </div>
+            
           ))}
 
           {/* Existing Product Display */}
