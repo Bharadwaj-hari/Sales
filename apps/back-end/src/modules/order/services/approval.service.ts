@@ -6,11 +6,12 @@ import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Document } from '../entity/document.entity';
 import { updateSalesOrderLCStrictJSON } from '../../../util/extended/SalesOrder/api.lcBg';
 import { addLineItemsSoNumber } from 'src/util/extended/SalesOrder/api.addLineItems';
-import {SapLineItemEdit} from '../../../util/extended/SalesOrder/api.editSo'
+import { SapLineItemEdit } from '../../../util/extended/SalesOrder/api.editSo'
 import { join } from "path";
 import { Logger } from '@nestjs/common';
 import { readFile } from 'fs/promises';
 import { dummy } from './priceData';
+import { getLedgerBalance } from 'src/util/extended/SalesOrder/api.getLedgerbalance';
 
 interface PriceDataItem {
   Material: string;
@@ -75,7 +76,7 @@ export class ApprovalService {
   ) { }
 
 
- async getMaterialPrices() {
+  async getMaterialPrices() {
     const priceData = dummy;
 
     try {
@@ -88,7 +89,7 @@ export class ApprovalService {
         validFrom: item.Valid_From,
         validTo: item.Valid_To,
       }));
-      
+
       return prices;
     } catch (err) {
       this.logger.error(`Error processing price data: ${err.message}`);
@@ -96,13 +97,23 @@ export class ApprovalService {
     }
   }
 
-async createApproval(dto: CreateApprovalDto) {
-  const approval = this.approvalRepo.create({
-    ...dto,
-    requestedBy: dto.requestedBy
-? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
-      : undefined,
-  });
+  async getLedgerBalanceByCustomer(soldToPartyId: string) {
+    try {
+      const response = await getLedgerBalance(soldToPartyId);
+      return response;
+    } catch (error) {
+      this.logger.error(`Error fetching ledger balance: ${error.message}`);
+      throw new InternalServerErrorException('Failed to fetch ledger balance');
+    }
+  }
+
+  async createApproval(dto: CreateApprovalDto) {
+    const approval = this.approvalRepo.create({
+      ...dto,
+      requestedBy: dto.requestedBy
+        ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
+        : undefined,
+    });
 
 
     if (dto.orderSplitId) {
@@ -157,12 +168,12 @@ async createApproval(dto: CreateApprovalDto) {
       requestedDate: approval.requestedDate,
       status: approval.status,
       details: {
-  ...approval.details,
-  changedProducts: approval.details?.changedProducts?.map((p: any) => ({
-    ...p,
-    salesOrderItem: p.salesOrderItem || null,
-  })) || [],
-},
+        ...approval.details,
+        changedProducts: approval.details?.changedProducts?.map((p: any) => ({
+          ...p,
+          salesOrderItem: p.salesOrderItem || null,
+        })) || [],
+      },
 
       orderSplitId: approval.orderSplitId,
     }));
@@ -172,7 +183,7 @@ async createApproval(dto: CreateApprovalDto) {
 
   async updateStatus(
     requestId: number,
-    status: 'APPROVED' | 'REJECTED'|"PARTIAL_APPROVED",
+    status: 'APPROVED' | 'REJECTED' | "PARTIAL_APPROVED",
     payloadFromClient?: any,
     orderId?: string
   ) {
@@ -203,14 +214,14 @@ async createApproval(dto: CreateApprovalDto) {
               Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
               Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'USD',
               Lc_expiry: payloadFromClient?.Lc_expiry || extracted.lcExpiry || new Date().toISOString().split('T')[0],
-            };   
+            };
 
 
 
-            
+
             updateSoDetailsR2R3(orderId, 'X');
 
-            
+
 
             console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
             const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
@@ -218,91 +229,91 @@ async createApproval(dto: CreateApprovalDto) {
           },
 
           LINE_ITEM: async () => {
-  const products = approval.details.changedProducts || [];
-  console.log('Handling LINE_ITEM approval. Products:', products);
+            const products = approval.details.changedProducts || [];
+            console.log('Handling LINE_ITEM approval. Products:', products);
 
-  const updatedProducts = [];
+            const updatedProducts = [];
 
-  for (let index = 0; index < products.length; index++) {
-    const product = products[index];
-    const salesOrderItem = String((index + 1) * 10).padStart(6, "0");
+            for (let index = 0; index < products.length; index++) {
+              const product = products[index];
+              const salesOrderItem = String((index + 1) * 10).padStart(6, "0");
 
-    const enrichedProduct = {
-      ...product,
-      salesOrderItem,
-    };
-    updatedProducts.push(enrichedProduct);
+              const enrichedProduct = {
+                ...product,
+                salesOrderItem,
+              };
+              updatedProducts.push(enrichedProduct);
 
-    // ✅ Call without SalesOrderItem since API type doesn't allow it
-    await addLineItemsSoNumber({
-      soNumber: approval.orderId,
-      material: product.material,
-      requestedQuantity: product.newQuantity,
-      shipFrom: product.shipFrom || "1001",
-    });
-  }
+              // ✅ Call without SalesOrderItem since API type doesn't allow it
+              await addLineItemsSoNumber({
+                soNumber: approval.orderId,
+                material: product.material,
+                requestedQuantity: product.newQuantity,
+                shipFrom: product.shipFrom || "1001",
+              });
+            }
 
-  approval.details = {
-    ...approval.details,
-    changedProducts: updatedProducts,
-  };
-  await this.approvalRepo.save(approval);
-},
-
-
-          
-         PRICE_CHANGE: async () => {
-  const products = approval.details.changedProducts || [];
-  console.log('Handling PRICE_CHANGE approval. Products:', products);
-
-  // Iterate all changed products in the approval
-  for (const product of products) {
-    if (!product.salesOrderItem) {
-      console.warn(`Skipping product ${product.materialCode} because salesOrderItem is missing`);
-      continue;
-    }
-
-    // Build SAP payload
-    const sapPayload = {
-      SalesOrder: approval.orderId,
-      SalesOrderItem: product.salesOrderItem,
-      PricePerWp: product.pricePerWp, // or whatever SAP expects
-      Quantity: product.newQuantity,
-    };
-
-    console.log('Sending PRICE CHANGE to SAP:', sapPayload);
-
-    try {
-      // Send to SAP
-      const sapResponse = await SapLineItemEdit(sapPayload);
-
-      // Example: check SAP success
-      if (sapResponse?.d?.Success) {
-        console.log(`SAP updated successfully for ${product.materialCode}`);
-
-        // Update local approval details pricePerWp
-        product.oldPricePerWp = product.pricePerWp;
-      } else {
-        console.error('SAP returned error:', sapResponse);
-        throw new InternalServerErrorException('Failed to update SAP for price change');
-      }
-    } catch (err) {
-      console.error('Error sending PRICE CHANGE to SAP:', err);
-      throw new InternalServerErrorException('Failed to update SAP for price change');
-    }
-  }
-
-  // Save updated approval with updated oldPricePerWp
-  approval.details.changedProducts = products;
-  await this.approvalRepo.save(approval);
-  console.log('Updated approval after PRICE_CHANGE:', approval);
-},
+            approval.details = {
+              ...approval.details,
+              changedProducts: updatedProducts,
+            };
+            await this.approvalRepo.save(approval);
+          },
 
 
-          EXCEPTION:async()=>{
-               await this.approvalRepo.update({ requestId }, { status: 'PARTIAL_APPROVED' });
-               status === 'APPROVED' ? updateSoDetailsR2R3(orderId, 'X'): updateSoDetailsR2R3(orderId, ' '); 
-               
+
+          PRICE_CHANGE: async () => {
+            const products = approval.details.changedProducts || [];
+            console.log('Handling PRICE_CHANGE approval. Products:', products);
+
+            // Iterate all changed products in the approval
+            for (const product of products) {
+              // if (!product.salesOrderItem) {
+              //   console.warn(`Skipping product ${product.materialCode} because salesOrderItem is missing`);
+              //   continue;
+              // }
+
+              // Build SAP payload
+              const sapPayload = {
+                SalesOrder: approval.orderId,
+                SalesOrderItem: product.salesOrderItem,
+                PricePerWp: product.pricePerWp, // or whatever SAP expects
+                Quantity: product.newQuantity,
+              };
+
+              console.log('Sending PRICE CHANGE to SAP:', sapPayload);
+
+              try {
+                // Send to SAP
+                const sapResponse = await SapLineItemEdit(sapPayload);
+
+                // Example: check SAP success
+                if ((sapResponse as any)?.d?.Success) {
+                  console.log(`SAP updated successfully for ${product.materialCode}`);
+
+                  // Update local approval details pricePerWp
+                  product.oldPricePerWp = product.pricePerWp;
+                } else {
+                  console.error('SAP returned error:', sapResponse);
+                  throw new InternalServerErrorException('Failed to update SAP for price change');
+                }
+              } catch (err) {
+                console.error('Error sending PRICE CHANGE to SAP:', err);
+                throw new InternalServerErrorException('Failed to update SAP for price change');
+              }
+            }
+
+            // Save updated approval with updated oldPricePerWp
+            approval.details.changedProducts = products;
+            await this.approvalRepo.save(approval);
+            console.log('Updated approval after PRICE_CHANGE:', approval);
+          },
+
+
+          EXCEPTION: async () => {
+            await this.approvalRepo.update({ requestId }, { status: 'PARTIAL_APPROVED' });
+            status === 'APPROVED' ? updateSoDetailsR2R3(orderId, 'X') : updateSoDetailsR2R3(orderId, ' ');
+
           }
         };
 
@@ -452,12 +463,12 @@ async createApproval(dto: CreateApprovalDto) {
         : '',
       paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
       details: {
-  ...approval.details,
-  changedProducts: approval.details?.changedProducts?.map((p: any) => ({
-    ...p,
-    salesOrderItem: p.salesOrderItem || null,
-  })) || [],
-},
+        ...approval.details,
+        changedProducts: approval.details?.changedProducts?.map((p: any) => ({
+          ...p,
+          salesOrderItem: p.salesOrderItem || null,
+        })) || [],
+      },
 
       salesPerson: order?.salesPerson || null,
     };

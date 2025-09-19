@@ -67,6 +67,7 @@ export const APPROVAL_API_ENDPOINTS = {
   UPDATE_STATUS: (id: string) => `${APPROVAL_BASE_URL}/${id}/status`,
   CREATE_APPROVAL: `${APPROVAL_BASE_URL}`,
   GET_PRICES:`${APPROVAL_BASE_URL}/get-price`,
+  LEDGER_BALANCE: "/approvals/ledger-balance",
 };
 
 

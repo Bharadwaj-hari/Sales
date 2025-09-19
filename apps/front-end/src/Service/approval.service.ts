@@ -107,6 +107,19 @@ async getPrices(): Promise<any> {
     console.error("Error fetching prices", error);
     throw error;
   }
+},
+
+async getLedgerBalance(soldToPartyId: string): Promise<any> {
+  try {
+    const res = await api.get<{ success: boolean; data: any }>(
+      `${APPROVAL_API_ENDPOINTS.LEDGER_BALANCE}/${soldToPartyId}`
+    );
+    console.log("📡 Ledger balance response:", res);
+    return res; // return the actual data
+  } catch (error) {
+    console.error("❌ Error fetching ledger balance", error);
+    throw error;
+  }
 }
 
 };
