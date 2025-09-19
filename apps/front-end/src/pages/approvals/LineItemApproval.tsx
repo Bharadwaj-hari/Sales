@@ -2,6 +2,8 @@
 import React, { useState,  useEffect } from 'react';
 import { useParams } from "react-router-dom";
 import { useApprovalStore } from "../../store/approval.store";
+import { useActivityStore } from "../../store/activity.store";
+import { useAuthStore } from "../../store/auth.store";
 
 interface LineItemApprovalProps {
   approvalId: string;
@@ -57,10 +59,34 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   const [lineItemTotalValue,setlineItemTotalValue]=useState('');
   const [crdd,setCrdd] = useState('');
   console.log('approvalId' ,approvalId);
+  const { activities, fetchActivities, addActivity } = useActivityStore();
+   const user = useAuthStore((state) => state.user);
+  
 
-  const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
+  const { selectedApproval, fetchApprovalById,updateStatus } = useApprovalStore();
+   const [isProcessing, setIsProcessing] = useState(false);
+    const [isApproving, setIsApproving] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [approved, setApproved] = useState(false);
+  const [rejected, setRejected] = useState(false);
+
+
+    const addActivityComment = async (activityName: string, comment: string) => {
+    try {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+        comment,
+        relationId: selectedApproval.orderSplitId,
+      });
+         fetchActivities(selectedApproval.orderSplitId);
+    } catch (err) {
+      console.error("Failed to add activity comment:", err);
+    }
+  };
 
 const handleApprove = async () => {
+  setIsApproving(true);
 
   if (!selectedApproval) return;
 
@@ -69,7 +95,6 @@ const handleApprove = async () => {
 
   // Loop over changed products and build payloads
   const payloads = selectedApproval.details.changedProducts.map((p, index) => {
-    // index starts at 0, so we do (index+1) * 10
     const salesOrderItem = String((index + 1) * 10).padStart(6, "0"); // "000010", "000020", etc.
 
     return {
@@ -77,8 +102,8 @@ const handleApprove = async () => {
       SalesOrderItem: salesOrderItem,
       Material: p.materialCode,
       RequestedQuantity: String(p.newQuantity || 0),
-      RequestedQuantityUnit: "EA", // default
-      ProductionPlant: plant
+      RequestedQuantityUnit: "EA",
+      ProductionPlant: plant,
     };
   });
 
@@ -90,16 +115,49 @@ const handleApprove = async () => {
       await updateStatus(
         Number(approvalId), // requestId
         "APPROVED",
-        payload, // send per-row payload
+        payload,
         selectedApproval.orderId
       );
     }
+
+    // ✅ Add activity log for line item approval
+    await addActivityComment(
+      "Line Item Approved",
+      `Line Item  ${approvalId} approved for sales order ${selectedApproval.orderId}`
+    );
+
+    setStatus("Approved");
+    setApproved(true);
   } catch (err) {
     console.error("Approval update failed:", err);
+  } finally {
+    setIsApproving(false);
   }
 };
 
-  const handleReject = () => setStatus('Rejected');
+const handleReject = async () => {
+  setIsRejecting(true);
+
+  try {
+    if (approvalId && selectedApproval) {
+      await updateStatus(Number(approvalId), "REJECTED");
+
+      // ✅ Add activity log for line item rejection
+      await addActivityComment(
+        "Line Item Rejected",
+        `Line Item ${approvalId} rejected for sales order ${selectedApproval.orderId}`
+      );
+
+      setStatus("Rejected");
+      setRejected(true);
+    }
+  } catch (err) {
+    console.error("Line Item rejection failed:", err);
+  } finally {
+    setIsRejecting(false);
+  }
+};
+
 
   useEffect(() => {
   if (approvalId) {
@@ -341,21 +399,37 @@ function formatDate(dateString?: string) {
   </table>
 </div>
 
+   {/* Action Buttons */}
+{status === "Pending" && (
+  <div className="flex justify-center space-x-4 mt-4">
+    <button
+      onClick={handleReject}
+      disabled={isRejecting || isApproving}
+      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
+        isRejecting || isApproving
+          ? "bg-gray-400 cursor-not-allowed"
+          : "bg-[#777777] hover:bg-[#666666]"
+      }`}
+    >
+      {isRejecting ? "Processing..." : "Reject"}
+    </button>
 
-         <div className="flex justify-center space-x-4 mt-6">
-          <button
-            onClick={handleReject}
-            className="w-[200px] px-6 py-2 bg-[#777777] text-[#FFFFFF] font-medium rounded-md hover:bg-[#666666] focus:outline-none focus:ring-2"
-          >
-            Reject
-          </button>
-          <button
-            onClick={handleApprove}
-            className="w-[200px] px-6 py-2 bg-[#1177FF] text-[#FFFFFF] font-medium rounded-md hover:bg-[#0066CC] focus:outline-none focus:ring-2"
-          >
-            Approve
-          </button>
-        </div>
+    <button
+      onClick={handleApprove}
+      disabled={isApproving || isRejecting}
+      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
+        isApproving || isRejecting
+          ? "bg-[#1177FF] cursor-not-allowed"
+          : "bg-[#1177FF] hover:bg-[#0066CC]"
+      }`}
+    >
+      {isApproving ? "Processing..." : "Approve"}
+    </button>
+  </div>
+)}
+
+
+
     </div>
   );
 };

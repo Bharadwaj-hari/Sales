@@ -615,7 +615,7 @@ const handleExtractedSave = async () => {
         </div>
 
         {editData?.order.products.map((product, index) => (
-          <div key={index} className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1 p-3 border">
+          <div key={index} className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1 p-3 ">
             <div className="pl-0 pr-6">
               <p className="text-sm text-gray-600">Material Code</p>
               {isEditing ? (
@@ -711,7 +711,7 @@ const handleExtractedSave = async () => {
 
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
-        <h3 className="font-medium text-blue-800 mb-4">Delivery Details</h3>
+        <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
           <div>
             <div className="text-gray-500">Incoterm</div>
@@ -757,7 +757,7 @@ const handleExtractedSave = async () => {
 
       {/* Payment Details */}
       <div className="bg-white rounded-md shadow-sm p-4">
-        <h2 className="text-sm font-medium text-[#0080F7] mb-4">
+        <h2 className="font-medium text-[#0080F7]">
           Payment Details
         </h2>
 
@@ -809,10 +809,27 @@ const handleExtractedSave = async () => {
       </div>*/}
 
       {showModal && (
+  <>
+    {/* Backdrop overlay */}
+    <div
+       className="fixed inset-0 bg-gray bg-opacity-200 z-10"
+      onClick={() => setShowModal(false)}
+    ></div>
+
+    {/* Modal */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="relative bg-white rounded-lg shadow-lg w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
+        <button
+          onClick={() => setShowModal(false)}
+          className="absolute top-3 right-3 text-gray-600 hover:text-gray-800"
+        >
+          X
+        </button>
+
         <OrderSplitModal
           orderId={orderData.quote_Id}
           customerName={orderData.opportunity.account.account_name}
-          salesPerson={orderData?.opportunity?.opportunity_owner} 
+          salesPerson={orderData?.opportunity?.opportunity_owner}
           orderDate="2023-08-15"
           originalMaterials={orderData.lineItems.map((v) => {
             return {
@@ -822,11 +839,15 @@ const handleExtractedSave = async () => {
               pricePerWp: v.sales_price_per_wp,
             };
           })}
-          onClose={() => setShowModal(false)} 
+          onClose={() => setShowModal(false)}
           accountInfo={account}
-          isOpen={showModal} 
+          isOpen={showModal}
         />
-      )}
+      </div>
+    </div>
+  </>
+)}
+
     </div>
   );
 }

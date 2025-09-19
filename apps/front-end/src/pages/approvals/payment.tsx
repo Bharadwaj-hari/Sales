@@ -5,6 +5,8 @@ import Document from "../../assets/Document.png";
 import View from "../../assets/View.png";
 import PDFViewerSidebar from '../../components/common/pdfFileView/pdfView';
 import { useDocumentStore } from "../../store/document.store";
+import { useActivityStore } from "../../store/activity.store";
+import { useAuthStore } from "../../store/auth.store";
 
 
 
@@ -28,7 +30,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = ({
 //  approvalId = "00016509",
 }) => {
  const { id: approvalId } = useParams<{ id: string }>();
-const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
+const { selectedApproval, fetchApprovalById,updateStatus } = useApprovalStore();
   const { signedUrl, fetchSignedUrl } = useDocumentStore();
 const [orderId, setOrderId] = useState('');
 const [customer, setCustomer] = useState('SunRise Energy');
@@ -54,10 +56,17 @@ const [opportunityId,setOpportunityId] = useState('');
 const [CRDD,setCRDD]= useState('');
 const [lcCurrency,setLcCurrency] =useState('');
 const [salesPerson,setSalesPerson] = useState('');
+ const { activities, fetchActivities, addActivity, loading } = useActivityStore();
+ const user = useAuthStore((state) => state.user);
 
 
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
+const [isRejecting, setIsRejecting] = useState(false);
+const [approved, setApproved] = useState(false);
+const [rejected, setRejected] = useState(false);
 
   const formatDateToYYYYMMDD = (dateStr: string) => {
   const date = new Date(dateStr);
@@ -76,23 +85,68 @@ const formatLcAmount = (amount: string | number) => {
 
 
 const handleApprove = async () => {
-  if (approvalId && orderId) {
-    const lcData = {
-      Lc_Number: lcNumber,
-      Lc_Amount: formatLcAmount(lcAmount),
-      Lc_currency: lcCurrency,
-      Lc_expiry: formatDateToYYYYMMDD(validTo),
-    };
-    await updateStatus(Number(approvalId), "APPROVED", lcData, orderId);
+  setIsApproving(true);
+  try {
+    if (approvalId && orderId) {
+      const lcData = {
+        Lc_Number: lcNumber,
+        Lc_Amount: formatLcAmount(lcAmount),
+        Lc_currency: lcCurrency,
+        Lc_expiry: formatDateToYYYYMMDD(validTo),
+      };
+      await updateStatus(Number(approvalId), "APPROVED", lcData, orderId);
+      await addActivityComment(
+        "Payment Approved",
+        `Approval ${approvalId} approved for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
+      );
+
+      setStatus("Approved");
+      setApproved(true);
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setIsApproving(false);
   }
 };
-
 
 const handleReject = async () => {
-  if (approvalId) {
-    await updateStatus(Number(approvalId), "REJECTED");
+  setIsRejecting(true);
+  try {
+    if (approvalId && orderId) {
+      await updateStatus(Number(approvalId), "REJECTED");
+
+      await addActivityComment(
+        "Payment Rejected",
+        `Approval ${approvalId} rejected for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
+      );
+
+      setStatus("Rejected");
+      setRejected(true);
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setIsRejecting(false);
   }
 };
+
+console.log('selectedApproval',selectedApproval);
+
+  const addActivityComment = async (activityName: string, comment: string) => {
+    try {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+        comment,
+        relationId: selectedApproval.orderSplitId,
+      });
+         fetchActivities(selectedApproval.orderSplitId);
+    } catch (err) {
+      console.error("Failed to add activity comment:", err);
+    }
+  };
+
 
   // Determine which fields to show based on payment method
   // Determine which fields to show
@@ -125,7 +179,7 @@ useEffect(() => {
   if (selectedApproval) {
     console.log("Selected approval data:", selectedApproval); // <-- log the full object
     console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
-    console.log('selectedApproval.details.orderId',selectedApproval.orderId);
+    console.log('selectedApproval.details.orderId',selectedApproval.orderSplitId);
 
     // Update states for all fields
     setStatus(selectedApproval.status || 'Pending');
@@ -156,6 +210,7 @@ useEffect(() => {
   }
 }, [selectedApproval]);
 
+//
 
   const handleOpenPdf = async () => {
     if (selectedApproval?.paymentDownloadUrl) {
@@ -400,20 +455,36 @@ useEffect(() => {
         ></textarea>
 
         {/* Action Buttons */}
-        <div className="flex justify-center space-x-4 mt-4">
-          <button
-            onClick={handleReject}
-            className="w-[200px] px-6 py-2 bg-[#777777] text-[#FFFFFF] font-medium rounded-md hover:bg-[#777777]  focus:outline-none focus:ring-2 "
-          >
-            Reject
-          </button>
-          <button
-            onClick={handleApprove}
-            className="w-[200px] px-6 py-2 bg-[#1177FF] text-[#FFFFFF] font-medium rounded-md hover:bg-[#1177FF] focus:outline-none focus:ring-2 "
-          >
-            Approve
-          </button>
-        </div>
+   {/* Action Buttons */}
+{status === "Pending" && (
+  <div className="flex justify-center space-x-4 mt-4">
+    <button
+      onClick={handleReject}
+      disabled={isRejecting || isApproving}
+      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
+        isRejecting || isApproving
+          ? "bg-gray-400 cursor-not-allowed"
+          : "bg-[#777777] hover:bg-[#666666]"
+      }`}
+    >
+      {isRejecting ? "Processing..." : "Reject"}
+    </button>
+
+    <button
+      onClick={handleApprove}
+      disabled={isApproving || isRejecting}
+      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
+        isApproving || isRejecting
+          ? "bg-[#1177FF] cursor-not-allowed"
+          : "bg-[#1177FF] hover:bg-[#0066CC]"
+      }`}
+    >
+      {isApproving ? "Processing..." : "Approve"}
+    </button>
+  </div>
+)}
+
+
 
       </div>
     </div>

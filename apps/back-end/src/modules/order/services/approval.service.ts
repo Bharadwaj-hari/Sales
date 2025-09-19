@@ -59,6 +59,7 @@ export interface ApprovalResponse {
   details?: any;
   extractedData?: any;
   salesPerson?: string | null;
+  orderSplitId: string;
 }
 
 interface LCData {
@@ -443,6 +444,7 @@ export class ApprovalService {
     return {
       id: approval.requestId,
       orderId: approval.orderId,
+       orderSplitId: approval.orderSplitId,
       orderAmount:
         approval.orderAmount ||
         (order?.totalValue
