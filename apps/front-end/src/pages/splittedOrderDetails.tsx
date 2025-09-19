@@ -356,7 +356,6 @@ export default function SubOrderFullDetails() {
 
 
   const handleCreateDispatchOrder = async () => {
-  const handleCreateDispatchOrder = async () => {
     try {
       console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
       await createDo(subOrderData?.subOrder.id, selected);
@@ -934,7 +933,7 @@ export default function SubOrderFullDetails() {
     }));
   };
 
-  const handleSendAllApprovals = async () => {
+  
   const handleSendAllApprovals = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
@@ -1946,4 +1945,5 @@ export default function SubOrderFullDetails() {
       </div>
     </div >
   );
-}
+
+  }
