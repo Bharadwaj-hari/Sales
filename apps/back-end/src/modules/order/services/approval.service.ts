@@ -33,6 +33,7 @@ export interface PriceResponse {
   validTo: string;
 }
 import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
+import { editShipToParty, IncotermsClassification } from 'src/util/extended/SalesOrder/api.editHedder';
 
 
 export interface ApprovalResponse {
@@ -145,7 +146,7 @@ export class ApprovalService {
 
     }
 
-
+    
     return this.approvalRepo.save(approval);
   }
 
@@ -219,7 +220,7 @@ export class ApprovalService {
 
 
 
-            updateSoDetailsR2R3(orderId, 'X');
+            updateSoDetailsR2R3(orderId, ' ');
 
 
 
@@ -231,9 +232,9 @@ export class ApprovalService {
           LINE_ITEM: async () => {
             const products = approval.details.changedProducts || [];
             console.log('Handling LINE_ITEM approval. Products:', products);
-
+                  
             const updatedProducts = [];
-
+            
             for (let index = 0; index < products.length; index++) {
               const product = products[index];
               const salesOrderItem = String((index + 1) * 10).padStart(6, "0");
@@ -275,10 +276,10 @@ export class ApprovalService {
 
               // Build SAP payload
               const sapPayload = {
-                SalesOrder: approval.orderId,
-                SalesOrderItem: product.salesOrderItem,
-                PricePerWp: product.pricePerWp, // or whatever SAP expects
-                Quantity: product.newQuantity,
+                SalesOrder: '10014990',
+                SalesOrderItem: '10',
+                PricePerWp: `${product.pricePerWp}`, // or whatever SAP expects
+                Quantity: `${product.newQuantity}`,
               };
 
               console.log('Sending PRICE CHANGE to SAP:', sapPayload);
@@ -286,17 +287,8 @@ export class ApprovalService {
               try {
                 // Send to SAP
                 const sapResponse = await SapLineItemEdit(sapPayload);
-
-                // Example: check SAP success
-                if ((sapResponse as any)?.d?.Success) {
-                  console.log(`SAP updated successfully for ${product.materialCode}`);
-
-                  // Update local approval details pricePerWp
-                  product.oldPricePerWp = product.pricePerWp;
-                } else {
-                  console.error('SAP returned error:', sapResponse);
-                  throw new InternalServerErrorException('Failed to update SAP for price change');
-                }
+                console.log('SAP Response:', sapResponse);
+                
               } catch (err) {
                 console.error('Error sending PRICE CHANGE to SAP:', err);
                 throw new InternalServerErrorException('Failed to update SAP for price change');
@@ -311,9 +303,32 @@ export class ApprovalService {
 
 
           EXCEPTION: async () => {
-            await this.approvalRepo.update({ requestId }, { status: 'PARTIAL_APPROVED' });
-            status === 'APPROVED' ? updateSoDetailsR2R3(orderId, 'X') : updateSoDetailsR2R3(orderId, ' ');
+            await this.approvalRepo.update({ requestId }, { status:  status === 'PARTIAL_APPROVED'? 'APPROVED': 'PARTIAL_APPROVED' });
+            status === 'APPROVED' ? updateSoDetailsR2R3(orderId, ' ') : updateSoDetailsR2R3(orderId, 'X');
 
+          },
+
+          DELIVERY_EDIT:async() => {
+               console.log(requestId);
+               console.log(payloadFromClient)
+               if(payloadFromClient?.incoterm){
+
+
+                console.log("icoterm",payloadFromClient.incoterm);
+                     await IncotermsClassification({
+                      IncotermsClassification:payloadFromClient.incoterm,
+                      SalesOrder:approval.orderId
+                     })     
+               }
+
+                if(payloadFromClient?.shipTo){
+                     await editShipToParty({
+                      Customer:payloadFromClient.shipTo,
+                      SalesOrder:approval.orderId
+                     })     
+               }
+
+                await this.approvalRepo.update({ requestId }, { status: 'APPROVED'});  
           }
         };
 
