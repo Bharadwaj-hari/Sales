@@ -7,6 +7,7 @@ import { APPROVAL_API_ENDPOINTS } from "../config/api.config";
 export interface Approval {
   id: number;
   orderId: string;
+   orderSplitId: string;  
   orderAmount: string;
   customer: string;
   requestType: string;
@@ -34,13 +35,20 @@ export interface Approval {
 }
 
 export const approvalService = {
-  async getApprovals(page:number,limit:number): Promise<Approval[]> {
-    const res = await api.post<{ success: boolean; data: Approval[] }>(
-      APPROVAL_API_ENDPOINTS.GET_APPROVALS,{page,limit}
-    );
-    console.log('approval res',res);
-    return res ;
-  },
+async getApprovals(page: number, limit: number): Promise<Approval[]> {
+  const res = await api.post<{ success: boolean; data: Approval[] }>(
+    APPROVAL_API_ENDPOINTS.GET_APPROVALS,
+    { page, limit }
+  );
+
+  // safely log the response
+  console.log("approval res", res);
+
+  // check if data exists
+
+  return res;
+},
+
 
 async getApprovalById(id: string): Promise<Approval | null> {
   try {

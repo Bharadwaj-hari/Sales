@@ -25,7 +25,7 @@ const SubOrdersTable = ({ subOrders }) => {
 
   return (
     <div className="bg-white p-4 rounded-md shadow-sm border border-gray-200">
-      <h3 className="font-medium text-blue-800 mb-4 text-lg">Sub Orders</h3>
+      <h3 className="font-medium text-[#0080F7]">Sub Orders</h3>
       
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
