@@ -7,6 +7,7 @@ import { PaymentDetails } from '../entity/paymentDetails.entity';
 import { CreateOrderSplitDto } from '../dto/create-split.dto';
 import { v4 as uuidv4 } from 'uuid';
 import { createSaleSOrder } from 'src/util/extended/SalesOrder/api.createSo';
+import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 
 @Injectable()
 export class OrderSplitService {
@@ -56,9 +57,9 @@ export class OrderSplitService {
       additionalDetails: additionalDetails,
       accountInfo: createOrderSplitDto.accountInfo 
     })
-
+ 
      console.log(response)
-
+     //updateSoDetailsR2R3(response?.d.SalesOrder, ' ');
     return await this.orderSplitRepository.save({soNumber:response?.d.SalesOrder,...orderSplit});
   }
 
@@ -81,7 +82,7 @@ export class OrderSplitService {
     "RequestedQuantity": m.quantity.toString(),
     "RequestedQuantityUnit": "EA",
     "ProductionPlant": shipFrom || "1001",
-    "Amount": (m.quantity * m.pricePerWp).toString(),
+    "Amount": (m.pricePerWp).toString(),
     "Currency": "INR",
     "Description": m.description || ""
   }));

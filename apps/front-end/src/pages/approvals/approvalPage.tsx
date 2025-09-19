@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import PaymentApproval from './payment';
 import LineItemApproval from './LineItemApproval';
 import PriceChangeApproval from './priceChange'; // You'll need to create this similarly
+import EditDeliveryItems from './editDelivery';
 
 const ApprovalPage: React.FC = () => {
   const { id, type } = useParams<{ id: string; type: string }>();
@@ -19,6 +20,8 @@ const ApprovalPage: React.FC = () => {
         return <LineItemApproval approvalId={id || ''} orderId={''} customer={''} orderDate={''} totalValue={''} crdd={''} salesPerson={''} requestedBy={''} quantity={''} customerName={''} productCode={''} productName={''} oldQuantity={''} newQuantity={''} lcNumber={''} lcAmount={''} lcDate={''} lcExpiryDate={''} />;
       case 'price-change':
         return <PriceChangeApproval approvalId={id || ''} />;
+       case 'delivery-change':
+        return <EditDeliveryItems  />;
       default:
         return <div>Unknown approval type</div>;
     }

@@ -35,7 +35,9 @@ const ApprovalsTable: React.FC = () => {
 
   const handleRowClick = (row: any) => {
     let typeRoute = 'payment';
-    
+    if(row.requestType?.toLowerCase().includes('delivery_edit')){
+      typeRoute = 'delivery-change';
+    }else
     if (row.requestType?.toLowerCase().includes('line item') || 
         row.requestType?.toLowerCase().includes('edit')) {
       typeRoute = 'line-item';
@@ -45,7 +47,7 @@ const ApprovalsTable: React.FC = () => {
     }
     else if(row.requestType?.toLowerCase().includes('exception')){
       typeRoute = 'exception';
-    }
+    } 
 
     
     navigate(`/approvals/${typeRoute}/${row.id}`);
@@ -123,6 +125,8 @@ const ApprovalsTable: React.FC = () => {
           return requestType.includes('line item') || requestType.includes('edit');
         case 'priceChange':
           return requestType.includes('price') || requestType.includes('change');
+       
+               
         default:
           return true;
       }
