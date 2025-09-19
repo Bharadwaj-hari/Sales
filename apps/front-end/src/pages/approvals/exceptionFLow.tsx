@@ -9,7 +9,7 @@ const ExceptionFlow: React.FC = () => {
   const { selectedApproval, fetchApprovalById, updateStatus } = useApprovalStore();
   const { fetchSignedUrl } = useDocumentStore();
 
-  const [status, setStatus] = useState("Pending");
+  const [status, setStatus] = useState("");
   const [comment, setComment] = useState("");
 
   // --- Utility functions ---
@@ -91,15 +91,15 @@ const ExceptionFlow: React.FC = () => {
       </div>
 
        <div className="bg-white p-5 shadow-sm rounded-md m-4 ">
-                <Stepper
-                    currentStep={status==="PARTIAL_APPROVED"?1:status==="APPROVED"?2:0}
+               <Stepper
+                    currentStep={status==="PARTIAL_APPROVED"?1:status==="Approved"?2:0}
                     className="p-4"
                     steps={[
                         { title: "Approval 1" },
                         { title: "Approval 2" },
 
                     ]}
-                />
+                /> 
             </div>
 
       <div className="bg-white p-6 rounded-lg shadow-md m-4">
@@ -208,7 +208,7 @@ const ExceptionFlow: React.FC = () => {
 
 
       {/* Comment + Actions */}
-       <div className="flex flex-col gap-10 p-4 mt-6">
+      {!(status==="APPORVED"||status==="Approved") && ( <div className="flex flex-col gap-10 p-4 mt-6">
         {/* <h2 className="text-lg font-semibold text-gray-700">Comment</h2>
         <textarea
           className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -231,7 +231,8 @@ const ExceptionFlow: React.FC = () => {
             Approve
           </button>
         </div>
-      </div> 
+
+      </div> )}
     </div>
   );
 };

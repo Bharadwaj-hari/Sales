@@ -7,6 +7,8 @@ import PDFViewerSidebar from '../../components/common/pdfFileView/pdfView';
 import { useDocumentStore } from "../../store/document.store";
 import { useActivityStore } from "../../store/activity.store";
 import { useAuthStore } from "../../store/auth.store";
+import Stepper from '@components/common/Stepper/Stepper';
+
 
 
 
@@ -60,7 +62,7 @@ const [salesPerson,setSalesPerson] = useState('');
  const user = useAuthStore((state) => state.user);
 
 
-  const [status, setStatus] = useState('Pending');
+  const [status, setStatus] = useState('');
   const [comment, setComment] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
@@ -94,13 +96,13 @@ const handleApprove = async () => {
         Lc_currency: lcCurrency,
         Lc_expiry: formatDateToYYYYMMDD(validTo),
       };
-      await updateStatus(Number(approvalId), "APPROVED", lcData, orderId);
+      await updateStatus(Number(approvalId), status==="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED", lcData, orderId);
       await addActivityComment(
         "Payment Approved",
         `Approval ${approvalId} approved for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
       );
 
-      setStatus("Approved");
+      setStatus(status==="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED");
       setApproved(true);
     }
   } catch (err) {
@@ -241,8 +243,19 @@ useEffect(() => {
         </button>
 
         <h1 className="text-[19px] font-bold text-[#202020]">Payment Approval</h1>
+        
       </div>
+           <div className="bg-white p-5 shadow-sm rounded-md mb-2 ">
+                <Stepper
+                    currentStep={status==="PARTIAL_APPROVED"?1:status==="Approved"?2:0}
+                    className="p-4"
+                    steps={[
+                        { title: "Approval 1" },
+                        { title: "Approval 2" },
 
+                    ]}
+                />
+            </div>
       {/* Main Content */}
       <div className="bg-white p-6 rounded-lg shadow-md">
         {/* Order Details Heading with Status */}
@@ -456,7 +469,7 @@ useEffect(() => {
 
         {/* Action Buttons */}
    {/* Action Buttons */}
-{status === "Pending" && (
+{!(status==="APPORVED"||status==="Approved") && (
   <div className="flex justify-center space-x-4 mt-4">
     <button
       onClick={handleReject}

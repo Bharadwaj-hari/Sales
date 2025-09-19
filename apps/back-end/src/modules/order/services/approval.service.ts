@@ -204,7 +204,7 @@ export class ApprovalService {
     console.log('Normalized requestType:', requestType);
 
     try {
-      if (status === 'APPROVED' || requestType === 'EXCEPTION') {
+      if (status === 'APPROVED' || requestType === 'EXCEPTION' || status === 'PARTIAL_APPROVED'   ) {
         // Map of handlers by requestType
         const handlers: Record<string, () => Promise<void>> = {
           PAYMENT: async () => {
@@ -221,7 +221,11 @@ export class ApprovalService {
 
 
 
-            updateSoDetailsR2R3(orderId, ' ');
+           if(status==="PARTIAL_APPROVED"){
+            updateSoDetailsR2R3(orderId, 'X');
+           }else{
+             updateSoDetailsR2R3(orderId, ' ');
+           }
 
 
 
@@ -304,9 +308,12 @@ export class ApprovalService {
 
 
           EXCEPTION: async () => {
-            await this.approvalRepo.update({ requestId }, { status:  status === 'PARTIAL_APPROVED'? 'APPROVED': 'PARTIAL_APPROVED' });
-            status === 'APPROVED' ? updateSoDetailsR2R3(orderId, ' ') : updateSoDetailsR2R3(orderId, 'X');
-
+            
+            if(status==="PARTIAL_APPROVED"){
+            updateSoDetailsR2R3(orderId, 'X');
+           }else{
+             updateSoDetailsR2R3(orderId, ' ');
+           }
           },
 
           DELIVERY_EDIT:async() => {
