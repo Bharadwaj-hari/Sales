@@ -177,6 +177,7 @@ export default function SubOrderFullDetails() {
     navigate('/bom/' + material_id);
   };
 
+
   useEffect(() => {
     console.log("selectedOrder", selectedOrder);
 
@@ -187,6 +188,40 @@ export default function SubOrderFullDetails() {
         console.warn("⚠️ No soldToPartyId found in selectedOrder");
         return;
       }
+
+useEffect(() => {
+  const fetchLedger = async () => {
+    if (!subOrderData?.delivery?.shipTo) {
+      console.warn("⚠️ No soldToParty found in subOrderData");
+      return;
+    }
+
+    const soldToPartyId = subOrderData.delivery.shipTo;
+    console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
+
+    setLoadingLedger(true);
+    try {
+      const data = await approvalService.getLedgerBalance(soldToPartyId);
+      console.log("ledger data", data);
+
+      const amount = data?.response;
+      console.log("💰 Ledger Amount:", amount);
+
+      setLedgerAmount(amount ? parseFloat(amount) : null);
+      setLedgerBalance(data);
+    } catch (error: any) {
+      console.error("❌ Error fetching ledger balance:", error);
+      toast.error("Failed to fetch ledger balance");
+    } finally {
+      setLoadingLedger(false);
+    }
+  };
+
+  if (subOrderData) {
+    fetchLedger();
+  }
+}, [subOrderData]);
+
 
       console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
       setLoadingLedger(true);
@@ -310,14 +345,35 @@ export default function SubOrderFullDetails() {
         const output = transformOrder(selectedOrder, currentSubOrder);
         setSubOrderData(output);
         setEditData(output);
+        
       }
     }
   }, [selectedOrder, splitId]);
+
 
   const handleCreateDispatchOrder = () => {
     if (!selected) {
       toast.error("Please select a shipment route before creating a dispatch order");
       return;
+
+
+
+    const handleCreateDispatchOrder = async () => {
+    try {
+      console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
+      await createDo(subOrderData?.subOrder.id, selected);
+      
+      // Add activity comment for dispatch order creation
+      await addActivityComment(
+        "Dispatch Order Created", 
+        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}`
+      );
+      
+      toast.success("Dispatch order created successfully!");
+    } catch (error) {
+      console.error("Error creating dispatch order:", error);
+      toast.error("Failed to create dispatch order");
+
     }
     console.log("Creating dispatch order for:", subOrderData.subOrder.id, selected);
     createDo(subOrderData.subOrder.id, selected);
@@ -1065,10 +1121,17 @@ export default function SubOrderFullDetails() {
             <div className="text-gray-500">Customer</div>
             <div>{subOrderData.subOrder.customer}</div>
           </div>
-          <div>
-            <div className="text-gray-500">Order date</div>
-            <div>{subOrderData.subOrder.orderDate}</div>
-          </div>
+                  <div>
+  <div className="text-gray-500">Order date</div>
+  <div>
+    {subOrderData?.masterOrder?.orderDate
+      ? new Date(subOrderData.masterOrder.orderDate)
+          .toLocaleDateString("en-GB") // gives DD/MM/YYYY
+          .replace(/\//g, "-")         // replace / with -
+      : ""}
+  </div>
+</div>
+
           <div>
             <div className="text-gray-500">Total Value</div>
             <div>₹{subOrderData.subOrder.totalValue}</div>
@@ -1076,10 +1139,40 @@ export default function SubOrderFullDetails() {
         </div>
 
         <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
+
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm">
+            <div>
+              <div className="text-gray-500">Order ID</div>
+              <div>{subOrderData.masterOrder.id}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Customer</div>
+              <div>{subOrderData.masterOrder.customer}</div>
+            </div>
           <div>
-            <div className="text-gray-500">Order ID</div>
-            <div>{subOrderData.masterOrder.id}</div>
+  <div className="text-gray-500">Order date</div>
+  <div>
+    {subOrderData?.masterOrder?.orderDate
+      ? new Date(subOrderData.masterOrder.orderDate)
+          .toLocaleDateString("en-GB") // gives DD/MM/YYYY
+          .replace(/\//g, "-")         // replace / with -
+      : ""}
+  </div>
+</div>
+
+            <div>
+              <div className="text-gray-500">Quantity</div>
+              <div>{subOrderData.masterOrder.quantity}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Product</div>
+              <div>{subOrderData.masterOrder.product}</div>
+            </div>
+            <div>
+              <div className="text-gray-500">Total Value</div>
+              <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
+            </div>
+
           </div>
           <div>
             <div className="text-gray-500">Customer</div>
@@ -1228,7 +1321,9 @@ export default function SubOrderFullDetails() {
                   className="border rounded p-1 w-full"
                 />
               ) : (
-                <div className="text-red-500">{product.shipTo}</div>
+
+                <div className="text-black-500">{subOrderData.delivery.shipTo}</div>
+
               )}
             </div>
 
