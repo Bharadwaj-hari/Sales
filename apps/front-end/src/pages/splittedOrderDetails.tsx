@@ -189,38 +189,38 @@ export default function SubOrderFullDetails() {
         return;
       }
 
-useEffect(() => {
-  const fetchLedger = async () => {
-    if (!subOrderData?.delivery?.shipTo) {
-      console.warn("⚠️ No soldToParty found in subOrderData");
-      return;
-    }
+      useEffect(() => {
+        const fetchLedger = async () => {
+          if (!subOrderData?.delivery?.shipTo) {
+            console.warn("⚠️ No soldToParty found in subOrderData");
+            return;
+          }
 
-    const soldToPartyId = subOrderData.delivery.shipTo;
-    console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
+          const soldToPartyId = subOrderData.delivery.shipTo;
+          console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
 
-    setLoadingLedger(true);
-    try {
-      const data = await approvalService.getLedgerBalance(soldToPartyId);
-      console.log("ledger data", data);
+          setLoadingLedger(true);
+          try {
+            const data = await approvalService.getLedgerBalance(soldToPartyId);
+            console.log("ledger data", data);
 
-      const amount = data?.response;
-      console.log("💰 Ledger Amount:", amount);
+            const amount = data?.response;
+            console.log("💰 Ledger Amount:", amount);
 
-      setLedgerAmount(amount ? parseFloat(amount) : null);
-      setLedgerBalance(data);
-    } catch (error: any) {
-      console.error("❌ Error fetching ledger balance:", error);
-      toast.error("Failed to fetch ledger balance");
-    } finally {
-      setLoadingLedger(false);
-    }
-  };
+            setLedgerAmount(amount ? parseFloat(amount) : null);
+            setLedgerBalance(data);
+          } catch (error: any) {
+            console.error("❌ Error fetching ledger balance:", error);
+            toast.error("Failed to fetch ledger balance");
+          } finally {
+            setLoadingLedger(false);
+          }
+        };
 
-  if (subOrderData) {
-    fetchLedger();
-  }
-}, [subOrderData]);
+        if (subOrderData) {
+          fetchLedger();
+        }
+      }, [subOrderData]);
 
 
       console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
@@ -345,30 +345,27 @@ useEffect(() => {
         const output = transformOrder(selectedOrder, currentSubOrder);
         setSubOrderData(output);
         setEditData(output);
-        
+
       }
     }
   }, [selectedOrder, splitId]);
 
 
-  const handleCreateDispatchOrder = () => {
-    if (!selected) {
-      toast.error("Please select a shipment route before creating a dispatch order");
-      return;
 
 
 
-    const handleCreateDispatchOrder = async () => {
+
+  const handleCreateDispatchOrder = async () => {
     try {
       console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
       await createDo(subOrderData?.subOrder.id, selected);
-      
+
       // Add activity comment for dispatch order creation
       await addActivityComment(
-        "Dispatch Order Created", 
+        "Dispatch Order Created",
         `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}`
       );
-      
+
       toast.success("Dispatch order created successfully!");
     } catch (error) {
       console.error("Error creating dispatch order:", error);
@@ -1121,16 +1118,16 @@ useEffect(() => {
             <div className="text-gray-500">Customer</div>
             <div>{subOrderData.subOrder.customer}</div>
           </div>
-                  <div>
-  <div className="text-gray-500">Order date</div>
-  <div>
-    {subOrderData?.masterOrder?.orderDate
-      ? new Date(subOrderData.masterOrder.orderDate)
-          .toLocaleDateString("en-GB") // gives DD/MM/YYYY
-          .replace(/\//g, "-")         // replace / with -
-      : ""}
-  </div>
-</div>
+          <div>
+            <div className="text-gray-500">Order date</div>
+            <div>
+              {subOrderData?.masterOrder?.orderDate
+                ? new Date(subOrderData.masterOrder.orderDate)
+                  .toLocaleDateString("en-GB") // gives DD/MM/YYYY
+                  .replace(/\//g, "-")         // replace / with -
+                : ""}
+            </div>
+          </div>
 
           <div>
             <div className="text-gray-500">Total Value</div>
@@ -1138,448 +1135,428 @@ useEffect(() => {
           </div>
         </div>
 
-        <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
-
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm">
-            <div>
-              <div className="text-gray-500">Order ID</div>
-              <div>{subOrderData.masterOrder.id}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Customer</div>
-              <div>{subOrderData.masterOrder.customer}</div>
-            </div>
+        
+        <div>
+      <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+        <div>
+          <div className="text-gray-500">Order ID</div>
+          <div>{subOrderData?.masterOrder?.id || 'N/A'}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Customer</div>
+          <div>{subOrderData?.masterOrder?.customer || 'N/A'}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Order Date</div>
           <div>
-  <div className="text-gray-500">Order date</div>
-  <div>
-    {subOrderData?.masterOrder?.orderDate
-      ? new Date(subOrderData.masterOrder.orderDate)
-          .toLocaleDateString("en-GB") // gives DD/MM/YYYY
-          .replace(/\//g, "-")         // replace / with -
-      : ""}
-  </div>
-</div>
-
-            <div>
-              <div className="text-gray-500">Quantity</div>
-              <div>{subOrderData.masterOrder.quantity}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Product</div>
-              <div>{subOrderData.masterOrder.product}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Total Value</div>
-              <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
-            </div>
-
-          </div>
-          <div>
-            <div className="text-gray-500">Customer</div>
-            <div>{subOrderData.masterOrder.customer}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Order date</div>
-            <div>{subOrderData.masterOrder.orderDate}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Quantity</div>
-            <div>{subOrderData.masterOrder.quantity}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Product</div>
-            <div>{subOrderData.masterOrder.product}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Total Value</div>
-            <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
+            {subOrderData?.masterOrder?.orderDate
+              ? new Date(subOrderData.masterOrder.orderDate)
+                  .toLocaleDateString("en-GB")
+                  .replace(/\//g, "-")
+              : 'N/A'}
           </div>
         </div>
+        <div>
+          <div className="text-gray-500">Quantity</div>
+          <div>{subOrderData?.masterOrder?.quantity || 'N/A'}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Product</div>
+          <div>{subOrderData?.masterOrder?.product || 'N/A'}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Total Value</div>
+          <div>₹{subOrderData?.masterOrder?.totalValue?.toLocaleString("en-IN") || 'N/A'}</div>
+        </div>
       </div>
+    </div>
+      </div>
+  
 
-      {/* Product Details */}
-      <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-blue-800">Product Details</h3>
+      {/* Product Details */ }
+  <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
+    <div className="flex justify-between items-center mb-4">
+      <h3 className="font-medium text-blue-800">Product Details</h3>
+      <button
+        onClick={handleAddLineItem}
+        disabled={pricePerWp}
+        className={`px-3 py-1 text-sm border rounded ${pricePerWp ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
+      >
+        Add Line Item
+      </button>
+    </div>
+
+    {/* Line Item Inputs */}
+    {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
+      <div key={index} className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
+        {product.isNew && (
           <button
-            onClick={handleAddLineItem}
-            disabled={pricePerWp}
-            className={`px-3 py-1 text-sm border rounded ${pricePerWp ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
+            onClick={() => handleRemoveLineItem(index)}
+            className="absolute top-2 right-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
           >
-            Add Line Item
+            Remove
           </button>
-        </div>
-
-        {/* Line Item Inputs */}
-        {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
-          <div key={index} className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
-            {product.isNew && (
-              <button
-                onClick={() => handleRemoveLineItem(index)}
-                className="absolute top-2 right-2 px-2 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600"
-              >
-                Remove
-              </button>
-            )}
-
-            <div>
-              <div className="text-gray-500">Material Code</div>
-              {(isEditing || product.isNew) ? (
-                <input
-                  type="text"
-                  value={product.code}
-                  onChange={(e) => handleInputChange("subOrder", `products.${index}.code`, e.target.value)}
-                  className="border rounded p-1 w-full"
-                />
-              ) : (
-                <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code as string)}>
-                  {product.code}
-                </div>
-              )}
-              {prices?.find(p => p.Material === product.code) && (
-                <div className="mt-2 p-2 border rounded bg-gray-50 text-xs">
-                  {(() => {
-                    const matched = prices.find(p => p.Material === product.code);
-                    return (
-                      <>
-                        <div><strong>{matched.Material_Description}</strong></div>
-                        <div>Price: {matched.Amount} {matched.Condition_Currency}</div>
-                        <div>Unit: {matched.Unit_of_Measure}</div>
-                        <div>Valid: {matched.Valid_From} → {matched.Valid_To}</div>
-                        <div>Watpeak: {matched.Watpeak}</div>
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div className="text-gray-500">Material Description</div>
-              <div>{product.name}</div>
-            </div>
-
-            <div>
-              <div className="text-gray-500">Watt Peak</div>
-              <div>{product.wattPeak}</div>
-            </div>
-
-            <div>
-              <div className="text-gray-500">Quantity</div>
-              {(isEditing || product.isNew) ? (
-                <input
-                  type="number"
-                  value={product.quantity}
-                  onChange={(e) => {
-                    handleInputChange('subOrder', `products.${index}.quantity`, Number(e.target.value));
-                    setEditingLineItemIndex(index);
-                  }}
-                  className="border rounded p-1 w-full"
-                />
-              ) : (
-                <div>{product.quantity}</div>
-              )}
-            </div>
-
-            <div>
-              <div className="text-gray-500">Price Per Wp</div>
-              {editingPriceIndex === index ? (
-                <input
-                  type="number"
-                  value={product.pricePerWp}
-                  onChange={(e) => {
-                    handleInputChange("subOrder", `products.${index}.pricePerWp`, Number(e.target.value));
-                    setPricePerWp(true);
-                  }}
-                  className="border rounded p-1 w-full"
-                />
-              ) : (
-                <div className="flex items-center gap-2">
-                  <div>{product.pricePerWp}</div>
-                  {isEditing && (
-                    <button
-                      onClick={() => setEditingPriceIndex(index)}
-                      className="text-blue-600 hover:underline text-xs"
-                    >
-                      Edit
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div className="text-gray-500">Ship To</div>
-              {(isEditing || product.isNew) ? (
-                <input
-                  type="text"
-                  value={product.shipTo || ""}
-                  onChange={(e) => {
-                    handleInputChange("subOrder", `products.${index}.shipTo`, e.target.value);
-                    setEditingLineItemIndex(index);
-                  }}
-                  className="border rounded p-1 w-full"
-                />
-              ) : (
-
-                <div className="text-black-500">{subOrderData.delivery.shipTo}</div>
-
-              )}
-            </div>
-
-            <div>
-              <div className="text-gray-500">Total Value</div>
-              <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
-            </div>
-
-            <div>
-              {(editingPriceIndex === index || editingLineItemIndex === index) && (
-                <div className="space-y-2">
-                  <div className="text-gray-500 text-xs">Reason for change</div>
-                  <input
-                    type="text"
-                    value={product.reason || ""}
-                    onChange={(e) => handleInputChange("subOrder", `products.${index}.reason`, e.target.value)}
-                    className="border rounded p-1 w-full"
-                    placeholder="Enter reason"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => editingPriceIndex === index ? handleSavePrice(index) : handleSaveLineItem(index)}
-                      className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => editingPriceIndex === index ? handleCancelPrice(index) : handleCancelLineItem(index)}
-                      className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-
-        {/* Existing Product Display */}
-        {!showLineItemInputs && (
-          <div className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
-            <div>
-              <div className="text-gray-500">Material Code</div>
-              <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(subOrderData.subOrder.products[0]?.code)}>
-                {subOrderData.subOrder.products[0]?.code}
-              </div>
-            </div>
-            <div>
-              <div className="text-gray-500">Material Description</div>
-              <div>{subOrderData.subOrder.products[0]?.name}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Watt Peak</div>
-              <div>{subOrderData.subOrder.products[0]?.wattPeak}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Quantity</div>
-              <div>{subOrderData.subOrder.products[0]?.quantity}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Price Per Wp</div>
-              <div>{subOrderData.subOrder.products[0]?.pricePerWp}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Ship To</div>
-              <div className="text-red-500">{subOrderData.subOrder.products[0]?.shipTo}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Total Value</div>
-              <div>₹{subOrderData.subOrder.products[0]?.totalValue}</div>
-            </div>
-            <div></div>
-          </div>
         )}
 
-        {/* Approval Items Editing */}
-        {approvalsLoading ? (
-          <div className="text-sm text-gray-500 mt-4">Loading approvals...</div>
-        ) : (
-          approvals
-            .filter((a) => a.requestType === "LINE_ITEM_EDIT" && a.orderSplitId === splitId)
-            .map((approval, approvalIndex) => (
-              <div key={approvalIndex}>
-                {approval.details.changedProducts?.length > 0 && (
-                  <div className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
-                    {approval.details.changedProducts.map((p, productIndex) => (
-                      <React.Fragment key={productIndex}>
-                        <div>
-                          <div className="text-gray-500">Material Code</div>
-                          <div
-                            className="text-blue-600 underline cursor-pointer"
-                            onClick={() => navigateToBom(p.materialCode)}
-                          >
-                            {p.materialCode}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-gray-500">Material Description</div>
-                          <div>{p.materialDescription}</div>
-                        </div>
-                        <div>
-                          <div className="text-gray-500">Watt Peak</div>
-                          <div>{p.wattPeak}</div>
-                        </div>
-                        <div>
-                          <div className="text-gray-500">Quantity</div>
-                          {editingApprovalItem?.approvalIndex === approvalIndex &&
-                            editingApprovalItem?.productIndex === productIndex ? (
-                            <input
-                              type="number"
-                              value={editedApprovalData[`${approvalIndex}-${productIndex}`]?.quantity ?? p.newQuantity}
-                              onChange={(e) => handleApprovalItemChange(approvalIndex, productIndex, 'quantity', Number(e.target.value))}
-                              className="border rounded p-1 w-full"
-                            />
-                          ) : (
-                            <div>{p.newQuantity}</div>
-                          )}
-                        </div>
-                        <div>
-                          <div className="text-gray-500">Price Per Wp</div>
-                          {editingApprovalItem?.approvalIndex === approvalIndex &&
-                            editingApprovalItem?.productIndex === productIndex ? (
-                            <input
-                              type="number"
-                              value={editedApprovalData[`${approvalIndex}-${productIndex}`]?.pricePerWp ?? p.pricePerWp}
-                              onChange={(e) => handleApprovalItemChange(approvalIndex, productIndex, 'pricePerWp', Number(e.target.value))}
-                              className="border rounded p-1 w-full"
-                            />
-                          ) : (
-                            <div>{p.pricePerWp}</div>
-                          )}
-                          {approval.status === "Approved" && (
-                            <button
-                              onClick={() => handleEditApprovalItem(approvalIndex, productIndex)}
-                              className="mt-2 px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
-                            >
-                              Edit
-                            </button>
-                          )}
-                        </div>
-                        <div>
-                          <div className="text-gray-500">Ship To</div>
-                          {editingApprovalItem?.approvalIndex === approvalIndex &&
-                            editingApprovalItem?.productIndex === productIndex ? (
-                            <input
-                              type="text"
-                              value={editedApprovalData[`${approvalIndex}-${productIndex}`]?.shipTo ?? p.shipTo}
-                              onChange={(e) => handleApprovalItemChange(approvalIndex, productIndex, 'shipTo', e.target.value)}
-                              className="border rounded p-1 w-full"
-                            />
-                          ) : (
-                            <div className="text-red-500">{p.shipTo}</div>
-                          )}
-                        </div>
-                        <div>
-                          <div className="text-gray-500">Total Value</div>
-                          <div>₹{(editedApprovalData[`${approvalIndex}-${productIndex}`]?.totalValue ?? p.total).toLocaleString("en-IN")}</div>
-                        </div>
-                        <div>
-                          {editingApprovalItem?.approvalIndex === approvalIndex &&
-                            editingApprovalItem?.productIndex === productIndex ? (
-                            <div className="space-y-2">
-                              <div className="text-gray-500 text-xs">Reason for change</div>
-                              <input
-                                type="text"
-                                value={approvalReasons[`${approvalIndex}-${productIndex}`] || ""}
-                                onChange={(e) => handleApprovalReasonChange(approvalIndex, productIndex, e.target.value)}
-                                className="border rounded p-1 w-full"
-                                placeholder="Enter reason"
-                              />
-                              <div className="flex gap-2">
-                                <button
-                                  onClick={() => handleSaveApprovalItem(approvalIndex, productIndex, p)}
-                                  className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  onClick={() => handleCancelApprovalItem(approvalIndex, productIndex)}
-                                  className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div>
-                              {p.reason && (
-                                <>
-                                  <div className="text-gray-500 text-xs">Reason</div>
-                                  <div>{p.reason}</div>
-                                </>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex items-center">
-                          <span
-                            className={`text-sm font-medium px-3 py-1 rounded-full ${approval.status === "Pending"
-                              ? "text-[#1D4AB8] bg-[#D4E4FE]"
-                              : approval.status === "Approved"
-                                ? "text-[#060505] bg-[#E3F3E6]"
-                                : "text-red-700 bg-red-100"
-                              }`}
-                          >
-                            {approval.status}
-                          </span>
-                        </div>
-                      </React.Fragment>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))
-        )}
-
-        <div className="text-xs italic text-blue-400 mt-2">
-          Click on product code to view BOM details
-        </div>
-      </div>
-
-      {/* Delivery Details */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-blue-800">Delivery Details</h3>
-          {editingDelivery ? (
-            <div className="flex gap-2">
-              <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700">
-                Save
-              </button>
-              <button onClick={handleDeliveryCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
-                Cancel
-              </button>
-            </div>
+        <div>
+          <div className="text-gray-500">Material Code</div>
+          {(isEditing || product.isNew) ? (
+            <input
+              type="text"
+              value={product.code}
+              onChange={(e) => handleInputChange("subOrder", `products.${index}.code`, e.target.value)}
+              className="border rounded p-1 w-full"
+            />
           ) : (
-            <button onClick={handleDeliveryEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
-              Edit
-            </button>
+            <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code as string)}>
+              {product.code}
+            </div>
+          )}
+          {prices?.find(p => p.Material === product.code) && (
+            <div className="mt-2 p-2 border rounded bg-gray-50 text-xs">
+              {(() => {
+                const matched = prices.find(p => p.Material === product.code);
+                return (
+                  <>
+                    <div><strong>{matched.Material_Description}</strong></div>
+                    <div>Price: {matched.Amount} {matched.Condition_Currency}</div>
+                    <div>Unit: {matched.Unit_of_Measure}</div>
+                    <div>Valid: {matched.Valid_From} → {matched.Valid_To}</div>
+                    <div>Watpeak: {matched.Watpeak}</div>
+                  </>
+                );
+              })()}
+            </div>
           )}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">Incoterm</div>
-            {editingDelivery ? (
+
+        <div>
+          <div className="text-gray-500">Material Description</div>
+          <div>{product.name}</div>
+        </div>
+
+        <div>
+          <div className="text-gray-500">Watt Peak</div>
+          <div>{product.wattPeak}</div>
+        </div>
+
+        <div>
+          <div className="text-gray-500">Quantity</div>
+          {(isEditing || product.isNew) ? (
+            <input
+              type="number"
+              value={product.quantity}
+              onChange={(e) => {
+                handleInputChange('subOrder', `products.${index}.quantity`, Number(e.target.value));
+                setEditingLineItemIndex(index);
+              }}
+              className="border rounded p-1 w-full"
+            />
+          ) : (
+            <div>{product.quantity}</div>
+          )}
+        </div>
+
+        <div>
+          <div className="text-gray-500">Price Per Wp</div>
+          {editingPriceIndex === index ? (
+            <input
+              type="number"
+              value={product.pricePerWp}
+              onChange={(e) => {
+                handleInputChange("subOrder", `products.${index}.pricePerWp`, Number(e.target.value));
+                setPricePerWp(true);
+              }}
+              className="border rounded p-1 w-full"
+            />
+          ) : (
+            <div className="flex items-center gap-2">
+              <div>{product.pricePerWp}</div>
+              {isEditing && (
+                <button
+                  onClick={() => setEditingPriceIndex(index)}
+                  className="text-blue-600 hover:underline text-xs"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="text-gray-500">Ship To</div>
+          {(isEditing || product.isNew) ? (
+            <input
+              type="text"
+              value={product.shipTo || ""}
+              onChange={(e) => {
+                handleInputChange("subOrder", `products.${index}.shipTo`, e.target.value);
+                setEditingLineItemIndex(index);
+              }}
+              className="border rounded p-1 w-full"
+            />
+          ) : (
+
+            <div className="text-black-500">{subOrderData.delivery.shipTo}</div>
+
+          )}
+        </div>
+
+        <div>
+          <div className="text-gray-500">Total Value</div>
+          <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
+        </div>
+
+        <div>
+          {(editingPriceIndex === index || editingLineItemIndex === index) && (
+            <div className="space-y-2">
+              <div className="text-gray-500 text-xs">Reason for change</div>
               <input
                 type="text"
-                value={editData?.delivery.incoterm || ""}
-                onChange={(e) => handleInputChange('delivery', 'incoterm', e.target.value)}
+                value={product.reason || ""}
+                onChange={(e) => handleInputChange("subOrder", `products.${index}.reason`, e.target.value)}
                 className="border rounded p-1 w-full"
+                placeholder="Enter reason"
               />
-            ) : (
-              <div>{subOrderData.delivery.incoterm}</div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => editingPriceIndex === index ? handleSavePrice(index) : handleSaveLineItem(index)}
+                  className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                >
+                  Save
+                </button>
+                <button
+                  onClick={() => editingPriceIndex === index ? handleCancelPrice(index) : handleCancelLineItem(index)}
+                  className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    ))}
+
+    {/* Existing Product Display */}
+    {!showLineItemInputs && (
+      <div className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+        <div>
+          <div className="text-gray-500">Material Code</div>
+          <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(subOrderData.subOrder.products[0]?.code)}>
+            {subOrderData.subOrder.products[0]?.code}
+          </div>
+        </div>
+        <div>
+          <div className="text-gray-500">Material Description</div>
+          <div>{subOrderData.subOrder.products[0]?.name}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Watt Peak</div>
+          <div>{subOrderData.subOrder.products[0]?.wattPeak}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Quantity</div>
+          <div>{subOrderData.subOrder.products[0]?.quantity}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Price Per Wp</div>
+          <div>{subOrderData.subOrder.products[0]?.pricePerWp}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Ship To</div>
+          <div className="text-red-500">{subOrderData.subOrder.products[0]?.shipTo}</div>
+        </div>
+        <div>
+          <div className="text-gray-500">Total Value</div>
+          <div>₹{subOrderData.subOrder.products[0]?.totalValue}</div>
+        </div>
+        <div></div>
+      </div>
+    )}
+
+    {/* Approval Items Editing */}
+    {approvalsLoading ? (
+      <div className="text-sm text-gray-500 mt-4">Loading approvals...</div>
+    ) : (
+      approvals
+        .filter((a) => a.requestType === "LINE_ITEM_EDIT" && a.orderSplitId === splitId)
+        .map((approval, approvalIndex) => (
+          <div key={approvalIndex}>
+            {approval.details.changedProducts?.length > 0 && (
+              <div className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+                {approval.details.changedProducts.map((p, productIndex) => (
+                  <React.Fragment key={productIndex}>
+                    <div>
+                      <div className="text-gray-500">Material Code</div>
+                      <div
+                        className="text-blue-600 underline cursor-pointer"
+                        onClick={() => navigateToBom(p.materialCode)}
+                      >
+                        {p.materialCode}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Material Description</div>
+                      <div>{p.materialDescription}</div>
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Watt Peak</div>
+                      <div>{p.wattPeak}</div>
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Quantity</div>
+                      {editingApprovalItem?.approvalIndex === approvalIndex &&
+                        editingApprovalItem?.productIndex === productIndex ? (
+                        <input
+                          type="number"
+                          value={editedApprovalData[`${approvalIndex}-${productIndex}`]?.quantity ?? p.newQuantity}
+                          onChange={(e) => handleApprovalItemChange(approvalIndex, productIndex, 'quantity', Number(e.target.value))}
+                          className="border rounded p-1 w-full"
+                        />
+                      ) : (
+                        <div>{p.newQuantity}</div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Price Per Wp</div>
+                      {editingApprovalItem?.approvalIndex === approvalIndex &&
+                        editingApprovalItem?.productIndex === productIndex ? (
+                        <input
+                          type="number"
+                          value={editedApprovalData[`${approvalIndex}-${productIndex}`]?.pricePerWp ?? p.pricePerWp}
+                          onChange={(e) => handleApprovalItemChange(approvalIndex, productIndex, 'pricePerWp', Number(e.target.value))}
+                          className="border rounded p-1 w-full"
+                        />
+                      ) : (
+                        <div>{p.pricePerWp}</div>
+                      )}
+                      {approval.status === "Approved" && (
+                        <button
+                          onClick={() => handleEditApprovalItem(approvalIndex, productIndex)}
+                          className="mt-2 px-2 py-1 text-xs border rounded text-blue-600 hover:bg-blue-50"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Ship To</div>
+                      {editingApprovalItem?.approvalIndex === approvalIndex &&
+                        editingApprovalItem?.productIndex === productIndex ? (
+                        <input
+                          type="text"
+                          value={editedApprovalData[`${approvalIndex}-${productIndex}`]?.shipTo ?? p.shipTo}
+                          onChange={(e) => handleApprovalItemChange(approvalIndex, productIndex, 'shipTo', e.target.value)}
+                          className="border rounded p-1 w-full"
+                        />
+                      ) : (
+                        <div className="text-red-500">{p.shipTo}</div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Total Value</div>
+                      <div>₹{(editedApprovalData[`${approvalIndex}-${productIndex}`]?.totalValue ?? p.total).toLocaleString("en-IN")}</div>
+                    </div>
+                    <div>
+                      {editingApprovalItem?.approvalIndex === approvalIndex &&
+                        editingApprovalItem?.productIndex === productIndex ? (
+                        <div className="space-y-2">
+                          <div className="text-gray-500 text-xs">Reason for change</div>
+                          <input
+                            type="text"
+                            value={approvalReasons[`${approvalIndex}-${productIndex}`] || ""}
+                            onChange={(e) => handleApprovalReasonChange(approvalIndex, productIndex, e.target.value)}
+                            className="border rounded p-1 w-full"
+                            placeholder="Enter reason"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleSaveApprovalItem(approvalIndex, productIndex, p)}
+                              className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={() => handleCancelApprovalItem(approvalIndex, productIndex)}
+                              className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          {p.reason && (
+                            <>
+                              <div className="text-gray-500 text-xs">Reason</div>
+                              <div>{p.reason}</div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center">
+                      <span
+                        className={`text-sm font-medium px-3 py-1 rounded-full ${approval.status === "Pending"
+                          ? "text-[#1D4AB8] bg-[#D4E4FE]"
+                          : approval.status === "Approved"
+                            ? "text-[#060505] bg-[#E3F3E6]"
+                            : "text-red-700 bg-red-100"
+                          }`}
+                      >
+                        {approval.status}
+                      </span>
+                    </div>
+                  </React.Fragment>
+                ))}
+              </div>
             )}
           </div>
-          {/* <div>
+        ))
+    )}
+
+    <div className="text-xs italic text-blue-400 mt-2">
+      Click on product code to view BOM details
+    </div>
+  </div>
+
+  {/* Delivery Details */ }
+  <div className="bg-white p-4 rounded-md shadow-sm">
+    <div className="flex justify-between items-center mb-4">
+      <h3 className="font-medium text-blue-800">Delivery Details</h3>
+      {editingDelivery ? (
+        <div className="flex gap-2">
+          <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700">
+            Save
+          </button>
+          <button onClick={handleDeliveryCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button onClick={handleDeliveryEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
+          Edit
+        </button>
+      )}
+    </div>
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
+      <div>
+        <div className="text-gray-500">Incoterm</div>
+        {editingDelivery ? (
+          <input
+            type="text"
+            value={editData?.delivery.incoterm || ""}
+            onChange={(e) => handleInputChange('delivery', 'incoterm', e.target.value)}
+            className="border rounded p-1 w-full"
+          />
+        ) : (
+          <div>{subOrderData.delivery.incoterm}</div>
+        )}
+      </div>
+      {/* <div>
             <div className="text-gray-500">Ship From</div>
             {editingDelivery ? (
               <input
@@ -1592,308 +1569,336 @@ useEffect(() => {
               <div>{subOrderData.delivery.shipFrom}</div>
             )}
           </div> */}
-          <div>
-            <div className="text-gray-500">Ship To</div>
-            {editingDelivery ? (
-              <input
-                type="text"
-                value={editData?.delivery.shipTo || ""}
-                onChange={(e) => handleInputChange('delivery', 'shipTo', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div className="text-red-500">{subOrderData.delivery.shipTo}</div>
-            )}
-          </div>
-        </div>
+      <div>
+        <div className="text-gray-500">Ship To</div>
+        {editingDelivery ? (
+          <input
+            type="text"
+            value={editData?.delivery.shipTo || ""}
+            onChange={(e) => handleInputChange('delivery', 'shipTo', e.target.value)}
+            className="border rounded p-1 w-full"
+          />
+        ) : (
+          <div className="text-red-500">{subOrderData.delivery.shipTo}</div>
+        )}
+      </div>
+    </div>
+  </div>
+
+  {/* Payment Details */ }
+  <div className="bg-white p-4 rounded-md shadow-sm">
+    <h3 className="font-medium text-blue-800 mb-4">Payment Details</h3>
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
+      <div>
+        <div className="text-gray-500">Payment Term</div>
+        <div>{subOrderData.payment.term}</div>
+      </div>
+      <div>
+        <div className="text-gray-500">Billed To</div>
+        <div>{subOrderData.payment.billedTo}</div>
+      </div>
+      <div>
+        <div className="text-gray-500">Payment Type</div>
+        <div>{subOrderData.payment.type}</div>
+      </div>
+      <div>
+        <div className="text-gray-500">LC/BC Number</div>
+        <div>{subOrderData.payment.lcNumber}</div>
+      </div>
+      <div>
+        <div className="text-gray-500">Validity date</div>
+        <div>{subOrderData.payment.validity}</div>
+      </div>
+      <div className="flex justify-between py-1">
+        <span className="font-medium text-gray-600">Credit</span>
+        <span className="font-bold text-green-600 text-lg">
+          {ledgerAmount || ''}
+        </span>
+      </div>
+    </div>
+
+    <div className="mt-4 border-t pt-4 text-sm">
+      <div className="flex justify-between py-1">
+        <span className="font-medium text-gray-600">Total order amount</span>
+        <span className="font-bold text-gray-900 text-lg">
+          ₹{subOrderData.payment.totalAmount.toLocaleString("en-IN")}
+        </span>
+      </div>
+      <div className="flex justify-between py-1">
+        <span className="font-medium text-gray-600">Received amount</span>
+        <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
+          ₹{subOrderData.payment.received.toLocaleString("en-IN")}
+        </span>
+      </div>
+      <div className="flex justify-between py-1">
+        <span className="font-medium text-gray-600">Pending amount</span>
+        <span className="font-bold text-blue-600 underline cursor-pointer">
+          ₹{(subOrderData.payment.totalAmount - subOrderData.payment.received).toLocaleString("en-IN")}
+        </span>
       </div>
 
-      {/* Payment Details */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <h3 className="font-medium text-blue-800 mb-4">Payment Details</h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">Payment Term</div>
-            <div>{subOrderData.payment.term}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Billed To</div>
-            <div>{subOrderData.payment.billedTo}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Payment Type</div>
-            <div>{subOrderData.payment.type}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">LC/BC Number</div>
-            <div>{subOrderData.payment.lcNumber}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Validity date</div>
-            <div>{subOrderData.payment.validity}</div>
-          </div>
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Credit</span>
-            <span className="font-bold text-green-600 text-lg">
-              {ledgerAmount || ''}
-            </span>
-          </div>
-        </div>
+      <div className="border-t border-gray-200 my-6"></div>
+      <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
+      <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-[80%] h-32 flex flex-col items-center justify-center">
+        <input
+          type="file"
+          className="hidden"
+          id="docUpload"
+          onChange={handleFileUpload}
+          disabled={uploading}
+        />
+        <label
+          htmlFor="docUpload"
+          className="cursor-pointer px-4 py-2 text-[#1177FF] rounded-md font-medium hover:bg-blue-50"
+        >
+          {uploading ? "Uploading..." : "Upload Document"}
+        </label>
+        <p className="text-gray-500 mt-2">Or drag & drop your document</p>
+      </div>
 
-        <div className="mt-4 border-t pt-4 text-sm">
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Total order amount</span>
-            <span className="font-bold text-gray-900 text-lg">
-              ₹{subOrderData.payment.totalAmount.toLocaleString("en-IN")}
-            </span>
-          </div>
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Received amount</span>
-            <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
-              ₹{subOrderData.payment.received.toLocaleString("en-IN")}
-            </span>
-          </div>
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Pending amount</span>
-            <span className="font-bold text-blue-600 underline cursor-pointer">
-              ₹{(subOrderData.payment.totalAmount - subOrderData.payment.received).toLocaleString("en-IN")}
-            </span>
-          </div>
-
-          <div className="border-t border-gray-200 my-6"></div>
-          <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
-          <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-[80%] h-32 flex flex-col items-center justify-center">
-            <input
-              type="file"
-              className="hidden"
-              id="docUpload"
-              onChange={handleFileUpload}
-              disabled={uploading}
-            />
-            <label
-              htmlFor="docUpload"
-              className="cursor-pointer px-4 py-2 text-[#1177FF] rounded-md font-medium hover:bg-blue-50"
-            >
-              {uploading ? "Uploading..." : "Upload Document"}
-            </label>
-            <p className="text-gray-500 mt-2">Or drag & drop your document</p>
-          </div>
-
-          {showExtractedData && (
-            <div className="mt-6 bg-white p-4 rounded shadow-sm">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium text-blue-800">Payment Details</h3>
-                {isEditingExtracted ? (
-                  <div className="flex gap-2">
-                    <button onClick={handleExtractedSave} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700">
-                      Save
-                    </button>
-                    <button onClick={() => setIsEditingExtracted(false)} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  !approvalRequested && (
-                    <div className="flex gap-2">
-                      <button onClick={() => setIsEditingExtracted(true)} className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
-                        Edit
-                      </button>
-                      <button onClick={() => setShowExtractedData(false)} className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50">
-                        Cancel
-                      </button>
-                    </div>
-                  )
-                )}
+      {showExtractedData && (
+        <div className="mt-6 bg-white p-4 rounded shadow-sm">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="font-medium text-blue-800">Payment Details</h3>
+            {isEditingExtracted ? (
+              <div className="flex gap-2">
+                <button onClick={handleExtractedSave} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700">
+                  Save
+                </button>
+                <button onClick={() => setIsEditingExtracted(false)} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
+                  Cancel
+                </button>
               </div>
-
-              {approvalRequested && (
-                <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center mb-4">
-                  ✅ Approval request has been sent successfully and is pending review.
+            ) : (
+              !approvalRequested && (
+                <div className="flex gap-2">
+                  <button onClick={() => setIsEditingExtracted(true)} className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50">
+                    Edit
+                  </button>
+                  <button onClick={() => setShowExtractedData(false)} className="px-4 py-2 text-sm font-medium border rounded text-gray-600 hover:bg-gray-50">
+                    Cancel
+                  </button>
                 </div>
-              )}
+              )
+            )}
+          </div>
 
-              <div className="flex gap-8 text-sm">
-                <div className="flex-1 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Payment Type</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="text"
-                        value={editExtractedData?.paymentType || ""}
-                        onChange={(e) => handleExtractedChange("paymentType", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{editExtractedData?.paymentType || "—"}</span>
-                    )}
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">LC Number</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="text"
-                        value={editExtractedData?.lcNumber || ""}
-                        onChange={(e) => handleExtractedChange("lcNumber", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{editExtractedData?.lcNumber || "—"}</span>
-                    )}
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Date of Issue</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="date"
-                        value={editExtractedData?.dateOfIssue || ""}
-                        onChange={(e) => handleExtractedChange("dateOfIssue", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{editExtractedData?.dateOfIssue || "—"}</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="w-px bg-gray-300"></div>
-
-                <div className="flex-1 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Amount</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="number"
-                        value={editExtractedData?.amount || ""}
-                        onChange={(e) => handleExtractedChange("amount", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>₹{editExtractedData?.amount || "—"}</span>
-                    )}
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Latest Shipment Date</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="date"
-                        value={editExtractedData?.latestShipmentDate || ""}
-                        onChange={(e) => handleExtractedChange("latestShipmentDate", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span>{editExtractedData?.latestShipmentDate || "—"}</span>
-                    )}
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Pending Amount</span>
-                    {isEditingExtracted ? (
-                      <input
-                        type="number"
-                        value={editExtractedData?.pendingAmount || ""}
-                        onChange={(e) => handleExtractedChange("pendingAmount", e.target.value)}
-                        className="border rounded p-1 w-40 text-right"
-                      />
-                    ) : (
-                      <span className="font-semibold text-red-500">
-                        ₹{editExtractedData?.pendingAmount || "—"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
+          {approvalRequested && (
+            <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 w-full text-center mb-4">
+              ✅ Approval request has been sent successfully and is pending review.
             </div>
           )}
 
-          {paymentApprovals.map((approval) => {
-            const extracted = approval.details?.extractedData;
-            const extractedFields = extracted
-              ? {
-                  paymentType: extracted.paymentType || '',
-                  lcNumber: extracted.lcNumber || '',
-                  dateOfIssue: extracted.dateOfIssue || '',
-                  amount: extracted.amount || '',
-                  latestShipmentDate: extracted.latestShipmentDate || '',
-                  pendingAmount: extracted.mandatory?.balance_amount?.value,
-                }
-              : {};
-
-            return (
-              <div key={approval.id} className="p-4 rounded-md space-y-4">
-                {extracted && (
-                  <div className="mt-2 border-t pt-3 text-sm text-gray-700">
-                    <span className={`px-2 py-1 rounded text-xs font-medium ${approval.status === "Pending"
-                      ? "text-[#1D4AB8] bg-[#D4E4FE]"
-                      : approval.status === "Approved"
-                        ? "bg-green-100 text-green-700"
-                        : "bg-red-100 text-red-700"
-                      }`}>
-                      {approval.status}
-                    </span>
-                    <div className="flex gap-8">
-                      <div className="flex-1 space-y-3">
-                        {["paymentType", "lcNumber", "dateOfIssue"].map((field) => (
-                          <div key={field} className="flex justify-between items-center">
-                            <span className="text-gray-500 font-medium">
-                              {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
-                            </span>
-                            <span>{extractedFields[field]}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="w-px bg-gray-300"></div>
-                      <div className="flex-1 space-y-3">
-                        {["amount", "latestShipmentDate", "pendingAmount"].map((field) => {
-                          const value = extractedFields[field];
-                          if (field === "pendingAmount" && value === undefined) return null;
-                          return (
-                            <div key={field} className="flex justify-between items-center">
-                              <span className="text-gray-500 font-medium">
-                                {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
-                              </span>
-                              <span className={field === "pendingAmount" ? "font-semibold text-red-500" : ""}>
-                                {field === "amount" || field === "pendingAmount" ? `₹${value}` : value}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
+          <div className="flex gap-8 text-sm">
+            <div className="flex-1 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">Payment Type</span>
+                {isEditingExtracted ? (
+                  <input
+                    type="text"
+                    value={editExtractedData?.paymentType || ""}
+                    onChange={(e) => handleExtractedChange("paymentType", e.target.value)}
+                    className="border rounded p-1 w-40 text-right"
+                  />
+                ) : (
+                  <span>{editExtractedData?.paymentType || "—"}</span>
                 )}
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Activity Feed */}
-      <div className="space-y-4 bg-[#FFFFFF]">
-        {activities?.filter(Boolean).map((act) => {
-          const userEmail = act?.user?.email || "Unknown User";
-          let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
-          displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
-          return (
-            <div key={act?.id} className="flex items-start justify-between gap-3 relative">
-              <div className="flex items-start gap-3 flex-1">
-                <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
-                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
-                <div className="font-medium text-[#868686]">
-                  <span className="text-[#000000] mr-2">{displayName}:</span>
-                  {act?.comment || act?.activityName || "No comment"}
-                </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">LC Number</span>
+                {isEditingExtracted ? (
+                  <input
+                    type="text"
+                    value={editExtractedData?.lcNumber || ""}
+                    onChange={(e) => handleExtractedChange("lcNumber", e.target.value)}
+                    className="border rounded p-1 w-40 text-right"
+                  />
+                ) : (
+                  <span>{editExtractedData?.lcNumber || "—"}</span>
+                )}
               </div>
-              <div className="text-xs text-gray-500 whitespace-nowrap">
-                {act?.dateTime ? new Date(act.dateTime).toLocaleString() : "No date"}
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">Date of Issue</span>
+                {isEditingExtracted ? (
+                  <input
+                    type="date"
+                    value={editExtractedData?.dateOfIssue || ""}
+                    onChange={(e) => handleExtractedChange("dateOfIssue", e.target.value)}
+                    className="border rounded p-1 w-40 text-right"
+                  />
+                ) : (
+                  <span>{editExtractedData?.dateOfIssue || "—"}</span>
+                )}
               </div>
             </div>
-          );
-        })}
-      </div>
 
-      {/* Comment Input */}
+            <div className="w-px bg-gray-300"></div>
+
+            <div className="flex-1 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">Amount</span>
+                {isEditingExtracted ? (
+                  <input
+                    type="number"
+                    value={editExtractedData?.amount || ""}
+                    onChange={(e) => handleExtractedChange("amount", e.target.value)}
+                    className="border rounded p-1 w-40 text-right"
+                  />
+                ) : (
+                  <span>₹{editExtractedData?.amount || "—"}</span>
+                )}
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">Latest Shipment Date</span>
+                {isEditingExtracted ? (
+                  <input
+                    type="date"
+                    value={editExtractedData?.latestShipmentDate || ""}
+                    onChange={(e) => handleExtractedChange("latestShipmentDate", e.target.value)}
+                    className="border rounded p-1 w-40 text-right"
+                  />
+                ) : (
+                  <span>{editExtractedData?.latestShipmentDate || "—"}</span>
+                )}
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">Pending Amount</span>
+                {isEditingExtracted ? (
+                  <input
+                    type="number"
+                    value={editExtractedData?.pendingAmount || ""}
+                    onChange={(e) => handleExtractedChange("pendingAmount", e.target.value)}
+                    className="border rounded p-1 w-40 text-right"
+                  />
+                ) : (
+                  <span className="font-semibold text-red-500">
+                    ₹{editExtractedData?.pendingAmount || "—"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {paymentApprovals.map((approval) => {
+        const extracted = approval.details?.extractedData;
+        const extractedFields = extracted
+          ? {
+            paymentType: extracted.paymentType || '',
+            lcNumber: extracted.lcNumber || '',
+            dateOfIssue: extracted.dateOfIssue || '',
+            amount: extracted.amount || '',
+            latestShipmentDate: extracted.latestShipmentDate || '',
+            pendingAmount: extracted.mandatory?.balance_amount?.value,
+          }
+          : {};
+
+        return (
+          <div key={approval.id} className="p-4 rounded-md space-y-4">
+            {extracted && (
+              <div className="mt-2 border-t pt-3 text-sm text-gray-700">
+                <span className={`px-2 py-1 rounded text-xs font-medium ${approval.status === "Pending"
+                  ? "text-[#1D4AB8] bg-[#D4E4FE]"
+                  : approval.status === "Approved"
+                    ? "bg-green-100 text-green-700"
+                    : "bg-red-100 text-red-700"
+                  }`}>
+                  {approval.status}
+                </span>
+                <div className="flex gap-8">
+                  <div className="flex-1 space-y-3">
+                    {["paymentType", "lcNumber", "dateOfIssue"].map((field) => (
+                      <div key={field} className="flex justify-between items-center">
+                        <span className="text-gray-500 font-medium">
+                          {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
+                        </span>
+                        <span>{extractedFields[field]}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="w-px bg-gray-300"></div>
+                  <div className="flex-1 space-y-3">
+                    {["amount", "latestShipmentDate", "pendingAmount"].map((field) => {
+                      const value = extractedFields[field];
+                      if (field === "pendingAmount" && value === undefined) return null;
+                      return (
+                        <div key={field} className="flex justify-between items-center">
+                          <span className="text-gray-500 font-medium">
+                            {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
+                          </span>
+                          <span className={field === "pendingAmount" ? "font-semibold text-red-500" : ""}>
+                            {field === "amount" || field === "pendingAmount" ? `₹${value}` : value}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  </div>
+
+  {/* Activity Feed */ }
+  <div className="space-y-4 bg-[#FFFFFF] p-4 rounded-lg">
+      {activities.length === 0 ? (
+        <div className="text-gray-500 text-center">No activities available</div>
+      ) : (
+        activities
+          .filter((act) => act && typeof act === 'object')
+          .map((act) => {
+            const userEmail = act.user?.email || 'Unknown User';
+            const displayName = userEmail.includes('@')
+              ? userEmail.split('@')[0].charAt(0).toUpperCase() +
+                userEmail.split('@')[0].slice(1)
+              : userEmail.charAt(0).toUpperCase() + userEmail.slice(1);
+
+            return (
+              <div
+                key={act.id || Math.random().toString(36).substr(2, 9)}
+                className="flex items-start justify-between gap-3 relative"
+              >
+                <div className="flex items-start gap-3 flex-1">
+                  <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
+                    <svg
+                      className="w-5 h-5 text-blue-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                      />
+                    </svg>
+                  </div>
+                  <div className="font-medium text-[#868686]">
+                    <span className="text-[#000000] mr-2">{displayName}:</span>
+                    {act.comment || act.activityName || 'No comment'}
+                  </div>
+                </div>
+                <div className="text-xs text-gray-500 whitespace-nowrap">
+                  {act.dateTime
+                    ? new Date(act.dateTime).toLocaleString('en-US', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })
+                    : 'No date'}
+                </div>
+              </div>
+            );
+          })
+      )}
+    </div>
+
+  {/* Comment Input */ }
       <div className="mt-6 p-4 border-t border-gray-200">
         <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
         <div className="flex gap-2">
@@ -1933,6 +1938,6 @@ useEffect(() => {
           </button>
         </div>
       </div>
-    </div>
+    </div >
   );
 }
