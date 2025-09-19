@@ -356,6 +356,7 @@ export default function SubOrderFullDetails() {
 
 
   const handleCreateDispatchOrder = async () => {
+  const handleCreateDispatchOrder = async () => {
     try {
       console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
       await createDo(subOrderData?.subOrder.id, selected);
@@ -819,6 +820,10 @@ export default function SubOrderFullDetails() {
       console.error("No product found for save", { approvalIndex, productIndex });
       return;
     }
+    if (!product) {
+      console.error("No product found for save", { approvalIndex, productIndex });
+      return;
+    }
 
     const editedData = editedApprovalData[`${approvalIndex}-${productIndex}`];
     const originalApproval = approvals[approvalIndex];
@@ -929,6 +934,7 @@ export default function SubOrderFullDetails() {
     }));
   };
 
+  const handleSendAllApprovals = async () => {
   const handleSendAllApprovals = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
@@ -1080,8 +1086,8 @@ export default function SubOrderFullDetails() {
           currentStep={1}
           steps={[
             { title: "Order Placed" },
-            { title: "In Production" },
             { title: "Sub Orders Created" },
+            { title: "In Production" },
             { title: "Dispatch" },
             { title: "Shipped" },
           ]}
