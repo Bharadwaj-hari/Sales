@@ -1492,19 +1492,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
               <div className="text-gray-500">Billed To</div>
               <div>{subOrderData.payment.billedTo}</div>
             </div>
-            <div>
-              <div className="text-gray-500">Payment Type</div>
-              <div>{subOrderData.payment.type}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">LC/BC Number</div>
-              <div>{subOrderData.payment.lcNumber}</div>
-            </div>
-            <div>
-              <div className="text-gray-500">Validity date</div>
-              <div>{subOrderData.payment.validity}</div>
-            </div>
-
+      
      <div className="flex justify-between py-1">
   <span className="font-medium text-gray-600">Credit</span>
   <span className="font-bold text-green-600 text-lg">

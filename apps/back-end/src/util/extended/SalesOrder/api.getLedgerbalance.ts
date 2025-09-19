@@ -23,7 +23,7 @@ export async function authGetCSRFToken(): Promise<{ csrfToken: string, etag:stri
 
   try {
     let url=process.env.SAP_API+"/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder"
-    console.log(url)
+ //   console.log(url)
     const response = await fetch(url, requestOptions);
 
     if (!response.ok) {
@@ -102,7 +102,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
       headers,
       redirect: 'follow'
     });
-    console.log("Order Get Legedger API ----------------",response)
+   // console.log("Order Get Legedger API ----------------",response)
     if (!response.ok) {
       let responseD=await response.json();
       console.log(responseD);

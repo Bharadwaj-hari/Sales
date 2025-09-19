@@ -19,7 +19,7 @@ export const extractInvoiceDetails = async (files: Express.Multer.File[]) => {
    console.log(process.env.VIKI_AI_BASE_URL+"/extract-lc")
     const response = await axios.post(process.env.VIKI_AI_BASE_URL+"/extract-lc", form, {
       headers: form.getHeaders(),
-      timeout: 60000,
+      timeout: 600000,
     });
         console.log(response.data)
     return response.data;
