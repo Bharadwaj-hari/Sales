@@ -82,6 +82,7 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
       case "LINE_ITEM":
         payloadToSend = {
           soNumber: extraPayload?.soNumber || selectedApproval.orderId,
+            salesOrderItem: extraPayload?.SalesOrderItem,
           material: extraPayload?.materialCode || selectedApproval?.details?.subOrder?.products?.[0]?.code,
           requestedQuantity: extraPayload?.newQuantity || selectedApproval?.details?.subOrder?.products?.[0]?.quantity,
           shipFrom: extraPayload?.shipFrom || selectedApproval?.details?.delivery?.shipFrom || '1001',

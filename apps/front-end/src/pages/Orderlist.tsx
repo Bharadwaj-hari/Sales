@@ -25,7 +25,7 @@ import { useNavigate } from 'react-router-dom';
   const columns = [
     {
       id: 'orderNo',
-      label: 'Opertunity Number',
+      label: 'Opportunity Number',
     },
     {
       id: 'productName',

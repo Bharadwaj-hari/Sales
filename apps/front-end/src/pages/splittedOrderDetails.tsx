@@ -12,6 +12,9 @@ import { useActivityStore } from "../store/activity.store";
 import React from "react";
 import ShipmentDropdown from "./modals/shippment.modal";
 import { createDo } from "Service/sales.service";
+import { getAccountInformation } from "../Service/sales.service";
+import { approvalService } from "Service/approval.service";
+import { aM } from "vitest/dist/chunks/reporters.d.DL9pg5DB.js";
 
 interface Product {
   code: string;
@@ -163,12 +166,59 @@ export default function SubOrderFullDetails() {
   const [approvalReasons, setApprovalReasons] = useState<{[key: string]: string}>({});
   const [editedApprovalPrices, setEditedApprovalPrices] = useState<{[key: string]: number}>({});
    const [selected, setSelected] = useState<string>("");
+   const [loadingLedger,setLoadingLedger] =useState(false);
+   const [ledgerBalance,setLedgerBalance]= useState('');
+   const [ledgerAmount, setLedgerAmount] = useState<number | null>(null);
+
+   
+
 
   const navigate = useNavigate();
 
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
+
+useEffect(() => {
+  console.log("selectedOrder", selectedOrder);
+
+  const fetchLedger = async () => {
+    const soldToPartyId = selectedOrder?.splitOrders?.[32]?.accountInfo?.shipToParties?.[0]?.value;
+
+    if (!soldToPartyId) {
+      console.warn("⚠️ No soldToPartyId found in selectedOrder");
+      return;
+    }
+
+    console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
+    setLoadingLedger(true);
+
+   try {
+  const data = await approvalService.getLedgerBalance(soldToPartyId);
+
+  const amount =data?.response
+
+  console.log("💰 Ledger Amount:", amount);
+
+  setLedgerAmount(amount ? parseFloat(amount) : null);
+  setLedgerBalance(data);
+} catch (error: any) {
+  console.error("❌ Error fetching ledger balance:", error);
+  toast.error("Failed to fetch ledger balance");
+} finally {
+  setLoadingLedger(false);
+}
+
+  };
+
+  if (selectedOrder) {
+    fetchLedger();
+  }
+}, [selectedOrder]);
+
+
+
+  
 
   useEffect(() => {
     if (orderSplitId) {
@@ -234,6 +284,7 @@ export default function SubOrderFullDetails() {
 
 
   useEffect(() => {
+    console.log('approvals',approvals);
     console.log(
       "Approvals subOrders:",
       approvals.map((a) => a.details?.subOrder)
@@ -697,38 +748,32 @@ const handleSaveApprovalPrice = (
   const newPrice = editedApprovalPrices[`${approvalIndex}-${productIndex}`];
   const originalApproval = approvals[approvalIndex];
 
-  console.log(
-    "Saving new price",
-    newPrice,
-    "for product",
-    product.materialCode,
-    "reason:",
-    reason
-  );
-
   if (newPrice === product.oldPricePerWp) {
     toast.warn("No change in price");
     return;
   }
 
-  // ✅ Build approval request directly from product param
+  // ✅ Build approval request same way as LINE ITEM
   const approvalRequest = {
     orderSplitId: originalApproval.orderSplitId,
     requestType: "PRICE CHANGE",
     requestedBy: user.id,
     status: "Pending",
-    customer: originalApproval.customer,
-    orderAmount: newPrice.toString(),
-    orderId: originalApproval.orderId,
+    customer: subOrderData.subOrder.customer,
+    orderAmount: subOrderData.subOrder.totalValue.toString(), // same as line item
+    orderId: subOrderData.subOrder.id,
     details: {
-      soNumber: originalApproval.details.soNumber,
-      customer: originalApproval.details.customer,
-      orderDate: originalApproval.details.orderDate,
-      totalValue: originalApproval.details.totalValue,
-      opportunityId: originalApproval.details.opportunityId || "N/A",
-      salesPerson: originalApproval.details.salesPerson || "N/A",
-      crdd: originalApproval.details.crdd,
-      quantity: originalApproval.details.quantity,
+      soNumber: subOrderData.subOrder.id,
+      customer: subOrderData.subOrder.customer,
+      orderDate: subOrderData.subOrder.orderDate,
+      totalValue: subOrderData.subOrder.totalValue,
+      opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+      salesPerson: selectedOrder.salesPerson || "N/A",
+      crdd: subOrderData.subOrder.requestedDeliveryDate,
+      quantity: subOrderData.subOrder.products.reduce(
+        (sum, p) => sum + p.quantity,
+        0
+      ),
       changedProducts: [
         {
           materialCode: product.materialCode,
@@ -740,10 +785,13 @@ const handleSaveApprovalPrice = (
           pricePerWp: newPrice,
           total: product.newQuantity * newPrice,
           reason: reason,
+          salesOrderItem: product.salesOrderItem || null,
         },
       ],
     },
   };
+
+  console.log('approvalRequest',approvalRequest);
 
   setPendingApprovals((prev) => [...prev, approvalRequest]);
   toast.success(
@@ -761,33 +809,7 @@ const handleSaveApprovalPrice = (
 };
 
 
-const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) => {
-  setEditedApprovalPrices(prev => {
-    const newState = {...prev};
-    delete newState[`${approvalIndex}-${productIndex}`];
-    return newState;
-  });
-  setEditingApprovalPrice(null);
-};
-
-  const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
-  setEditedApprovalPrices(prev => ({
-    ...prev,
-    [`${approvalIndex}-${productIndex}`]: newPrice
-  }));
-};
-
-  const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
-    setApprovalReasons(prev => ({
-      ...prev,
-      [`${approvalIndex}-${productIndex}`]: reason
-    }));
-  };
-
-  const isNonEmptyObject = (obj: any) =>
-    obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
-
-  const handleSendAllApprovals = async () => {
+ const handleSendAllApprovals = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
       return;
@@ -886,6 +908,35 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
   };
 
 
+const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) => {
+  setEditedApprovalPrices(prev => {
+    const newState = {...prev};
+    delete newState[`${approvalIndex}-${productIndex}`];
+    return newState;
+  });
+  setEditingApprovalPrice(null);
+};
+
+  const handleApprovalPriceChange = (approvalIndex: number, productIndex: number, newPrice: number) => {
+  setEditedApprovalPrices(prev => ({
+    ...prev,
+    [`${approvalIndex}-${productIndex}`]: newPrice
+  }));
+};
+
+  const handleApprovalReasonChange = (approvalIndex: number, productIndex: number, reason: string) => {
+    setApprovalReasons(prev => ({
+      ...prev,
+      [`${approvalIndex}-${productIndex}`]: reason
+    }));
+  };
+
+  const isNonEmptyObject = (obj: any) =>
+    obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
+
+ 
+
+
   const handleExceptionApporval = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
@@ -933,7 +984,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
   }
 
   return (
-    <div className="bg-[#f9f9f9] rounded-lg space-y-6 p-4">
+    <div className="rounded-lg space-y-6 p-4">
       <div className="bg-white p-4 shadow-sm rounded-md">
         <Stepper
           currentStep={1}
@@ -1017,7 +1068,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
       </div>
 
       {/* Product Details */}
-      <div className="bg-[#F3F3F3] p-4 rounded-md shadow-sm">
+      <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
           <button
@@ -1394,6 +1445,14 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
             <div className="text-gray-500">Validity date</div>
             <div>{subOrderData.payment.validity}</div>
           </div>
+
+          <div className="flex justify-between py-1">
+  <span className="font-medium text-gray-600"> Credit</span>
+  <span className="font-bold text-green-600 text-lg">
+    {ledgerAmount || ''}
+  </span>
+</div>
+
         </div>
 
         <div className="mt-4 border-t pt-4 text-sm">
@@ -1623,7 +1682,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
       </div>
 
       {/* Activity Feed */}
-      <div className="space-y-4">
+      <div className="space-y-4 bg-[#FFFFFF]">
         {activities?.filter(Boolean).map((act) => {
           const userEmail = act?.user?.email || "Unknown User";
           let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
@@ -1636,7 +1695,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                 </div>
-                <div className="font-medium text-[#868686]">
+                <div className="font-medium text-[#868686]" >
                   <span className="text-[#000000] mr-2">{displayName}:</span>
                   {act?.comment || act?.activityName || "No comment"}
                 </div>
@@ -1658,7 +1717,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Type your comment..."
-            className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="flex-1 border border-gray-300 bg-[#FFFFFF] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
           <button onClick={handleSend} className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
             Send
@@ -1695,13 +1754,6 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
   {/* Right side button */}
   
 </div>
-
-
-
-      
-        
-      
-
 
         {/* Right side button */}
 

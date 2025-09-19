@@ -120,7 +120,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
     }
     let responseD=await response.json();
     
-    return {response:responseD};
+    return {response:responseD.d.results[0].Amount};
   }
 
   
