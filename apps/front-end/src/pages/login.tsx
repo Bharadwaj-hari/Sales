@@ -9,8 +9,10 @@ import {
 import { useNavigate } from "react-router-dom";
 import OtpInput from "../components/common/OtpInput/OtpInput";
 import Logo from "../components/common/Logo/logo";
-import Image from "@assets/login-standing.png";
+import SalesLogo from "../assets/SalesPortalLogo.png";
+import Welcome from "../assets/Welcome logo.png";
 import BackGround from "@assets/Rectangle 10865.png";
+
 
 const Login = () => {
   const [email, setEmail] = useState<string>("");
@@ -69,14 +71,14 @@ const Login = () => {
   return (
     <div className="flex h-screen overflow-y-auto overflow-x-hidden flex-col md:flex-row bg-primary">
       <div
-        className="w-full md:w-2/5 h-full bg-cover bg-center flex justify-center items-center"
+        className="w-full md:w-3/5 h-full bg-cover bg-center flex justify-center items-center"
         style={{ backgroundImage: `url(${BackGround})` }}
       >
         <div className="relative">
           <img
-            src={Image}
+            src={Welcome}
             alt="Login Visual"
-            className="h-[100vh] w-auto object-contain absolute top-[-10%] left-[5%]"
+            className="h-[50vh]"
           />
         </div>
       </div>
@@ -125,13 +127,14 @@ const Login = () => {
               </>
             )}
 
-            <button
-              type="submit"
-              className="mt-6 w-full bg-background text-white font-bold text-lg py-3 border-2 rounded 
-                transition-transform active:scale-95 active:bg-background duration-150"
-            >
-              {sentOtpSuccess ? "Sign in" : "Get OTP"}
-            </button>
+          <button
+  type="submit"
+  className="mt-6 w-full bg-[#1B91FF] text-white font-bold text-lg py-3 border-2 rounded 
+    transition-transform active:scale-95 active:bg-[#1B91FF] duration-150"
+>
+  {sentOtpSuccess ? "Sign in" : "Get OTP"}
+</button>
+
           </form>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect ,useRef} from "react";
 import Stepper from "./../components/common/Stepper/Stepper";
 import Loader from "./../components/common/Spinner/Spinner";
 import { useNavigate, useParams } from "react-router-dom";
@@ -12,6 +12,7 @@ import { useAuthStore } from "../store/auth.store";
 import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
 import { approvalService } from "Service/approval.service";
+import { useActivityStore } from "../store/activity.store";
 
 interface Product {
   code: string;
@@ -51,7 +52,6 @@ function transformOrder(master: any): OrderData {
     const productCode = item?.material_code || "N/A";
     const productName = master.quote_name || "N/A";
     const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
-    
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
     const totalValue = quantity * pricePerWp;
@@ -108,6 +108,7 @@ export default function OrderDetailsCard() {
   const [editExtractedData, setEditExtractedData] = useState<any>(null);
   const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
   const [approvalRequested, setApprovalRequested] = useState(false);
+  const [comment, setComment] = useState("");
   
   const [orderDataTransformed, setOrderDataTransformed] = useState<OrderData | null>(null);
   const [editData, setEditData] = useState<OrderData | null>(null);
@@ -116,10 +117,21 @@ export default function OrderDetailsCard() {
   const [totalValueChanged, setTotalValueChanged] = useState(false);
   const [approvalRequests, setApprovalRequests] = useState<any[]>([]);
   const { approvals, loading, fetchApprovals } = useApprovalStore();
+    const { activities, fetchActivities, addActivity } = useActivityStore();
+    const [processedSuborders, setProcessedSuborders] = useState<Set<string>>(new Set());
+    const lastProcessedCount = useRef(0);
 
   useEffect(() => {
     if (id) getDataPerOrder(id);
   }, [id, showModal]);
+
+  useEffect(() => {
+  if (orderData?.opportunity?.opportunity_id) {
+    fetchActivities(orderData.opportunity.opportunity_id);
+  }
+}, [orderData?.opportunity?.opportunity_id, fetchActivities]);
+
+  
 
   useEffect(() => {
     const fetchOrderDetails = async () => {
@@ -134,6 +146,7 @@ export default function OrderDetailsCard() {
     fetchOrderDetails();
   }, [id]);
 
+  console.log('activities',activities);
   useEffect(() => {
     fetchApprovals();
   }, [fetchApprovals]);
@@ -153,6 +166,25 @@ export default function OrderDetailsCard() {
   }
 }, [extractedData]);
 
+ 
+
+   const addActivityComment = async (activityName: string, comment: string) => {
+       if (!orderData?.opportunity?.opportunity_id || !user?.id) return;
+        const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
+    try {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+         comment: `SO Number: ${latestSubOrder?.soNumber}`,
+        relationId: orderData.opportunity.opportunity_id,
+      });
+      fetchActivities(orderData.opportunity.opportunity_id);
+    } catch (err) {
+      console.error("Failed to add activity comment:", err);
+    }
+  };
+
+
 
  
  const paymentApprovals = approvals
@@ -171,6 +203,29 @@ const latestApproval = paymentApprovals[0]; // Most recent
     }
   }, [orderData]);
 
+  // Track newly added split orders and log activity
+useEffect(() => {
+  if (!orderData?.splitOrders?.length) return;
+
+  const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
+  if (!latestSubOrder?.soNumber) return;
+
+  if (!processedSuborders.has(latestSubOrder.soNumber)) {
+    // mark it processed before adding
+    setProcessedSuborders((prev) => new Set(prev).add(latestSubOrder.soNumber));
+
+   /* addActivity({
+      activityUserId: user.id,
+      activityName: "SO Created",
+      comment: `SO Number: ${latestSubOrder.soNumber}`,
+      relationId: orderData.opportunity.opportunity_id,
+    })
+      .then(() => fetchActivities(orderData.opportunity.opportunity_id))
+      .catch((err) => console.error("Failed to add SO activity:", err));*/
+  }
+}, [orderData, processedSuborders, user?.id, fetchActivities]);
+
+
   useEffect(() => {
     if (extractedData) {
       setEditExtractedData(extractedData);
@@ -183,53 +238,7 @@ const latestApproval = paymentApprovals[0]; // Most recent
     }
   }, [extractedData]);
 
-  const items: ActivityItem[] = [
-    {
-      id: 1,
-      at: "08/25/2025 02:30 PM",
-      user: { name: "Kavya Kadapatti", initials: "KK", color: "ring-emerald-500" },
-      kind: "created",
-      title: "created this",
-    },
-    {
-      id: 2,
-      at: "08/26/2025 09:46 AM",
-      user: { name: "Shashank K", initials: "SK", color: "ring-green-500" },
-      kind: "status",
-      title: "Status changed from New to In Progress",
-      meta: "Assignee set to darshan hegde",
-    },
-    {
-      id: 3,
-      at: "08/28/2025 09:49 AM",
-      user: { name: "darshan hegde", initials: "DH", color: "ring-sky-500" },
-      kind: "assignment",
-      title: "Assignee changed from darshan hegde to Bharadwaj Haribal",
-    },
-    {
-      id: 4,
-      at: "08/28/2025 11:21 AM",
-      user: { name: "darshan hegde", initials: "DH", color: "ring-sky-500" },
-      kind: "dates",
-      title: "Finish date set to 08/28/2025",
-      meta: "Start date set to 08/28/2025 • Duration set to 1 day",
-    },
-    {
-      id: 5,
-      at: "09/02/2025 10:32 AM",
-      user: { name: "darshan hegde", initials: "DH", color: "ring-sky-500" },
-      kind: "status",
-      title: "Status changed from In Progress to Closed",
-    },
-    {
-      id: 6,
-      at: "08/25/2025 03:10 PM",
-      user: { name: "Shashank K", initials: "SK", color: "ring-green-500" },
-      kind: "system",
-      body: "Updated automatically by changing values within child work package ",
-      link: { href: "#1155", label: "#1155" },
-    },
-  ];
+
 
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
@@ -293,6 +302,30 @@ const latestApproval = paymentApprovals[0]; // Most recent
     setOriginalTotal(null);
     toast.info("Changes discarded");
   };
+
+    const handleSend = async () => {
+      if (!comment.trim()) return;
+      try {
+        const newActivity = await addActivity({
+          activityUserId: user.id,
+          activityName: "Comment Added",
+          comment,
+          relationId: orderData.opportunity.opportunity_id,
+        });
+        fetchActivities(orderData.opportunity.opportunity_id).then((res) => {
+          console.log("Updated activities:", res);
+        });
+        setComment("");
+      } catch (err) {
+        console.error("Failed to add comment:", err);
+        toast.error("Failed to add comment");
+      }
+    };
+
+   
+
+
+  
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length || !user?.id) return;
@@ -812,6 +845,58 @@ const handleExtractedSave = async () => {
        
       </div>
 
+        <div className="bg-white rounded-md shadow-sm p-4">
+        <h2 className="font-medium text-[#0080F7]">
+          Activity
+        </h2>
+
+        <div className="space-y-4 bg-[#FFFFFF]">
+          {activities?.filter(Boolean).map((act) => {
+            const userEmail = act?.user?.email || "Unknown User";
+            let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
+            displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+            return (
+              <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+                <div className="flex items-start gap-3 flex-1">
+                  <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
+                    <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                  </div>
+                  <div className="font-medium text-[#868686]" >
+                    <span className="text-[#000000] mr-2">{displayName}:</span>
+                    {act?.comment || act?.activityName  || "No comment"}
+                  </div>
+                </div>
+                <div className="text-xs text-gray-500 whitespace-nowrap">
+                  {act?.dateTime ? new Date(act.dateTime).toLocaleString() : "No date"}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+         <div className="mt-6 pt-4 border-t border-gray-200">
+          <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Type your comment..."
+              className="flex-1 border border-gray-300 bg-[#FFFFFF] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+            <button onClick={handleSend} className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
+              Send
+            </button>
+          </div>
+        </div>
+
+
+        {/* Totals */}
+       
+      </div>
+
       {/*<div className="flex justify-between py-1">
         <ActivityTimeline items={items} newestAtBottom className="bg-white p-4"/>
       </div>*/}
@@ -850,6 +935,13 @@ const handleExtractedSave = async () => {
           onClose={() => setShowModal(false)}
           accountInfo={account}
           isOpen={showModal}
+            onSuborderCreated={(suborderId: string) => {
+          addActivityComment(
+            "Suborder Created",
+            `Suborder Sales Order ${suborderId} has been created.`
+          );
+          setShowModal(false);
+        }}
         />
       </div>
     </div>
