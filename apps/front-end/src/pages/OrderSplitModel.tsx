@@ -5,6 +5,7 @@ import { useSalesStore } from '../store/sales.store';
 import { getAccountInformation, getPaymentTerms } from '../Service/sales.service';
 import { useNavigate } from 'react-router-dom';
 import { debounce } from 'lodash';
+import { useActivityStore } from "../store/activity.store";
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -63,6 +64,8 @@ interface OrderSplitModalProps {
       salesOffice: string;
     }>;
     paymentTerms: Array<{ value: string; label: string }>;
+    onSuborderCreated?: (suborderId: string) => void;
+
   };
 }
 
@@ -127,7 +130,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   orderDate,
   onSuccess,
   originalMaterials,
-  accountInfo
+  accountInfo,
+  onSuborderCreated
 }) => {
   const [formData, setFormData] = useState({
     originalOrderId: orderId.toString(),
@@ -144,6 +148,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remainingMaterials, setRemainingMaterials] = useState(originalMaterials);
+    const { addActivity } = useActivityStore();
 
   // Payment term search state
   const [paymentTermSearch, setPaymentTermSearch] = useState('');
@@ -335,6 +340,10 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     };
 
       const newSplitOrder = await splitOrder(requestData);
+        if (onSuborderCreated) {
+        onSuborderCreated(newSplitOrder.data.id);
+      }
+  
       
       if (onSuccess) onSuccess();
       onClose();
