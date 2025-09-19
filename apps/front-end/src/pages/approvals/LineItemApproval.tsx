@@ -399,31 +399,36 @@ function formatDate(dateString?: string) {
   </table>
 </div>
 
-<div className="flex justify-center space-x-4 mt-6">
-  <button
-    onClick={handleReject}
-     disabled={approved || isRejecting || isApproving}
-    className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
-      approved || isProcessing
-        ? "bg-gray-400 cursor-not-allowed"
-        : "bg-[#777777] hover:bg-[#666666]"
-    }`}
-  >
-    {isRejecting ? "Processing..." : rejected ? "Rejected" : "Reject"}
-  </button>
+   {/* Action Buttons */}
+{status === "Pending" && (
+  <div className="flex justify-center space-x-4 mt-4">
+    <button
+      onClick={handleReject}
+      disabled={isRejecting || isApproving}
+      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
+        isRejecting || isApproving
+          ? "bg-gray-400 cursor-not-allowed"
+          : "bg-[#777777] hover:bg-[#666666]"
+      }`}
+    >
+      {isRejecting ? "Processing..." : "Reject"}
+    </button>
 
-  <button
-    onClick={handleApprove}
-   disabled={rejected || isApproving || isRejecting || approved}
-    className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
-       rejected || isProcessing || approved
-        ? "bg-gray-400 cursor-not-allowed"
-        : "bg-[#1177FF] hover:bg-[#0066CC]"
-    }`}
-  >
-    {isApproving ? "Processing..." : approved ? "Approved" : "Approve"}
-  </button>
-</div>
+    <button
+      onClick={handleApprove}
+      disabled={isApproving || isRejecting}
+      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
+        isApproving || isRejecting
+          ? "bg-[#1177FF] cursor-not-allowed"
+          : "bg-[#1177FF] hover:bg-[#0066CC]"
+      }`}
+    >
+      {isApproving ? "Processing..." : "Approve"}
+    </button>
+  </div>
+)}
+
+
 
     </div>
   );
