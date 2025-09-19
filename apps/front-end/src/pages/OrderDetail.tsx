@@ -619,17 +619,7 @@ const handleExtractedSave = async () => {
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-[#0080F7]">Product Details</h3>
-          {isEditing && (
-            <button 
-              onClick={handleAddLineItem}
-              disabled={totalValueChanged}
-              className={`px-3 py-1 text-sm border rounded ${
-                totalValueChanged ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"
-              }`}
-            >
-              Add Line Item
-            </button>
-          )}
+
         </div>
 
         {editData?.order.products.map((product, index) => (
