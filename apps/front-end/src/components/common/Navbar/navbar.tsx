@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { FaChevronDown } from "react-icons/fa";
+import Logo from '../../../assets/SalesPortalLogo.png'
 
 type DropdownOption = {
   label: string;
@@ -41,7 +42,7 @@ const Navbar: React.FC<NavbarProps> = ({
     <nav className="w-full h-16 bg-white shadow flex items-center justify-between px-6 relative">
       {/* Left: Logo */}
       <div className="flex items-center py-2">
-        <img src={logoSrc} alt="Logo" className="h-15 w-auto" />
+        <img src={Logo} alt="Logo" className="h-15 w-auto" />
       </div>
 
       {/* Right: Icon Buttons + User */}
