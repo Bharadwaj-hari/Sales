@@ -182,41 +182,37 @@ export default function SubOrderFullDetails() {
   };
 
 useEffect(() => {
-  console.log("selectedOrder", selectedOrder);
-
   const fetchLedger = async () => {
-    const soldToPartyId = selectedOrder?.splitOrders?.[32]?.accountInfo?.shipToParties?.[0]?.value;
-
-    if (!soldToPartyId) {
-      console.warn("⚠️ No soldToPartyId found in selectedOrder");
+    if (!subOrderData?.delivery?.shipTo) {
+      console.warn("⚠️ No soldToParty found in subOrderData");
       return;
     }
 
+    const soldToPartyId = subOrderData.delivery.shipTo;
     console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
+
     setLoadingLedger(true);
+    try {
+      const data = await approvalService.getLedgerBalance(soldToPartyId);
+      console.log("ledger data", data);
 
-   try {
-  const data = await approvalService.getLedgerBalance(soldToPartyId);
+      const amount = data?.response;
+      console.log("💰 Ledger Amount:", amount);
 
-  const amount =data?.response
-
-  console.log("💰 Ledger Amount:", amount);
-
-  setLedgerAmount(amount ? parseFloat(amount) : null);
-  setLedgerBalance(data);
-} catch (error: any) {
-  console.error("❌ Error fetching ledger balance:", error);
-  toast.error("Failed to fetch ledger balance");
-} finally {
-  setLoadingLedger(false);
-}
-
+      setLedgerAmount(amount ? parseFloat(amount) : null);
+      setLedgerBalance(data);
+    } catch (error: any) {
+      console.error("❌ Error fetching ledger balance:", error);
+      toast.error("Failed to fetch ledger balance");
+    } finally {
+      setLoadingLedger(false);
+    }
   };
 
-  if (selectedOrder) {
+  if (subOrderData) {
     fetchLedger();
   }
-}, [selectedOrder]);
+}, [subOrderData]);
 
 
 
@@ -346,9 +342,12 @@ useEffect(() => {
         const output = transformOrder(selectedOrder, currentSubOrder);
         setSubOrderData(output);
         setEditData(output);
+        
       }
     }
   }, [selectedOrder, splitId]);
+
+
 
     const handleCreateDispatchOrder = async () => {
     try {
@@ -1104,10 +1103,17 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
             <div className="text-gray-500">Customer</div>
             <div>{subOrderData.subOrder.customer}</div>
           </div>
-          <div>
-            <div className="text-gray-500">Order date</div>
-            <div>{subOrderData.subOrder.orderDate}</div>
-          </div>
+                  <div>
+  <div className="text-gray-500">Order date</div>
+  <div>
+    {subOrderData?.masterOrder?.orderDate
+      ? new Date(subOrderData.masterOrder.orderDate)
+          .toLocaleDateString("en-GB") // gives DD/MM/YYYY
+          .replace(/\//g, "-")         // replace / with -
+      : ""}
+  </div>
+</div>
+
           <div>
             <div className="text-gray-500">Total Value</div>
             <div>₹{subOrderData.subOrder.totalValue}</div>
@@ -1115,7 +1121,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
         </div>
 
         <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm">
             <div>
               <div className="text-gray-500">Order ID</div>
               <div>{subOrderData.masterOrder.id}</div>
@@ -1124,10 +1130,17 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
               <div className="text-gray-500">Customer</div>
               <div>{subOrderData.masterOrder.customer}</div>
             </div>
-            <div>
-              <div className="text-gray-500">Order date</div>
-              <div>{subOrderData.masterOrder.orderDate}</div>
-            </div>
+          <div>
+  <div className="text-gray-500">Order date</div>
+  <div>
+    {subOrderData?.masterOrder?.orderDate
+      ? new Date(subOrderData.masterOrder.orderDate)
+          .toLocaleDateString("en-GB") // gives DD/MM/YYYY
+          .replace(/\//g, "-")         // replace / with -
+      : ""}
+  </div>
+</div>
+
             <div>
               <div className="text-gray-500">Quantity</div>
               <div>{subOrderData.masterOrder.quantity}</div>
@@ -1502,7 +1515,7 @@ const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) 
                   className="border rounded p-1 w-full"
                 />
               ) : (
-                <div className="text-red-500">{subOrderData.delivery.shipTo}</div>
+                <div className="text-black-500">{subOrderData.delivery.shipTo}</div>
               )}
             </div>
           </div>
