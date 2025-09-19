@@ -455,7 +455,7 @@ export default function SubOrderFullDetails() {
         currentProduct[productField] = value;
 
         if (productField === "code") {
-          const matchedPrice = prices?.find(p =>
+          const matchedPrice = prices.find(p =>
             p.Material === value ||
             p.material === value ||
             p.Material_Code === value ||
@@ -1484,7 +1484,7 @@ export default function SubOrderFullDetails() {
               <div>{subOrderData.delivery.incoterm}</div>
             )}
           </div>
-          <div>
+          {/* <div>
             <div className="text-gray-500">Ship From</div>
             {editingDelivery ? (
               <input
@@ -1496,7 +1496,7 @@ export default function SubOrderFullDetails() {
             ) : (
               <div>{subOrderData.delivery.shipFrom}</div>
             )}
-          </div>
+          </div> */}
           <div>
             <div className="text-gray-500">Ship To</div>
             {editingDelivery ? (
@@ -1799,7 +1799,7 @@ export default function SubOrderFullDetails() {
       </div>
 
       {/* Comment Input */}
-      <div className="mt-6 pt-4 border-t border-gray-200">
+      <div className="mt-6 p-4 border-t border-gray-200">
         <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
         <div className="flex gap-2">
           <input
