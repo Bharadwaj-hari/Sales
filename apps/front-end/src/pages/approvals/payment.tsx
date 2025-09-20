@@ -245,19 +245,19 @@ useEffect(() => {
         <h1 className="text-[19px] font-bold text-[#202020]">Payment Approval</h1>
         
       </div>
-           <div className="bg-white p-5 shadow-sm rounded-md mb-2 ">
-                <Stepper
-                    currentStep={status==="PARTIAL_APPROVED"?1:status==="Approved"?2:0}
+           <div className="bg-white  shadow-sm rounded-md p-4 mb-2">
+               <Stepper
+                    currentStep={status==="PARTIAL_APPROVED"?1:(status==="Approved"||status==="APPROVED")?2:0}
                     className="p-4"
                     steps={[
                         { title: "Approval 1" },
                         { title: "Approval 2" },
 
                     ]}
-                />
+                /> 
             </div>
       {/* Main Content */}
-      <div className="bg-white p-6 rounded-lg shadow-md">
+      <div className="bg-white p-6 rounded-lg shadow-md ">
         {/* Order Details Heading with Status */}
         <div className="flex items-center justify-between mb-3 pb-2">
           <h2 className="text-[16px] font-semibold text-[#0080F7]">
@@ -369,7 +369,7 @@ useEffect(() => {
           Payment Information
         </h2>
 
-      <div  className="flex flex-col gap-4">
+      <div  className="flex flex-col gap-1 m-4 ">
           {/* Row 1 - Payment details */}
         <div className="flex divide-x divide-gray-300 rounded-md mb-2 ml-1">
           <div className="pl-0 pr-6">

@@ -70,7 +70,7 @@ const handleApprove = async () => {
           req.shipTo=selectedApproval?.details?.deliveryChanges?.shipTo;
   } 
   await updateStatus(Number(approvalId), "APPROVED", req, selectedApproval.orderId);
-  
+   setStatus("APPROVED");
 };
 
 
