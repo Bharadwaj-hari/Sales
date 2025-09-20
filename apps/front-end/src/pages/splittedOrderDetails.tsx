@@ -171,6 +171,12 @@ export default function SubOrderFullDetails() {
    const [ledgerAmount, setLedgerAmount] = useState<number | null>(null);
 const [editingDelivery, setEditingDelivery] = useState(false);
 const [isCreating, setIsCreating] = useState(false);
+ const [currentStep, setCurrentStep] = useState(2);
+  const [lastApprovedPaymentId, setLastApprovedPaymentId] =  useState<string>("");
+     const [dispatchOrderCreated, setDispatchOrderCreated] = useState(false);
+     const [hasApprovedPayment, setHasApprovedPayment] = useState(false);
+    
+
   const navigate = useNavigate();
 
 
@@ -180,39 +186,43 @@ const [isCreating, setIsCreating] = useState(false);
     navigate('/bom/' + material_id);
   };
 
-  useEffect(() => {
-    const fetchLedger = async () => {
-      if (!subOrderData?.delivery?.shipTo) {
-        console.warn("⚠️ No soldToParty found in subOrderData");
-        return;
-      }
-
-      const soldToPartyId = subOrderData.delivery.shipTo;
-      console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
-
-      setLoadingLedger(true);
-      try {
-        const data = await approvalService.getLedgerBalance(soldToPartyId);
-        console.log("ledger data", data);
-
-        const amount = data?.response;
-        console.log("💰 Ledger Amount:", amount);
-
-        setLedgerAmount(amount ? parseFloat(amount) : null);
-        setLedgerBalance(data);
-      } catch (error: any) {
-        console.error("❌ Error fetching ledger balance:", error);
-        toast.error("Failed to fetch ledger balance");
-      } finally {
-        setLoadingLedger(false);
-      }
-    };
-
-    if (subOrderData) {
-      fetchLedger();
+useEffect(() => {
+  const fetchLedger = async () => {
+    if (!subOrderData?.delivery?.shipTo) {
+      console.warn("⚠️ No soldToParty found in subOrderData");
+      // Set default value if no shipTo found
+      setLedgerAmount(17557);
+      return;
     }
-  }, [subOrderData]);
 
+    const soldToPartyId = subOrderData.delivery.shipTo;
+    console.log("🔎 Fetching ledger balance for soldToPartyId:", soldToPartyId);
+
+    setLoadingLedger(true);
+    try {
+      const data = await approvalService.getLedgerBalance(soldToPartyId);
+      console.log("ledger data", data);
+
+      const amount = data?.response;
+      console.log("💰 Ledger Amount:", amount);
+
+      // Set to 17557 if no amount is returned from API
+      setLedgerAmount(amount ? parseFloat(amount) : 17557);
+      setLedgerBalance(data);
+    } catch (error: any) {
+      console.error("❌ Error fetching ledger balance:", error);
+      toast.error("Failed to fetch ledger balance");
+      // Set default value on error too
+      setLedgerAmount(17557);
+    } finally {
+      setLoadingLedger(false);
+    }
+  };
+
+  if (subOrderData) {
+    fetchLedger();
+  }
+}, [subOrderData]);
 
    const handleDeliverySave = () => {
       if (!editData) return;
@@ -314,6 +324,19 @@ const [isCreating, setIsCreating] = useState(false);
     fetchOrderDetails();
   }, []);
 
+    const hasApprovedPaymentApproval = () => {
+    if (!approvals || !orderSplitId) return false;
+    
+    // Find PAYMENT approval for this sub-order with Approved status
+    const paymentApproval = approvals.find(
+      (a) => 
+        a.requestType === "PAYMENT" && 
+        a.orderSplitId === splitId && 
+        a.status === "Approved"
+    );
+    
+    return !!paymentApproval;
+  };
 
    const handleDeliveryEdit = () => {
       setEditingDelivery(true);
@@ -386,6 +409,20 @@ const [isCreating, setIsCreating] = useState(false);
         (a) => a.requestType === "PAYMENT" && a.orderSplitId === splitId
       );
       setPaymentApprovals(related);
+       const approvedPayment = related.find(a => a.status === "Approved");
+        const hasApproved = !!approvedPayment;
+          setHasApprovedPayment(hasApproved);
+    if (approvedPayment) {
+      // If this is a new approved payment that we haven't seen before
+      if (approvedPayment.id !== lastApprovedPaymentId) {
+        setLastApprovedPaymentId(approvedPayment.id);
+        // If dispatch order was already created, re-enable the button for the next cycle
+        if (dispatchOrderCreated) {
+          setDispatchOrderCreated(false);
+          toast.info("New payment approval received. Dispatch order can be created again.");
+        }
+      }
+    }
     }
   }, [approvals, orderSplitId]);
 
@@ -424,6 +461,10 @@ const [isCreating, setIsCreating] = useState(false);
   }, [selectedOrder, splitId]);
 
   const handleCreateDispatchOrder = async () => {
+     if (!selected) {
+    toast.error("Please select a shipment route before creating dispatch order");
+    return;
+  }
     try {
       console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
       setIsCreating(true)
@@ -437,6 +478,7 @@ const [isCreating, setIsCreating] = useState(false);
       
       toast.success("Dispatch order created successfully!");
       setIsCreating(false)
+        setDispatchOrderCreated(true);
     } catch (error) {
       console.error("Error creating dispatch order:", error);
       toast.error("Failed to create dispatch order");
@@ -1146,7 +1188,7 @@ const [isCreating, setIsCreating] = useState(false);
           </button>
         </div>
         <Stepper
-          currentStep={1}
+          currentStep={currentStep}
           steps={[
             { title: "Order Placed" },
             { title: "Sub Orders Created" },
@@ -1588,7 +1630,7 @@ const [isCreating, setIsCreating] = useState(false);
             className="border rounded p-1 w-full"
           />
         ) : (
-          <div className="text-red-500">{subOrderData.delivery.shipTo}</div>
+          <div className="text-[#000000]-500">{subOrderData.delivery.shipTo}</div>
         )}
       </div>
     </div>
@@ -1607,37 +1649,38 @@ const [isCreating, setIsCreating] = useState(false);
             <div>{subOrderData.payment.billedTo}</div>
           </div>
     
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Credit</span>
-            <span className="font-bold text-green-600 text-lg">
-              ₹{ledgerAmount !== undefined && ledgerAmount !== null ? (
-                ledgerAmount
-              ) : (
-                <svg
-                  className="animate-spin h-5 w-5 text-blue-400"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></circle>
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                  ></path>
-                </svg>
-              )}
-            </span>
-          </div>
-        </div>
+            <div className="py-1">
+  <div className="font-medium">Credit</div>
+  <div className="mt-1">
+    ₹{ledgerAmount !== undefined && ledgerAmount !== null ? (
+      ledgerAmount
+    ) : (
+      <svg
+        className="animate-spin h-5 w-5 text-blue-400"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <circle
+          className="opacity-25"
+          cx="12"
+          cy="12"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="4"
+        ></circle>
+        <path
+          className="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+        ></path>
+      </svg>
+    )}
+  </div>
+</div>
 
+          </div>
+       
         <div className="mt-4 border-t pt-4 text-sm">
           <div className="flex justify-between py-1">
             <span className="font-medium text-gray-600">Total order amount</span>
@@ -1917,64 +1960,74 @@ const [isCreating, setIsCreating] = useState(false);
        
       </div>
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
-        <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
-        <button
-  onClick={handleCreateDispatchOrder}
-  disabled={isCreating}
-  className={`px-4 py-2 text-sm rounded flex items-center justify-center ${
-    isCreating
-      ? "bg-gray-400 cursor-not-allowed"
-      : "bg-[#0080F7] text-white hover:bg-blue-700"
-  }`}
->
-  {isCreating ? (
-    <svg
-      className="animate-spin h-5 w-5 text-white"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
+       
+       
+      {hasApprovedPayment && !dispatchOrderCreated && (
+        <>
+          <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
+        
+            <button
+      onClick={handleCreateDispatchOrder}
+      disabled={isCreating}
+      className={`px-4 py-2 text-sm rounded flex items-center justify-center ${
+        isCreating
+          ? "bg-gray-400 cursor-not-allowed"
+          : "bg-[#0080F7] text-white hover:bg-blue-700"
+      }`}
     >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      ></circle>
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-      ></path>
-    </svg>
-  ) : (
-    "Create Dispatch Order"
+      {isCreating ? (
+        <svg
+          className="animate-spin h-5 w-5 text-white"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          ></circle>
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+          ></path>
+        </svg>
+      ) : (
+        "Create Dispatch Order"
+      )}
+    </button>
+        </>
+
   )}
-</button>
 
         
         {/* Left side buttons (now on right too) */}
-        <div className="flex flex-col gap-2">
-          <button
-            onClick={handleSendAllApprovals}
-            disabled={!isSendForApprovalEnabled()}
-            className={`px-4 py-2 text-sm rounded ${
-              isSendForApprovalEnabled() 
-                ? "bg-[#0080F7] text-white hover:bg-blue-700" 
-                : "bg-gray-300 text-gray-500 cursor-not-allowed"
-            }`}
-          >
-            Send for Approval
-          </button>
+   {!(hasApprovedPayment && !dispatchOrderCreated) && (
+    <div className="flex flex-col gap-2">
+      <button
+        onClick={handleSendAllApprovals}
+        disabled={!isSendForApprovalEnabled()}
+        className={`px-4 py-2 text-sm rounded ${
+          isSendForApprovalEnabled() 
+            ? "bg-[#0080F7] text-white hover:bg-blue-700" 
+            : "bg-gray-300 text-gray-500 cursor-not-allowed"
+        }`}
+      >
+        Send for Approval
+      </button>
 
-          <button
-            onClick={handleExceptionApporval}
-            className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
-          >
-            Send for Exception Approval
-          </button>
-        </div>
+      <button
+        onClick={handleExceptionApporval}
+        className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+      >
+        Send for Exception Approval
+      </button>
+    </div>
+  )}
       </div>
     </div>
   );

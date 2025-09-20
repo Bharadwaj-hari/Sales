@@ -74,7 +74,7 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
         payloadToSend = {
           Lc_Number: extraPayload?.Lc_Number || selectedApproval.lcNumber || '',
           Lc_Amount: extraPayload?.Lc_Amount || selectedApproval.lcAmount?.toString() || '0',
-          Lc_currency: extraPayload?.Lc_currency || selectedApproval.lcCurrency || 'USD',
+          Lc_currency: extraPayload?.Lc_currency || selectedApproval.lcCurrency || 'INR',
           Lc_expiry: extraPayload?.Lc_expiry || selectedApproval.lcExpiry || new Date().toISOString().split('T')[0],
         };
         break;

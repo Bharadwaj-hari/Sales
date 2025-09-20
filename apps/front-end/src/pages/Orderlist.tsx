@@ -22,6 +22,15 @@ import { useNavigate } from 'react-router-dom';
     fetchStatusOptions();
   }, []);
 
+    useEffect(() => {
+    if (data) {
+      console.log('Fetched sales data:', data);
+      console.log('Total items:', data.total);
+      console.log('Current page items:', data.items.length);
+      console.log('Items:', data.items);
+    }
+  }, [data]); 
+
   const columns = [
     {
       id: 'orderNo',
@@ -32,12 +41,17 @@ import { useNavigate } from 'react-router-dom';
       label: 'Material Code',
       width: '50px',
     },
-    {
-      id: 'quantity',
-      label: 'Quantity (Mw)',
-      align: 'right' as const,
-     
-    },
+  {
+  id: 'quantity',
+  label: 'Quantity (MW)',
+  align: 'right' as const,
+  format: (value: string) => {
+    if (!value) return "";
+    const parts = value.split("|");
+    return parts[parts.length - 1].trim(); // Only last part
+  }
+},
+
     {
       id: 'customer',
       label: 'Customer',
@@ -45,13 +59,8 @@ import { useNavigate } from 'react-router-dom';
     },
     {
       id: 'orderDate',
-      label: 'Order Date',
+      label: 'Sales Person',
       width: '120px',
-      format: (value: string) => new Date(value).toLocaleDateString("en-GB", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric"
-}),
     },
     {
       id: 'expectedDeliveryDate',
