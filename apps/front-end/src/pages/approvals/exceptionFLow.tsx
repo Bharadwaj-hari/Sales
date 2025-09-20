@@ -92,7 +92,7 @@ const ExceptionFlow: React.FC = () => {
 
        <div className="bg-white p-5 shadow-sm rounded-md m-4 ">
                <Stepper
-                    currentStep={status==="PARTIAL_APPROVED"?1:status==="Approved"?2:0}
+                    currentStep={status==="PARTIAL_APPROVED"?1:(status==="Approved"||status==="APPROVED")?2:0}
                     className="p-4"
                     steps={[
                         { title: "Approval 1" },
@@ -208,7 +208,7 @@ const ExceptionFlow: React.FC = () => {
 
 
       {/* Comment + Actions */}
-      {!(status==="APPORVED"||status==="Approved") && ( <div className="flex flex-col gap-10 p-4 mt-6">
+      {!(status==="APPROVED"||status==="Approved") && ( <div className="flex flex-col gap-10 p-4 mt-6">
         {/* <h2 className="text-lg font-semibold text-gray-700">Comment</h2>
         <textarea
           className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"

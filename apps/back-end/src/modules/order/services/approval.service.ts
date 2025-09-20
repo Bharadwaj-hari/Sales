@@ -214,7 +214,7 @@ export class ApprovalService {
             const lcData: LCData = {
               Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
               Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
-              Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'USD',
+              Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'INR',
               Lc_expiry: payloadFromClient?.Lc_expiry || extracted.lcExpiry || new Date().toISOString().split('T')[0],
             };
 
