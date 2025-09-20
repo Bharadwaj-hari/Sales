@@ -47,6 +47,8 @@ export class OrderSplitService {
       originalOrder,
     });
 
+    
+    console.log("req addtional ",additionalDetails)
     let {response}= await this.placeOrderFromRequest({
       originalOrderId,
       shipFrom:createOrderSplitDto.shipFrom,
@@ -86,7 +88,7 @@ export class OrderSplitService {
     "Currency": "INR",
     "Description": m.description || ""
   }));
-
+  console.log("addtioal details",additionalDetails)
   // Build SAP payload with additional details
   const payload = {
     "SalesOrderType": "ZTES",
