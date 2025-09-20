@@ -59,6 +59,7 @@ export const useSalesStore = create<SalesState>()(
           set({ filters: mergedFilters });
 
           const response = await getSalesData(mergedFilters);
+          console.log('sales response',response);
           set({ data: response.data, loading: false });
         } catch (error: any) {
           set({

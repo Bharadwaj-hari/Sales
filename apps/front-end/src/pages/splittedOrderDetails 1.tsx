@@ -1884,7 +1884,7 @@ export default function SubOrderFullDetails() {
                       />
                     </svg>
                   </div>
-                  <div className="font-medium text-[#868686]">
+                  <div className="text-sm text-gray-600">
                     <span className="text-[#000000] mr-2">{displayName}:</span>
                     {act.comment || act.activityName || 'No comment'}
                   </div>
