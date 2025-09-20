@@ -335,7 +335,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       const requestData = {
         ...formData,
         materials: materialItems,
-        additionalDetails: showAdditionalDetails ? additionalDetails : undefined,
+        additionalDetails: additionalDetails,
         accountInfo: accountInfo
     };
 
