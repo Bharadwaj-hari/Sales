@@ -35,6 +35,8 @@ const ExceptionFlow: React.FC = () => {
   const handleApprove = async () => {
     if (approvalId && selectedApproval?.orderId) {
       await updateStatus(Number(approvalId), status=="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED", {}, selectedApproval.orderId);
+      setStatus(status==="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED");
+      
     }
   };
 
@@ -49,12 +51,12 @@ const ExceptionFlow: React.FC = () => {
     if (approvalId) {
       fetchApprovalById(Number(approvalId));
     }
-  }, [approvalId]);
+  }, [approvalId,updateStatus]);
 
   // --- Update local state when approval changes ---
   useEffect(() => {
     if (selectedApproval) {
-      setStatus(selectedApproval.status || "Pending");
+      setStatus(selectedApproval.status );
       setComment(selectedApproval.comment || "");
     }
   }, [selectedApproval]);
