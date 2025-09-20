@@ -14,7 +14,6 @@ import ShipmentDropdown from "./modals/shippment.modal";
 import { createDo } from "Service/sales.service";
 import { getAccountInformation } from "../Service/sales.service";
 import { approvalService } from "Service/approval.service";
-import { aM } from "vitest/dist/chunks/reporters.d.DL9pg5DB.js";
 import Delete from '../assets/icons/Delete.png';
 
 interface Product {

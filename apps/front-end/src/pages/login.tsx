@@ -9,8 +9,8 @@ import {
 import { useNavigate } from "react-router-dom";
 import OtpInput from "../components/common/OtpInput/OtpInput";
 import Logo from "../components/common/Logo/logo";
-import SalesLogo from "../assets/SalesPortalLogo.png";
-import Welcome from "../assets/Welcome logo.png";
+import SalesLogo from "../assets/WelcomeLogo.png";
+import Welcome from "../assets/WelcomeLogo.png";
 import BackGround from "@assets/Rectangle 10865.png";
 
 
@@ -87,7 +87,7 @@ const Login = () => {
         <div className="max-w-md w-full">
           <form onSubmit={handleSubmit}>
             <h2 className="text-3xl font-semibold mb-6 font-sans">
-              <Logo size={120} imageSrc="/src/assets/icons/vikiLogo.png" />
+              <Logo size={120} imageSrc="/src/assets/SalesPortalLogo.png" />
               <br />
               Welcome
             </h2>
