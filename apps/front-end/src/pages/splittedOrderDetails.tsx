@@ -170,12 +170,18 @@ export default function SubOrderFullDetails() {
    const [ledgerBalance,setLedgerBalance]= useState('');
    const [ledgerAmount, setLedgerAmount] = useState<number | null>(null);
 const [editingDelivery, setEditingDelivery] = useState(false);
+const [isCreating, setIsCreating] = useState(false);
+ const [currentStep, setCurrentStep] = useState(2);
+  const [lastApprovedPaymentId, setLastApprovedPaymentId] =  useState<string>("");
+     const [dispatchOrderCreated, setDispatchOrderCreated] = useState(false);
+     const [hasApprovedPayment, setHasApprovedPayment] = useState(false);
+    
+
   const navigate = useNavigate();
-    const [currentStep, setCurrentStep] = useState(2);
-    const [dispatchOrderCreated, setDispatchOrderCreated] = useState(false);
-    const [lastApprovedPaymentId, setLastApprovedPaymentId] =  useState<string>("");
 
 
+
+  
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
@@ -404,6 +410,8 @@ useEffect(() => {
       );
       setPaymentApprovals(related);
        const approvedPayment = related.find(a => a.status === "Approved");
+        const hasApproved = !!approvedPayment;
+          setHasApprovedPayment(hasApproved);
     if (approvedPayment) {
       // If this is a new approved payment that we haven't seen before
       if (approvedPayment.id !== lastApprovedPaymentId) {
@@ -459,19 +467,22 @@ useEffect(() => {
   }
     try {
       console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
-      await createDo(subOrderData?.subOrder.id, selected);
-      setCurrentStep(3);
-       setDispatchOrderCreated(true);
+      setIsCreating(true)
+      let d=await createDo(subOrderData?.subOrder.id, selected);
+      
       // Add activity comment for dispatch order creation
       await addActivityComment(
         "Dispatch Order Created", 
-        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}`
+        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected} with DO ${d?.data}`
       );
       
       toast.success("Dispatch order created successfully!");
+      setIsCreating(false)
+        setDispatchOrderCreated(true);
     } catch (error) {
       console.error("Error creating dispatch order:", error);
       toast.error("Failed to create dispatch order");
+      setIsCreating(false)
     }
   };
 
@@ -1638,37 +1649,38 @@ useEffect(() => {
             <div>{subOrderData.payment.billedTo}</div>
           </div>
     
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Credit</span>
-            <span className="font-bold text-green-600 text-lg">
-              ₹{ledgerAmount !== undefined && ledgerAmount !== null ? (
-                ledgerAmount
-              ) : (
-                <svg
-                  className="animate-spin h-5 w-5 text-blue-400"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></circle>
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                  ></path>
-                </svg>
-              )}
-            </span>
-          </div>
-        </div>
+            <div className="py-1">
+  <div className="font-medium">Credit</div>
+  <div className="mt-1">
+    ₹{ledgerAmount !== undefined && ledgerAmount !== null ? (
+      ledgerAmount
+    ) : (
+      <svg
+        className="animate-spin h-5 w-5 text-blue-400"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <circle
+          className="opacity-25"
+          cx="12"
+          cy="12"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="4"
+        ></circle>
+        <path
+          className="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+        ></path>
+      </svg>
+    )}
+  </div>
+</div>
 
+          </div>
+       
         <div className="mt-4 border-t pt-4 text-sm">
           <div className="flex justify-between py-1">
             <span className="font-medium text-gray-600">Total order amount</span>
@@ -1948,45 +1960,74 @@ useEffect(() => {
        
       </div>
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
-        <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
-     <button
-  onClick={handleCreateDispatchOrder}
-  disabled={!hasApprovedPaymentApproval() || dispatchOrderCreated || !selected}
-  className={`px-4 py-2 text-sm rounded ${
-    hasApprovedPaymentApproval() && !dispatchOrderCreated && selected
-      ? "bg-[#0080F7] text-white hover:bg-blue-700" 
-      : "bg-gray-300 text-gray-500 cursor-not-allowed"
-  }`}
->
-  {dispatchOrderCreated 
-    ? "Dispatch Order Created" 
-    : !selected 
-      ? "Select Shipment Route" 
-      : "Create Dispatch Order"
-  }
-</button>
+       
+       
+      {hasApprovedPayment && !dispatchOrderCreated && (
+        <>
+          <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
+        
+            <button
+      onClick={handleCreateDispatchOrder}
+      disabled={isCreating}
+      className={`px-4 py-2 text-sm rounded flex items-center justify-center ${
+        isCreating
+          ? "bg-gray-400 cursor-not-allowed"
+          : "bg-[#0080F7] text-white hover:bg-blue-700"
+      }`}
+    >
+      {isCreating ? (
+        <svg
+          className="animate-spin h-5 w-5 text-white"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          ></circle>
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+          ></path>
+        </svg>
+      ) : (
+        "Create Dispatch Order"
+      )}
+    </button>
+        </>
+
+  )}
+
         
         {/* Left side buttons (now on right too) */}
-        <div className="flex flex-col gap-2">
-          <button
-            onClick={handleSendAllApprovals}
-            disabled={!isSendForApprovalEnabled()}
-            className={`px-4 py-2 text-sm rounded ${
-              isSendForApprovalEnabled() 
-                ? "bg-[#0080F7] text-white hover:bg-blue-700" 
-                : "bg-gray-300 text-gray-500 cursor-not-allowed"
-            }`}
-          >
-            Send for Approval
-          </button>
+   {!(hasApprovedPayment && !dispatchOrderCreated) && (
+    <div className="flex flex-col gap-2">
+      <button
+        onClick={handleSendAllApprovals}
+        disabled={!isSendForApprovalEnabled()}
+        className={`px-4 py-2 text-sm rounded ${
+          isSendForApprovalEnabled() 
+            ? "bg-[#0080F7] text-white hover:bg-blue-700" 
+            : "bg-gray-300 text-gray-500 cursor-not-allowed"
+        }`}
+      >
+        Send for Approval
+      </button>
 
-          <button
-            onClick={handleExceptionApporval}
-            className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
-          >
-            Send for Exception Approval
-          </button>
-        </div>
+      <button
+        onClick={handleExceptionApporval}
+        className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+      >
+        Send for Exception Approval
+      </button>
+    </div>
+  )}
       </div>
     </div>
   );

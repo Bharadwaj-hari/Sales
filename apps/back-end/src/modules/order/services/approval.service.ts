@@ -192,11 +192,11 @@ export class ApprovalService {
     console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
 
     // 1️⃣ Update status in DB
-    await this.approvalRepo.update({ requestId }, { status });
+    
     const approval = await this.approvalRepo.findOne({ where: { requestId } });
-
+    
     if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
-
+    await this.approvalRepo.save( { ...approval,status });
     console.log('Fetched approval from DB:', approval);
 
     // 2️⃣ Normalize requestType
@@ -214,8 +214,8 @@ export class ApprovalService {
             const lcData: LCData = {
               Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
               Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
-              Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'INR',
-              Lc_expiry: payloadFromClient?.Lc_expiry || extracted.lcExpiry || new Date().toISOString().split('T')[0],
+              Lc_currency: 'INR',
+              Lc_expiry: "20250930",
             };
 
 

@@ -118,9 +118,9 @@ export class SalesService {
       .select([
         'opportunity.opportunity_id AS "orderNo"',
         'lineItem.material_code AS "productName"',
-        'lineItem.quantity AS "quantity"',
+        'opportunity.opportunity_name AS "quantity"',
         'account.account_name AS "customer"',
-        'opportunity.close_date AS "orderDate"',
+        'opportunity.opportunity_owner AS "orderDate"',
         'quote.requested_delivery_date AS "expectedDeliveryDate"',
         'quote.status AS "status"',
         'quote.total_price AS "totalOrderValue"',
