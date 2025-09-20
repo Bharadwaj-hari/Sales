@@ -82,7 +82,8 @@ export default function BomPage() {
 
     return (
         <>
-            <button className="relative top-2 left-4 text-underline-blue">
+            <button className="relative top-2 left-4 text-underline-blue" 
+             onClick={()=>window.history.back()}>
                 &lt; Back
                 
             </button>

@@ -170,8 +170,12 @@ export default function SubOrderFullDetails() {
    const [ledgerBalance,setLedgerBalance]= useState('');
    const [ledgerAmount, setLedgerAmount] = useState<number | null>(null);
 const [editingDelivery, setEditingDelivery] = useState(false);
+const [isCreating, setIsCreating] = useState(false);
   const navigate = useNavigate();
 
+
+
+  
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
@@ -422,18 +426,21 @@ const [editingDelivery, setEditingDelivery] = useState(false);
   const handleCreateDispatchOrder = async () => {
     try {
       console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
-      await createDo(subOrderData?.subOrder.id, selected);
+      setIsCreating(true)
+      let d=await createDo(subOrderData?.subOrder.id, selected);
       
       // Add activity comment for dispatch order creation
       await addActivityComment(
         "Dispatch Order Created", 
-        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}`
+        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected} with DO ${d?.data}`
       );
       
       toast.success("Dispatch order created successfully!");
+      setIsCreating(false)
     } catch (error) {
       console.error("Error creating dispatch order:", error);
       toast.error("Failed to create dispatch order");
+      setIsCreating(false)
     }
   };
 
@@ -1912,11 +1919,40 @@ const [editingDelivery, setEditingDelivery] = useState(false);
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
         <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown> 
         <button
-          onClick={handleCreateDispatchOrder}
-          className="px-4 py-2 text-sm bg-[#0080F7] text-white rounded hover:bg-blue-700"
-        >
-          Create Dispatch Order
-        </button>
+  onClick={handleCreateDispatchOrder}
+  disabled={isCreating}
+  className={`px-4 py-2 text-sm rounded flex items-center justify-center ${
+    isCreating
+      ? "bg-gray-400 cursor-not-allowed"
+      : "bg-[#0080F7] text-white hover:bg-blue-700"
+  }`}
+>
+  {isCreating ? (
+    <svg
+      className="animate-spin h-5 w-5 text-white"
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+    >
+      <circle
+        className="opacity-25"
+        cx="12"
+        cy="12"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="4"
+      ></circle>
+      <path
+        className="opacity-75"
+        fill="currentColor"
+        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+      ></path>
+    </svg>
+  ) : (
+    "Create Dispatch Order"
+  )}
+</button>
+
         
         {/* Left side buttons (now on right too) */}
         <div className="flex flex-col gap-2">
