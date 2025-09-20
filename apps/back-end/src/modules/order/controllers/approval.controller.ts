@@ -35,7 +35,7 @@ export class ApprovalController {
   @Put(':id/status')
   async updateApprovalStatus(
     @Param('id', ParseIntPipe) id: number,  // ✅ forces id to number
-    @Body() body: { status: 'APPROVED' | 'REJECTED'; lcData?: any; orderId?: string }
+    @Body() body: { status: 'APPROVED' | 'REJECTED'|'PARTIAL_APPROVED'; lcData?: any; orderId?: string }
   ) {
     console.log("Incoming updateApprovalStatus body:", body);
 

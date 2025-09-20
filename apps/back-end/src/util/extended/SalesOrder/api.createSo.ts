@@ -95,7 +95,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
 
           let product=products?.find((v2)=>v2.Material==v.Material)[0];
           return {
-            "Material": "200400995400" ,
+            "Material": product?.Material ||"200400995400" ,
             "RequestedQuantity": v.RequestedQuantity||"2",
             "RequestedQuantityUnit": "EA",
             "ProductionPlant": '1015',
@@ -124,7 +124,7 @@ const SAP_BASE_URL = process.env.SAP_API ;
     "SalesGroup": "A01",
     "SalesOffice": "I001",
     "SoldToParty": payload.SoldToParty,
-    "PurchaseOrderByShipToParty": payload.PurchaseOrderByShipToParty,
+    //"PurchaseOrderByShipToParty": payload.PurchaseOrderByShipToParty,
     "SDDocumentReason": "A01",
     "PurchaseOrderByCustomer": "TEST",
     "CustomerPurchaseOrderDate": `${payload.CustomerPurchaseOrderDate}T00:00:00`,
@@ -143,6 +143,10 @@ const SAP_BASE_URL = process.env.SAP_API ;
         {
             "PartnerFunction": "VE",
             "Customer": "4000076"
+        },
+         {
+            "PartnerFunction": "SH",
+            "Customer": payload.PurchaseOrderByShipToParty
         }
     ]
 
