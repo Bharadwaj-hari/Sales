@@ -338,10 +338,10 @@ useEffect(() => {
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
 
-           <div className="pl-4 pr-6">
+           {/*<div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
             <p className="text-sm text-gray-600">{salesPerson}</p>
-          </div>
+          </div>*/}
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
             <p className="text-sm text-gray-600">{masterOrderTotalValue}</p>
@@ -372,10 +372,10 @@ useEffect(() => {
       <div  className="flex flex-col gap-1 m-4 ">
           {/* Row 1 - Payment details */}
         <div className="flex divide-x divide-gray-300 rounded-md mb-2 ml-1">
-          <div className="pl-0 pr-6">
+          {/*<div className="pl-0 pr-6">
             <p className="text-sm text-gray-600">Payment Reference No</p>
             <p className="text-sm text-gray-600">{paymentRefNo}</p>
-          </div>
+          </div>*/}
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Payment Method</p>
             <p className="text-sm text-gray-600 bg-[#E3E3E3] text-center">{paymentMethod}</p>

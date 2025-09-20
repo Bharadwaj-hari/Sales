@@ -310,10 +310,10 @@ function formatDate(dateString?: string) {
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
 
-           <div className="pl-4 pr-6">
+          { /*<div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
             <p className="text-sm text-gray-600">{salesPerson}</p>
-          </div>
+          </div>*/}
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
             <p className="text-sm text-gray-600">{totalValue}</p>
