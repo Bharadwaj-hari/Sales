@@ -2,6 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./logo.module.css";
 import styled, { useTheme } from "styled-components";
+import SalesPortalLOgo from "../../../assets/SalesPortalLogo.png"
 
 const Logo: React.FC<{ size?: number,imageSrc:string }> = ({ size = 40,imageSrc }) => {
 
@@ -9,7 +10,7 @@ const Logo: React.FC<{ size?: number,imageSrc:string }> = ({ size = 40,imageSrc 
   return (
     <LogoContainer  onClick={() => navigate("/")}>
         <img 
-          src={imageSrc} 
+          src={SalesPortalLOgo} 
           alt="Logo" 
           width={size} 
           height={size}
