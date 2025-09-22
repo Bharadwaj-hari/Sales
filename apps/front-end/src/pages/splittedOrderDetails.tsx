@@ -416,11 +416,12 @@ useEffect(() => {
       // If this is a new approved payment that we haven't seen before
       if (approvedPayment.id !== lastApprovedPaymentId) {
         setLastApprovedPaymentId(approvedPayment.id);
+          setDispatchOrderCreated(false);
         // If dispatch order was already created, re-enable the button for the next cycle
-        if (dispatchOrderCreated) {
+      /*  if (dispatchOrderCreated) {
           setDispatchOrderCreated(false);
           toast.info("New payment approval received. Dispatch order can be created again.");
-        }
+        }*/
       }
     }
     }
@@ -429,6 +430,21 @@ useEffect(() => {
   useEffect(() => {
     fetchPrices();
   }, [fetchPrices]);
+
+  useEffect(() => {
+  if (activities && activities.length > 0) {
+    // Check if any activity has "Dispatch Order Created" in the activityName or comment
+    const hasDispatchCreated = activities.some(activity => 
+      activity?.activityName === "Dispatch Order Created" || 
+      activity?.comment?.includes("Dispatch created")
+    );
+    
+    if (hasDispatchCreated) {
+      setCurrentStep(4); // Set stepper to Dispatch step
+      setDispatchOrderCreated(true);
+    }
+  }
+}, [activities]); 
 
   useEffect(() => {
     if (extractedData) {
@@ -452,6 +468,7 @@ useEffect(() => {
   useEffect(() => {
     if (selectedOrder && splitId) {
       const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
+
       if (currentSubOrder) {
         const output = transformOrder(selectedOrder, currentSubOrder);
         setSubOrderData(output);
@@ -475,10 +492,13 @@ useEffect(() => {
         "Dispatch Order Created", 
         `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected} with DO ${d?.data}`
       );
+
+        setCurrentStep(4);
+    setDispatchOrderCreated(true);
       
       toast.success("Dispatch order created successfully!");
       setIsCreating(false)
-        setDispatchOrderCreated(true);
+       
     } catch (error) {
       console.error("Error creating dispatch order:", error);
       toast.error("Failed to create dispatch order");
@@ -1206,7 +1226,7 @@ useEffect(() => {
           <div className="flex gap-2">
             {isEditing ? (
               <>
-                <button onClick={handleSave} className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700">
+                <button onClick={handleSave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-green-700">
                   Save
                 </button>
                 <button onClick={handleCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
@@ -1580,7 +1600,7 @@ useEffect(() => {
       <h3 className="font-medium text-blue-800">Delivery Details</h3>
       {editingDelivery ? (
         <div className="flex gap-2">
-          <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700">
+          <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-green-700">
             Save
           </button>
           <button onClick={handleDeliveryCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
