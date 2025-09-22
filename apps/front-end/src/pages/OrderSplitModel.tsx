@@ -65,6 +65,7 @@ interface OrderSplitModalProps {
     }>;
     paymentTerms: Array<{ value: string; label: string }>;
     onSuborderCreated?: (suborderId: string) => void;
+     salesPerson:string;
 
   };
 }
@@ -131,7 +132,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   onSuccess,
   originalMaterials,
   accountInfo,
-  onSuborderCreated
+  onSuborderCreated,
+  salesPerson
 }) => {
   const [formData, setFormData] = useState({
     originalOrderId: orderId.toString(),
@@ -139,7 +141,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     shipTo: '',
     billTo: '',
     paymentTerm: 'ZOO1' || '',
-    comments: ''
+    comments: '',
+    salesPerson
   });
 
   const navigate = useNavigate();
@@ -340,9 +343,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     };
 
       const newSplitOrder = await splitOrder(requestData);
-        if (onSuborderCreated) {
-        onSuborderCreated(newSplitOrder.data.id);
-      }
+
+        if (onSuborderCreated && newSplitOrder.data.soNumber) {
+          console.log('newSplitOrder.data.soNumber',newSplitOrder.data.soNumber);
+      onSuborderCreated(newSplitOrder.data.soNumber);
+    }
   
       
       if (onSuccess) onSuccess();

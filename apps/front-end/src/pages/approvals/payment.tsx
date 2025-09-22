@@ -7,7 +7,7 @@ import PDFViewerSidebar from '../../components/common/pdfFileView/pdfView';
 import { useDocumentStore } from "../../store/document.store";
 import { useActivityStore } from "../../store/activity.store";
 import { useAuthStore } from "../../store/auth.store";
-import Stepper from '@components/common/Stepper/Stepper';
+import Stepper from '../../components/common/Stepper/Stepper';
 
 
 
@@ -239,13 +239,13 @@ useEffect(() => {
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
-          <span className="text-sm font-medium">Back</span>
+          
         </button>
 
         <h1 className="text-[19px] font-bold text-[#202020]">Payment Approval</h1>
         
       </div>
-           <div className="bg-white  shadow-sm rounded-md p-4 mb-2">
+           <div className="bg-white  shadow-sm rounded-md p-4 mb-6">
                <Stepper
                     currentStep={status==="PARTIAL_APPROVED"?1:(status==="Approved"||status==="APPROVED")?2:0}
                     className="p-4"
@@ -257,23 +257,26 @@ useEffect(() => {
                 /> 
             </div>
       {/* Main Content */}
-      <div className="bg-white p-6 rounded-lg shadow-md ">
+      <div className="bg-white  shadow-sm rounded-md p-4 mb-6 ">
         {/* Order Details Heading with Status */}
         <div className="flex items-center justify-between mb-3 pb-2">
           <h2 className="text-[16px] font-semibold text-[#0080F7]">
             Sub order detail
           </h2>
-          <span
-            className={`text-sm font-medium px-3 py-1 rounded-full ${
-              status === "Pending"
-                ? "text-[#1D4AB8] bg-[#D4E4FE]"
-                : status === "Approved"
-                ? "text-[#060505] bg-[#E3F3E6]"
-                : "text-red-700 bg-red-100"
-            }`}
-          >
-            {status}
-          </span>
+<span
+  className={`text-sm font-medium px-3 py-1 rounded-full ${
+    status === "Pending"
+      ? "text-[#1D4AB8] bg-[#D4E4FE]"
+      : status === "Approved" || status === "APPROVED"
+      ? "text-[#060505] bg-[#E3F3E6]"
+      : status === "PARTIAL_APPROVED"
+      ? "text-yellow-700 bg-yellow-100"
+      : "text-red-700 bg-red-100"
+  }`}
+>
+  {status}
+</span>
+
         </div>
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
@@ -338,10 +341,10 @@ useEffect(() => {
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
 
-           {/*<div className="pl-4 pr-6">
+           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
             <p className="text-sm text-gray-600">{salesPerson}</p>
-          </div>*/}
+          </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
             <p className="text-sm text-gray-600">{masterOrderTotalValue}</p>
@@ -363,7 +366,7 @@ useEffect(() => {
 
       </div>
 
-      <div className="bg-white p-6 rounded-lg shadow-md">
+      <div className="bg-white  shadow-sm rounded-md p-4 mb-6">
 
               <h2 className="text-[16px] font-semibold text-[#0080F7] pb-2">
           Payment Information

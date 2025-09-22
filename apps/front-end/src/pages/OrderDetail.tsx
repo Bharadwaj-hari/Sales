@@ -168,14 +168,14 @@ export default function OrderDetailsCard() {
 
  
 
-   const addActivityComment = async (activityName: string, comment: string) => {
+   const addActivityComment = async (activityName: string, comment: string,soNumber: string) => {
        if (!orderData?.opportunity?.opportunity_id || !user?.id) return;
         const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
     try {
       await addActivity({
         activityUserId: user.id,
         activityName,
-         comment: `SO Number: ${latestSubOrder?.soNumber}`,
+         comment: `SO Number: ${soNumber} created` ,
         relationId: orderData.opportunity.opportunity_id,
       });
       fetchActivities(orderData.opportunity.opportunity_id);
@@ -204,7 +204,7 @@ const latestApproval = paymentApprovals[0]; // Most recent
   }, [orderData]);
 
   // Track newly added split orders and log activity
-useEffect(() => {
+/*useEffect(() => {
   if (!orderData?.splitOrders?.length) return;
 
   const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
@@ -221,9 +221,9 @@ useEffect(() => {
       relationId: orderData.opportunity.opportunity_id,
     })
       .then(() => fetchActivities(orderData.opportunity.opportunity_id))
-      .catch((err) => console.error("Failed to add SO activity:", err));*/
+      .catch((err) => console.error("Failed to add SO activity:", err));
   }
-}, [orderData, processedSuborders, user?.id, fetchActivities]);
+}, [orderData, processedSuborders, user?.id, fetchActivities]);*/
 
 
   useEffect(() => {
@@ -936,10 +936,12 @@ const handleExtractedSave = async () => {
           onClose={() => setShowModal(false)}
           accountInfo={account}
           isOpen={showModal}
-            onSuborderCreated={(suborderId: string) => {
+            onSuborderCreated={(soNumber: string) => {
           addActivityComment(
             "Suborder Created",
-            `Suborder Sales Order ${suborderId} has been created.`
+           // `Suborder Sales Order ${suborderId} has been created.`
+           "Suborder Sales Order",
+      soNumber
           );
           setShowModal(false);
         }}
