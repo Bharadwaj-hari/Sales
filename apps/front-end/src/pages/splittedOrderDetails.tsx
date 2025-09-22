@@ -1226,7 +1226,7 @@ useEffect(() => {
           <div className="flex gap-2">
             {isEditing ? (
               <>
-                <button onClick={handleSave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-green-700">
+                <button onClick={handleSave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
                   Save
                 </button>
                 <button onClick={handleCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
@@ -1600,7 +1600,7 @@ useEffect(() => {
       <h3 className="font-medium text-blue-800">Delivery Details</h3>
       {editingDelivery ? (
         <div className="flex gap-2">
-          <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-green-700">
+          <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
             Save
           </button>
           <button onClick={handleDeliveryCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
