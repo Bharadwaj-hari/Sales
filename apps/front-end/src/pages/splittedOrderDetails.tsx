@@ -895,38 +895,85 @@ useEffect(() => {
     }));
   };
 
-  const handleSaveApprovalPrice = (
-    approvalIndex: number,
-    productIndex: number,
-    product: any
-  ) => {
-    const reason = approvalReasons[`${approvalIndex}-${productIndex}`];
-    if (!reason) {
-      toast.warn("Reason is required for price change");
-      return;
-    }
+ 
 
-    if (!product) {
-      console.error("No product found for save", { approvalIndex, productIndex });
-      return;
-    }
+  const handleSendAllApprovals = async () => {
+  if (!orderSplitId || !user?.id || !subOrderData) {
+    toast.error("Missing order or user information");
+    return;
+  }
 
-    const newPrice = editedApprovalPrices[`${approvalIndex}-${productIndex}`];
-    const originalApproval = approvals[approvalIndex];
+  const approvalsToSend: any[] = [];
 
-    if (newPrice === product.oldPricePerWp) {
-      toast.warn("No change in price");
-      return;
-    }
+  // 1️⃣ Add pending approvals from previous saves
+  if (pendingApprovals.length > 0) {
+    approvalsToSend.push(...pendingApprovals);
+  }
 
-    // ✅ Build approval request same way as LINE ITEM
-    const approvalRequest = {
-      orderSplitId: originalApproval.orderSplitId,
-      requestType: "PRICE CHANGE",
+  // 2️⃣ Detect price changes automatically (even if handleSaveAllPrices wasn't clicked)
+// 2️⃣ Detect price changes automatically (even if handleSaveAllPrices wasn't clicked)
+const priceChangeProducts = editData?.subOrder.products.filter(
+  p => !p.isNew && p.reason && p.pricePerWp !== p.oldPricePerWp
+);
+if (priceChangeProducts && priceChangeProducts.length > 0) {
+  const priceChangeApprovals = priceChangeProducts.map(product => ({
+    orderSplitId,
+    requestType: "PRICE CHANGE",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: editData.subOrder.customer,
+    orderAmount: product.pricePerWp.toString(),
+    orderId: editData.subOrder.id,
+    details: {
+      soNumber: editData.subOrder.id,
+      customer: editData.subOrder.customer,
+      orderDate: editData.subOrder.orderDate,
+      totalValue: editData.subOrder.totalValue,
+      opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+      salesPerson: selectedOrder.salesPerson || "N/A",
+      crdd: editData.subOrder.requestedDeliveryDate,
+      quantity: product.quantity,
+      changedProducts: [
+        {
+          materialCode: product.code,
+          materialDescription: product.name,
+          wattPeak: product.wattPeak,
+          oldQuantity: product.oldQuantity || product.quantity,
+          newQuantity: product.quantity,
+          oldPricePerWp: product.oldPricePerWp,
+          pricePerWp: product.pricePerWp,
+          total: product.totalValue,
+          reason: product.reason,
+        },
+      ],
+    },
+  }));
+  approvalsToSend.push(...priceChangeApprovals);
+}
+
+  // 3️⃣ Existing line item changes
+  const changedLineItems = editData?.subOrder.products
+    .filter(p => p.isNew)
+    .map(p => ({
+      materialCode: p.code,
+      materialDescription: p.name,
+      wattPeak: p.wattPeak,
+      oldQuantity: p.oldQuantity || p.quantity,
+      newQuantity: p.quantity,
+      oldPricePerWp: p.oldPricePerWp,
+      pricePerWp: p.pricePerWp,
+      total: p.totalValue,
+      reason: p.reason || "N/A",
+    }));
+
+  if (changedLineItems.length > 0) {
+    approvalsToSend.push({
+      orderSplitId,
+      requestType: "LINE ITEM",
       requestedBy: user.id,
       status: "Pending",
       customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(), // same as line item
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
       orderId: subOrderData.subOrder.id,
       details: {
         soNumber: subOrderData.subOrder.id,
@@ -936,45 +983,94 @@ useEffect(() => {
         opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
         salesPerson: selectedOrder.salesPerson || "N/A",
         crdd: subOrderData.subOrder.requestedDeliveryDate,
-        quantity: subOrderData.subOrder.products.reduce(
-          (sum, p) => sum + p.quantity,
-          0
-        ),
-        changedProducts: [
-          {
-            materialCode: product.materialCode,
-            materialDescription: product.materialDescription,
-            wattPeak: product.wattPeak,
-            oldQuantity: product.oldQuantity,
-            newQuantity: product.newQuantity,
-            oldPricePerWp: product.oldPricePerWp,
-            pricePerWp: newPrice,
-            total: product.newQuantity * newPrice,
-            reason: reason,
-            salesOrderItem: product.salesOrderItem || null,
-          },
-        ],
+        quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+        changedProducts: changedLineItems,
       },
-    };
-
-    console.log('approvalRequest',approvalRequest);
-
-    setPendingApprovals((prev) => [...prev, approvalRequest]);
-    toast.success(
-      "PRICE CHANGE approval saved! Will be sent when you click 'Send for Approval'."
-    );
-
-    // cleanup
-    setEditedApprovalPrices((prev) => {
-      const newState = { ...prev };
-      delete newState[`${approvalIndex}-${productIndex}`];
-      return newState;
     });
+  }
 
-    setEditingApprovalPrice(null);
-  };
+  // 4️⃣ Payment approvals
+  if (isNonEmptyObject(editExtractedData)) {
+    approvalsToSend.push({
+      orderSplitId,
+      requestType: "PAYMENT",
+      requestedBy: user.id,
+      status: "Pending",
+      customer: subOrderData.subOrder.customer,
+      orderAmount: subOrderData.subOrder.totalValue.toString(),
+      orderId: subOrderData.subOrder.id,
+      details: {
+        subOrder: {
+          customer: subOrderData.subOrder.customer,
+          orderDate: subOrderData.subOrder.orderDate,
+          totalValue: subOrderData.subOrder.totalValue,
+          quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
+          expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
+        },
+        masterOrder: {
+          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+          customer: subOrderData.masterOrder.customer,
+          salesPerson: selectedOrder.salesPerson || "N/A",
+          totalValue: subOrderData.masterOrder.totalValue,
+          quantity: subOrderData.masterOrder.quantity,
+          crdd: subOrderData.masterOrder.orderDate,
+        },
+        extractedData: editExtractedData,
+      },
+    });
+  }
 
-  const handleSendAllApprovals = async () => {
+  if (approvalsToSend.length === 0) {
+    toast.warn("No changes to send for approval");
+    return;
+  }
+
+  // 5️⃣ Send all approvals
+  try {
+    for (const req of approvalsToSend) {
+      console.log("Sending approval request:", req);
+      await sendApprovalRequest(req);
+
+      await addActivityComment(
+        "Approval Sent",
+        `${req.requestType} approval sent for sub-order ${subOrderData.subOrder.id}`
+      );
+
+      toast.success(`${req.requestType} approval request sent!`);
+    }
+
+    // reset
+    setPendingApprovals([]);
+    setShowLineItemInputs(false);
+    setShowExtractedData(false);
+    setEditExtractedData(null);
+
+    setEditData(prev => ({
+      ...prev,
+      subOrder: {
+        ...prev.subOrder,
+        products: prev.subOrder.products.map(p => ({
+          ...p,
+          isNew: false,
+          oldQuantity: p.quantity,
+          oldPricePerWp: p.pricePerWp,
+        })),
+      },
+    }));
+
+    await fetchApprovals();
+  } catch (error: any) {
+    console.error("Error sending approval request:", error);
+    const errorMessage =
+      error.response?.data?.message ||
+      error.response?.data?.error ||
+      error.message ||
+      "Failed to send one or more approval requests";
+    toast.error(errorMessage);
+  }
+};
+
+  /*const handleSendAllApprovals = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
       return;
@@ -1091,7 +1187,9 @@ useEffect(() => {
                           "Failed to send one or more approval requests";
       toast.error(errorMessage);
     }
-  };
+  };*/
+
+
 
   const handleCancelApprovalPrice = (approvalIndex: number, productIndex: number) => {
     setEditedApprovalPrices(prev => {
@@ -1160,6 +1258,117 @@ useEffect(() => {
     }
   };
 
+    const handleEditPriceAll = () => {
+    setPricePerWp(true);
+    setEditData(prev => {
+      if (!prev) return prev;
+      
+      // Create a copy of products with editing enabled
+      const updatedProducts = prev.subOrder.products.map(product => ({
+        ...product,
+        isEditingPrice: true
+      }));
+      
+      return {
+        ...prev,
+        subOrder: {
+          ...prev.subOrder,
+          products: updatedProducts
+        }
+      };
+    });
+  };
+
+  // Add this function to save all price changes
+ const handleSaveAllPrices = () => {
+  if (!editData) return;
+
+  const changedProducts = editData.subOrder.products.filter(p => {
+    return p.reason && p.pricePerWp !== p.oldPricePerWp;
+  });
+
+  if (changedProducts.length === 0) {
+    toast.warn("⚠️ No valid price changes found");
+    return;
+  }
+
+  const newApprovals = changedProducts.map(product => ({
+    orderSplitId,
+    requestType: "PRICE CHANGE",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: editData.subOrder.customer,
+    orderAmount: product.pricePerWp.toString(),
+    orderId: editData.subOrder.id,
+    details: {
+      soNumber: editData.subOrder.id,
+      customer: editData.subOrder.customer,
+      orderDate: editData.subOrder.orderDate,
+      totalValue: editData.subOrder.totalValue,
+      opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+      salesPerson: selectedOrder.salesPerson || "N/A",
+      crdd: editData.subOrder.requestedDeliveryDate,
+      quantity: product.quantity,
+      changedProducts: [
+        {
+          materialCode: product.code,
+          materialDescription: product.name,
+          wattPeak: product.wattPeak,
+          oldQuantity: product.oldQuantity || product.quantity,
+          newQuantity: product.quantity,
+          oldPricePerWp: product.oldPricePerWp,
+          pricePerWp: product.pricePerWp,
+          total: product.totalValue,
+          reason: product.reason,
+        },
+      ],
+    },
+  }));
+
+  setPendingApprovals(prev => [...prev, ...newApprovals]);
+
+  toast.success(
+    `✅ ${newApprovals.length} PRICE CHANGE approval(s) saved! Will be sent when you click 'Send for Approval'.`
+  );
+
+  setEditingPriceIndex(null);
+  setPricePerWp(false);
+};
+
+
+  // Add this function to cancel price editing
+  const handleCancelAllPrices = () => {
+    setPricePerWp(false);
+    setEditData(prev => {
+      if (!prev) return prev;
+      
+      // Revert to original prices
+      const updatedProducts = prev.subOrder.products.map(product => ({
+        ...product,
+        pricePerWp: product.oldPricePerWp || product.pricePerWp,
+        totalValue: product.quantity * (product.oldPricePerWp || product.pricePerWp),
+        isEditingPrice: false,
+        reason: ""
+      }));
+      
+      const totalValue = updatedProducts
+        .filter(p => !p.isRemoved)
+        .reduce((sum, product) => sum + product.totalValue, 0);
+      
+      return {
+        ...prev,
+        subOrder: {
+          ...prev.subOrder,
+          products: updatedProducts,
+          totalValue
+        },
+        payment: {
+          ...prev.payment,
+          totalAmount: totalValue
+        }
+      };
+    });
+  };
   // Calculate if send for approval button should be enabled
   const isSendForApprovalEnabled = () => {
     if (!subOrderData) return false;
@@ -1226,9 +1435,11 @@ useEffect(() => {
           <div className="flex gap-2">
             {isEditing ? (
               <>
+               {/*
                 <button onClick={handleSave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
                   Save
                 </button>
+                */}
                 <button onClick={handleCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                   Cancel
                 </button>
@@ -1304,18 +1515,54 @@ useEffect(() => {
       <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
-          <button
-            onClick={handleAddLineItem}
-            disabled={pricePerWp}
-            className={`px-3 py-1 text-sm border rounded ${pricePerWp ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "text-blue-600 hover:bg-blue-50"}`}
-          >
-            Add Line Item
-          </button>
+      {isEditing && (
+            <div className="flex gap-2">
+              <button
+                onClick={handleAddLineItem}
+                disabled={pricePerWp}
+                className={`px-3 py-1 text-sm border rounded ${
+                  pricePerWp 
+                    ? "bg-gray-200 text-gray-400 cursor-not-allowed" 
+                    : "text-blue-600 hover:bg-blue-50"
+                }`}
+              >
+                Add Line Item
+              </button>
+              {pricePerWp ? (
+                <>
+                  <button
+                    onClick={handleSaveAllPrices}
+                    className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+                  >
+                    Save Prices
+                  </button>
+                  <button
+                    onClick={handleCancelAllPrices}
+                    className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={handleEditPriceAll}
+                  disabled={lineItemChanged}
+                  className={`px-3 py-1 text-sm border rounded ${
+                    lineItemChanged 
+                      ? "bg-gray-200 text-gray-400 cursor-not-allowed" 
+                      : "text-blue-600 hover:bg-blue-50"
+                  }`}
+                >
+                  Edit Price
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Line Item Inputs */}
         {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
-          <div key={index} className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
+          <div key={index} className="grid grid-cols-2 md:grid-cols-9 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
             {/* Remove Button */}
             <div>
               <div className="text-gray-500">Material Code</div>
@@ -1376,9 +1623,9 @@ useEffect(() => {
               )}
             </div>
 
-            <div>
+             <div>
               <div className="text-gray-500">Price Per Wp</div>
-              {editingPriceIndex === index ? (
+              {(pricePerWp) ? (
                 <input
                   type="number"
                   value={product.pricePerWp}
@@ -1397,8 +1644,8 @@ useEffect(() => {
               <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
             </div>
 
-            <div>
-              {(editingPriceIndex === index || editingLineItemIndex === index) && (
+               <div>
+              {(pricePerWp || product.isNew) && (
                 <div className="space-y-2">
                   <div className="text-gray-500 text-xs">Reason for change</div>
                   <input
@@ -1410,6 +1657,21 @@ useEffect(() => {
                   />
                 </div>
               )}
+            </div>
+
+            <div>
+              {/*(editingPriceIndex === index || editingLineItemIndex === index) && (
+                <div className="space-y-2">
+                  <div className="text-gray-500 text-xs">Reason for change</div>
+                  <input
+                    type="text"
+                    value={product.reason || ""}
+                    onChange={(e) => handleInputChange("subOrder", `products.${index}.reason`, e.target.value)}
+                    className="border rounded p-1 w-full"
+                    placeholder="Enter reason"
+                  />
+                </div>
+              )*/}
             </div>
 
             {product.isNew && (
@@ -1446,14 +1708,40 @@ useEffect(() => {
               <div className="text-gray-500">Quantity</div>
               <div>{subOrderData.subOrder.products[0]?.quantity}</div>
             </div>
-            <div>
+               <div>
               <div className="text-gray-500">Price Per Wp</div>
-              <div>{subOrderData.subOrder.products[0]?.pricePerWp}</div>
+              {pricePerWp ? (
+                <input
+                  type="number"
+                  value={editData?.subOrder.products[0]?.pricePerWp || 0}
+                  onChange={(e) => handleInputChange("subOrder", "products.0.pricePerWp", Number(e.target.value))}
+                  className="border rounded p-1 w-full"
+                />
+              ) : (
+                <div>{subOrderData.subOrder.products[0]?.pricePerWp}</div>
+              )}
             </div>
+
             <div>
               <div className="text-gray-500">Total Value</div>
               <div>₹{subOrderData.subOrder.products[0]?.totalValue}</div>
             </div>
+
+                <div>
+              {pricePerWp && (
+                <div className="space-y-2">
+                  <div className="text-gray-500 text-xs">Reason for change</div>
+                  <input
+                    type="text"
+                    value={editData?.subOrder.products[0]?.reason || ""}
+                    onChange={(e) => handleInputChange("subOrder", "products.0.reason", e.target.value)}
+                    className="border rounded p-1 w-full"
+                    placeholder="Enter reason"
+                  />
+                </div>
+              )}
+            </div>
+
             <div></div>
           </div>
         )}
@@ -1493,23 +1781,24 @@ useEffect(() => {
                         </div>
                         <div>
                           <div className="text-gray-500">Price Per Wp</div>
-                          {editingApprovalPrice?.approvalIndex === approvalIndex &&
-                          editingApprovalPrice?.productIndex === productIndex ? (
-                            <input
-                              type="number"
-                              value={
-                                editedApprovalPrices[`${approvalIndex}-${productIndex}`] !== undefined
-                                  ? editedApprovalPrices[`${approvalIndex}-${productIndex}`]
-                                  : p.pricePerWp
-                              }
-                              onChange={(e) =>
-                                handleApprovalPriceChange(approvalIndex, productIndex, Number(e.target.value))
-                              }
-                              className="border rounded p-1 w-full"
-                            />
-                          ) : (
-                            <div>{p.pricePerWp}</div>
-                          )}
+                       {pricePerWp || (editingApprovalPrice?.approvalIndex === approvalIndex &&
+                editingApprovalPrice?.productIndex === productIndex) ? (
+  <input
+    type="number"
+    value={
+      editedApprovalPrices[`${approvalIndex}-${productIndex}`] !== undefined
+        ? editedApprovalPrices[`${approvalIndex}-${productIndex}`]
+        : p.pricePerWp
+    }
+    onChange={(e) =>
+      handleApprovalPriceChange(approvalIndex, productIndex, Number(e.target.value))
+    }
+    className="border rounded p-1 w-full"
+  />
+) : (
+  <div>{p.pricePerWp}</div>
+)}
+
 
                           {/* ✅ Show button only if status is Approved */}
                           {approval.status === "Approved" && (
@@ -1527,44 +1816,22 @@ useEffect(() => {
                           <div>₹{p.total}</div>
                         </div>
                         <div>
-                          {editingApprovalPrice?.approvalIndex === approvalIndex &&
-                          editingApprovalPrice?.productIndex === productIndex ? (
-                            <div className="space-y-2">
-                              <div className="text-gray-500 text-xs">Reason for change</div>
-                              <input
-                                type="text"
-                                value={approvalReasons[`${approvalIndex}-${productIndex}`] || ""}
-                                onChange={(e) =>
-                                  handleApprovalReasonChange(approvalIndex, productIndex, e.target.value)
-                                }
-                                className="border rounded p-1 w-full"
-                                placeholder="Enter reason"
-                              />
-                              <div className="flex gap-2">
-                                <button
-                                  onClick={() => handleSaveApprovalPrice(approvalIndex, productIndex,p)}
-                                  className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  onClick={() => handleCancelApprovalPrice(approvalIndex, productIndex)}
-                                  className="px-2 py-1 text-xs border rounded text-gray-600 hover:bg-gray-50"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div>
-                              {p.reason && (
-                                <>
-                                  <div className="text-gray-500 text-xs">Reason</div>
-                                  <div>{p.reason}</div>
-                                </>
-                              )}
-                            </div>
-                          )}
+                        {(pricePerWp || (editingApprovalPrice?.approvalIndex === approvalIndex &&
+                 editingApprovalPrice?.productIndex === productIndex)) && (
+  <div className="space-y-2">
+    <div className="text-gray-500 text-xs">Reason for change</div>
+    <input
+      type="text"
+      value={approvalReasons[`${approvalIndex}-${productIndex}`] || ""}
+      onChange={(e) =>
+        handleApprovalReasonChange(approvalIndex, productIndex, e.target.value)
+      }
+      className="border rounded p-1 w-full"
+      placeholder="Enter reason"
+    />
+  </div>
+)}
+
                         </div>
 
                         {/* ✅ Status Badge */}

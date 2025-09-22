@@ -472,7 +472,7 @@ useEffect(() => {
 
         {/* Action Buttons */}
    {/* Action Buttons */}
-{!(status==="APPORVED"||status==="Approved") && (
+{!(status === "APPROVED" || status === "Approved" || status === "REJECTED" || rejected) && (
   <div className="flex justify-center space-x-4 mt-4">
     <button
       onClick={handleReject}
@@ -499,8 +499,6 @@ useEffect(() => {
     </button>
   </div>
 )}
-
-
 
       </div>
     </div>
