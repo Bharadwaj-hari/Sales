@@ -1420,7 +1420,7 @@ if (priceChangeProducts && priceChangeProducts.length > 0) {
           currentStep={currentStep}
           steps={[
             { title: "Order Placed" },
-            { title: "Sub Orders Created" },
+            { title: "SO Created" },
             { title: "In Production" },
             { title: "Dispatch" },
             { title: "Shipped" },
