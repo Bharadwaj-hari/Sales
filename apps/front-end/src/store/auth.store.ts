@@ -16,7 +16,7 @@ interface IUser {
 interface IAuthState {
   user: IUser;
   accessToken: string | null;
-  refreshToken:string|null;
+  refreshToken: string | null;
   isLoading: boolean;
   error: string | null;
   sentOtpSuccess: boolean;
@@ -26,6 +26,7 @@ interface IAuthState {
     sentOtp: (email: string) => Promise<void>;
     verifyOtp: (email: string, otp: number) => Promise<void>;
     logout: () => void;
+    setTokens: (accessToken: string, refreshToken: string,email:string) => void;
   };
 }
 
@@ -40,7 +41,7 @@ export const useAuthStore = create<IAuthState>()(
       },
 
       accessToken: null,
-      refreshToken:null,
+      refreshToken: null,
       isLoading: false,
       error: null,
       sentOtpSuccess: false,
@@ -60,53 +61,57 @@ export const useAuthStore = create<IAuthState>()(
           }, "Failed to send OTP");
         },
 
-        // Verify OTP
-verifyOtp: async (email: string, otp: number) => {
-  await handleRequest(async () => {
-    const response: any = await verifyOtpApi(email, otp);
-    const data = response.data;
-
-     console.log(data, "response.data");
-
-    console.log(response.success, "response");
-       console.log(response.user, "user");
-
-    if (response.success === true) {
-       const user = response.user;
-    const safeUser = {
-  ...user,
-  firstName: user.firstName || "",
-  lastName: user.lastName || ""
-};
-
-let accessInfo: any[] = [];
-if (user.role && typeof user.role !== "string" && user.role.module) {
-  accessInfo = listActionsAndUrls(user);
-}
-
-
-
-      set({
-        user: {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          accessInfo,
+        setTokens: (accessToken: string, refreshToken: string,user:any) => {
+          set({ accessToken, refreshToken, user: user });
         },
-        accessToken: response.access_token,
-        refreshToken: response.refresh_token,
-        verifyOtpSuccess: true,
-      });
 
-      notification.success({
-        message: "OTP verified successfully!",
-        duration: 2,
-      });
-    } else {
-      notification.error({ message: response.message, duration: 2 });
-    }
-  }, "Failed to verify OTP");
-},
+        // Verify OTP
+        verifyOtp: async (email: string, otp: number) => {
+          await handleRequest(async () => {
+            const response: any = await verifyOtpApi(email, otp);
+            const data = response.data;
+
+            console.log(data, "response.data");
+
+            console.log(response.success, "response");
+            console.log(response.user, "user");
+
+            if (response.success === true) {
+              const user = response.user;
+              const safeUser = {
+                ...user,
+                firstName: user.firstName || "",
+                lastName: user.lastName || ""
+              };
+
+              let accessInfo: any[] = [];
+              if (user.role && typeof user.role !== "string" && user.role.module) {
+                accessInfo = listActionsAndUrls(user);
+              }
+
+
+
+              set({
+                user: {
+                  id: user.id,
+                  email: user.email,
+                  role: user.role,
+                  accessInfo,
+                },
+                accessToken: response.access_token,
+                refreshToken: response.refresh_token,
+                verifyOtpSuccess: true,
+              });
+
+              notification.success({
+                message: "OTP verified successfully!",
+                duration: 2,
+              });
+            } else {
+              notification.error({ message: response.message, duration: 2 });
+            }
+          }, "Failed to verify OTP");
+        },
 
         // Logout
         logout: () => {
@@ -118,12 +123,46 @@ if (user.role && typeof user.role !== "string" && user.role.module) {
               accessInfo: []
             },
             accessToken: null,
-            refreshToken:null,
+            refreshToken: null,
             error: null,
             sentOtpSuccess: false,
             verifyOtpSuccess: false,
           });
           localStorage.clear();
+
+          
+    sessionStorage.clear();
+
+    // ✅ Clear cookies
+    document.cookie.split(";").forEach((c) => {
+      document.cookie = c
+        .replace(/^ +/, "")
+        .replace(/=.*/, "=;expires=" + new Date(0).toUTCString() + ";path=/");
+    });
+
+    // ✅ (Optional) Clear IndexedDB
+    if (window.indexedDB && indexedDB.databases) {
+      indexedDB.databases().then((dbs) => {
+        dbs.forEach((db) => indexedDB.deleteDatabase(db.name!));
+      });
+    }
+
+
+    if ('caches' in window) {
+  caches.keys().then(names => {
+    names.forEach(name => caches.delete(name));
+  });
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(registrations => {
+    registrations.forEach(reg => reg.unregister());
+  });
+}
+
+
+window.location.href = `https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=${encodeURIComponent(window.location.origin + "/login")}`;
+
           notification.success({ message: "Logged out successfully!", duration: 2 });
         },
       },
@@ -132,17 +171,17 @@ if (user.role && typeof user.role !== "string" && user.role.module) {
       name: "auth-storage",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => {
-       if(state.accessToken)
-        
-        return ({
-        user: state.user,
-        refreshToken:state.refreshToken,
-        accessToken:state.accessToken,
-        sentOtpSuccess: state.sentOtpSuccess,
-        verifyOtpSuccess: state.verifyOtpSuccess,
-      })
-    
-    },
+        if (state.accessToken)
+
+          return ({
+            user: state.user,
+            refreshToken: state.refreshToken,
+            accessToken: state.accessToken,
+            sentOtpSuccess: state.sentOtpSuccess,
+            verifyOtpSuccess: state.verifyOtpSuccess,
+          })
+
+      },
     }
   )
 );

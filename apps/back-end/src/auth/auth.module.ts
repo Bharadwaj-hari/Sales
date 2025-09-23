@@ -19,7 +19,7 @@ import { UserEntity } from 'src/modules/user/user.entity';
 // import { RoleGuard } from './access/role.guard';
 
 // import { GlobalRolesService } from 'src/global.store.service';
-import { SamlStrategy } from './sso/sso.strategy';
+import { AzureOAuthStrategy } from './sso/sso.strategy';
 import { RbacService } from './access/rabc.service';
 
 
@@ -48,7 +48,7 @@ import { RbacService } from './access/rabc.service';
     AuthService,
     JwtStrategy, ConfigService,
     UserService, OtpService,
-    SamlStrategy,
+    AzureOAuthStrategy,
     RbacService
     // RoleGuard
   ],

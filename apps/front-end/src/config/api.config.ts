@@ -8,8 +8,10 @@ const ACTIVITY_BASE_URL = "/activities";
 export const AUTH_API_ENDPOINTS = {
 
     GET_OTP: `${AUTH_BASE_URL}/otp`,
-    VERIFY_OTP: `${AUTH_BASE_URL}/login/otp`
-
+    VERIFY_OTP: `${AUTH_BASE_URL}/login/otp`,
+    SSO_LOGIN:`${AUTH_BASE_URL}/oauth/login`,
+    SSO_CALLBACK:`${AUTH_BASE_URL}/oauth/callback`
+    
 }
 
 export const USER_API_ENDPOINTS = {

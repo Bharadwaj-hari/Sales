@@ -7,10 +7,13 @@ export interface RouteConfig {
 }
 
 export const privateRoutes: RouteConfig[] = [
+ 
   {
     path: "/",
     component: lazy(() => import("../pages/Orderlist")),
   },
+
+  
   {
     path: "/suborder/:id",
     component: lazy(() => import("../pages/OrderDetail")),
@@ -83,7 +86,7 @@ export const privateRoutes: RouteConfig[] = [
 
   {
     path: "/paymentDetails/:id",
-    component: lazy(() => import("../pages/splittedOrderDetails")),
+    component: lazy(() => import("../pages/approvals/payment")),
   },
   {
     path: "/Calender",
@@ -112,8 +115,17 @@ export const privateRoutes: RouteConfig[] = [
 ];
 
 export const publicRoutes: RouteConfig[] = [
+
+  {
+    path: "/sso",
+    component: lazy(() => import("../pages/login")),
+  },
   {
     path: "/Login",
     component: lazy(() => import("../pages/login")),
-  },
+  }
+
+   
+
+
 ];

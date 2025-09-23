@@ -52,6 +52,13 @@ export class UserService {
     return await this.userRepository.save(user);
   }
 
+  async findUserByEmail(email: string): Promise<UserEntity> {
+    if(!email){
+      return null;
+    }
+    return await this.userRepository.findOne({ where: { email } });
+  }
+
 
   // Get all users
   async findAll(): Promise<UserEntity[]> {
