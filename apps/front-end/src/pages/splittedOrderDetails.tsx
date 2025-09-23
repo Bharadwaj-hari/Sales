@@ -1658,7 +1658,7 @@ const handleSendAllApprovals = async () => {
       <div>{product.quantity}</div>
     </div>
     <div>
-      <div className="text-gray-500">Price Per Wp</div>
+
       {/* FIX: Check both pricePerWp state AND product's individual editing state */}
         <div>
               <div className="text-gray-500">Price Per Wp</div>
