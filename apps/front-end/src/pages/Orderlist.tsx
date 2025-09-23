@@ -58,7 +58,7 @@ import { useNavigate } from 'react-router-dom';
       label: 'Customer',
       width: '100px', // Reduced width
     },
-    {
+    {  
       id: 'orderDate',
       label: 'Sales Person',
       width: '120px', // Reduced width
@@ -139,7 +139,7 @@ import { useNavigate } from 'react-router-dom';
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-2 flex flex-row justify-between p-2">
-          <h1 className="text-2xl font-bold text-gray-900">Sales</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
            
           <button
             type="button"
