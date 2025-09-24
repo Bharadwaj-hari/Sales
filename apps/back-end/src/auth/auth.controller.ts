@@ -15,6 +15,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { JwtService } from '@nestjs/jwt';
 import { Response } from 'express';
 import { UserService } from 'src/modules/user/user.service';
+import { ConfigService } from '@nestjs/config';
 
 @Public()
 @Controller('auth')
@@ -22,7 +23,8 @@ export class AuthController {
   constructor(
     private authService: AuthService,
     private readonly jwtService: JwtService,
-     private readonly userService: UserService
+     private readonly userService: UserService,
+     private readonly configService: ConfigService,
   ) {}
 
   // ---------------- OTP login ----------------
@@ -97,7 +99,11 @@ export class AuthController {
   @Get('oauth/logout')
   async logout(@Req() req, @Res() res: Response) {
     // You can implement Azure AD logout here if you want
-    res.redirect('http://localhost:4200/login');
+
+    console.log(req);
+    res.redirect(`https://login.microsoftonline.com/${this.configService.get<string>(
+        'AZURE_TENANT_ID',
+      )}/oauth2/v2.0/logout`);
   }
 
 }

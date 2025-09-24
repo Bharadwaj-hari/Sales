@@ -3,6 +3,8 @@ import { getOtp as getOtpApi, verifyOtp as verifyOtpApi } from "../Service/auth.
 import { createJSONStorage, persist } from "zustand/middleware";
 import { notification } from "antd";
 import { listActionsAndUrls } from "../util/role.helper";
+import { userInfo } from "os";
+import { ssoLogout } from "Service/sso.service";
 
 // Define User and AuthState interfaces
 interface IUser {
@@ -10,6 +12,7 @@ interface IUser {
   email: string;
   role: string;
   wallet?: number;
+   sso:boolean;
   accessInfo: any[];
 }
 
@@ -20,6 +23,7 @@ interface IAuthState {
   isLoading: boolean;
   error: string | null;
   sentOtpSuccess: boolean;
+ 
   verifyOtpSuccess: boolean;
 
   actions: {
@@ -37,7 +41,8 @@ export const useAuthStore = create<IAuthState>()(
         id: "",
         email: "",
         role: "",
-        accessInfo: []
+        accessInfo: [],
+        sso:false,
       },
 
       accessToken: null,
@@ -62,7 +67,7 @@ export const useAuthStore = create<IAuthState>()(
         },
 
         setTokens: (accessToken: string, refreshToken: string,user:any) => {
-          set({ accessToken, refreshToken, user: user });
+          set({ accessToken, refreshToken, user: {...user,sso:true}} );
         },
 
         // Verify OTP
@@ -97,6 +102,7 @@ export const useAuthStore = create<IAuthState>()(
                   email: user.email,
                   role: user.role,
                   accessInfo,
+                  sso:false
                 },
                 accessToken: response.access_token,
                 refreshToken: response.refresh_token,
@@ -115,26 +121,14 @@ export const useAuthStore = create<IAuthState>()(
 
         // Logout
         logout: () => {
-          set({
-            user: {
-              id: "",
-              email: "",
-              role: "",
-              accessInfo: []
-            },
-            accessToken: null,
-            refreshToken: null,
-            error: null,
-            sentOtpSuccess: false,
-            verifyOtpSuccess: false,
-          });
-          localStorage.clear();
+        
+              localStorage.clear();
 
           
-    sessionStorage.clear();
+              sessionStorage.clear();
 
     // ✅ Clear cookies
-    document.cookie.split(";").forEach((c) => {
+                document.cookie.split(";").forEach((c) => {
       document.cookie = c
         .replace(/^ +/, "")
         .replace(/=.*/, "=;expires=" + new Date(0).toUTCString() + ";path=/");
@@ -160,9 +154,31 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+          set((state) => {
 
-window.location.href = `https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri=${encodeURIComponent(window.location.origin + "/login")}`;
+    if (state.user.sso) {
 
+      ssoLogout();
+      // Handle SSO-specific logout logic
+    }
+
+    return ({
+            user: {
+              id: "",
+              email: "",
+              role: "",
+              accessInfo: [],
+              sso:false
+            },
+            accessToken: null,
+            refreshToken: null,
+            error: null,
+            sentOtpSuccess: false,
+            verifyOtpSuccess: false,
+          }
+        )})
+          
+    
           notification.success({ message: "Logged out successfully!", duration: 2 });
         },
       },
