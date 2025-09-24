@@ -2,15 +2,19 @@ import React, { useState, useEffect } from "react";
 import { useApprovalStore } from "../../store/approval.store";
 import { useParams } from "react-router-dom";
 import { useDocumentStore } from "../../store/document.store";
-import Stepper from "@components/common/Stepper/Stepper";
+import Stepper from "../../components/common/Stepper/Stepper";
+import { useActivityStore } from "../../store/activity.store";
+import { useAuthStore } from "../../store/auth.store";
 
 const ExceptionFlow: React.FC = () => {
   const { id: approvalId } = useParams<{ id: string }>();
   const { selectedApproval, fetchApprovalById, updateStatus } = useApprovalStore();
   const { fetchSignedUrl } = useDocumentStore();
+  const { activities, fetchActivities, addActivity, loading } = useActivityStore();
 
   const [status, setStatus] = useState("");
   const [comment, setComment] = useState("");
+  const user = useAuthStore((state) => state.user);
 
   // --- Utility functions ---
   const formatDate = (dateString?: string) => {
@@ -31,11 +35,30 @@ const ExceptionFlow: React.FC = () => {
     return Math.round(parseFloat(amount)).toString();
   };
 
+  
+  const addActivityComment = async (activityName: string, comment: string) => {
+    try {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+        comment,
+        relationId: selectedApproval.orderSplitId,
+      });
+         fetchActivities(selectedApproval.orderSplitId);
+    } catch (err) {
+      console.error("Failed to add activity comment:", err);
+    }
+  };
+
   // --- Handlers ---
   const handleApprove = async () => {
     if (approvalId && selectedApproval?.orderId) {
       await updateStatus(Number(approvalId), status=="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED", {}, selectedApproval.orderId);
       setStatus(status==="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED");
+        await addActivityComment(
+        "Exception approval Approved",
+        `Approval ${approvalId} approved for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
+      );
       
     }
   };
