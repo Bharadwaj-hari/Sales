@@ -12,6 +12,7 @@ import { Logger } from '@nestjs/common';
 import { readFile } from 'fs/promises';
 import { dummy } from './priceData';
 import { getLedgerBalance } from 'src/util/extended/SalesOrder/api.getLedgerbalance';
+import { API_ROUTES } from '../../../util/extended/api.constant';
 
 interface PriceDataItem {
   Material: string;
@@ -147,6 +148,26 @@ export class ApprovalService {
 
     }
 
+    const normalizedType = (approval.requestType || "").replace(/\s+/g, "_").toUpperCase();
+     if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
+    const updatedProducts = [];
+    
+    for (const product of approval.details.changedProducts) {
+      // Only assign salesOrderItem if it doesn't already exist
+      if (!product.salesOrderItem) {
+        const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId, dto.orderId);
+        updatedProducts.push({
+          ...product,
+          salesOrderItem: nextItem,
+        });
+      } else {
+        // Keep the existing salesOrderItem
+        updatedProducts.push(product);
+      }
+    }
+    
+    approval.details.changedProducts = updatedProducts;
+  }
     
     return this.approvalRepo.save(approval);
   }
@@ -181,6 +202,55 @@ export class ApprovalService {
     }));
   }
 
+private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string): Promise<string> {
+  // Fetch all approvals for this SalesOrder (including pending ones)
+  const whereClause = salesOrderId
+    ? { orderId: salesOrderId } // Look at ALL approvals for this sales order
+    : { orderSplitId }; // Look at ALL approvals for this order split
+
+  const approvals = await this.approvalRepo.find({ where: whereClause });
+
+  // Collect all existing salesOrderItems across ALL approval types
+  const usedItems = new Set<number>();
+
+  approvals.forEach(approval => {
+    // Check for salesOrderItem in changedProducts (LINE_ITEM approvals)
+    if (approval.details?.changedProducts) {
+      approval.details.changedProducts.forEach((product: any) => {
+        if (product.salesOrderItem) {
+          const itemNumber = Number(product.salesOrderItem);
+          if (!isNaN(itemNumber)) {
+            usedItems.add(itemNumber);
+          }
+        }
+      });
+    }
+    
+    // Also check for salesOrderItem at the approval level (other approval types)
+    if (approval.details?.salesOrderItem) {
+      const itemNumber = Number(approval.details.salesOrderItem);
+      if (!isNaN(itemNumber)) {
+        usedItems.add(itemNumber);
+      }
+    }
+  });
+
+  // Start from 10 and increment by 10 until we find an available slot
+  let next = 20;
+  while (usedItems.has(next)) {
+    next += 10;
+  }
+
+  const nextSalesOrderItem = String(next).padStart(6, "0");
+
+  this.logger.log(
+    `[getNextSalesOrderItem] salesOrderId: ${salesOrderId}, usedItems: ${Array.from(usedItems).sort((a, b) => a - b)}, nextSalesOrderItem: ${nextSalesOrderItem}`
+  );
+
+  return nextSalesOrderItem;
+}
+
+
 
 
   async updateStatus(
@@ -192,11 +262,11 @@ export class ApprovalService {
     console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
 
     // 1️⃣ Update status in DB
-    await this.approvalRepo.update({ requestId }, { status });
+    
     const approval = await this.approvalRepo.findOne({ where: { requestId } });
-
+    
     if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
-
+    await this.approvalRepo.save( { ...approval,status });
     console.log('Fetched approval from DB:', approval);
 
     // 2️⃣ Normalize requestType
@@ -214,8 +284,8 @@ export class ApprovalService {
             const lcData: LCData = {
               Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
               Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
-              Lc_currency: payloadFromClient?.Lc_currency || extracted.lcCurrency || 'USD',
-              Lc_expiry: payloadFromClient?.Lc_expiry || extracted.lcExpiry || new Date().toISOString().split('T')[0],
+              Lc_currency: 'INR',
+              Lc_expiry: "20250930",
             };
 
 
@@ -226,15 +296,12 @@ export class ApprovalService {
            }else{
              updateSoDetailsR2R3(orderId, ' ');
            }
-
-
-
             console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
             const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
             console.log('SAP Update Response:', sapResponse);
           },
 
-          LINE_ITEM: async () => {
+         /* LINE_ITEM: async () => {
             const products = approval.details.changedProducts || [];
             console.log('Handling LINE_ITEM approval. Products:', products);
                   
@@ -264,7 +331,58 @@ export class ApprovalService {
               changedProducts: updatedProducts,
             };
             await this.approvalRepo.save(approval);
+          },*/
+
+    LINE_ITEM: async () => {
+  const products = approval.details.changedProducts || [];
+  console.log('Handling LINE_ITEM approval. Products:', products);
+
+  // Fetch pricing info from API (optional, fallback to dummy if fails)
+  let pricingData: any[] = [];
+  try {
+    const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
+    pricingData = await apiRes.json();
+  } catch (err) {
+    console.warn('Failed to fetch material prices, using dummy', err);
+    pricingData = null;
+  }
+console.log('pricingData',pricingData);
+  for (const product of products) {
+    // Prepare pricing element
+    const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
+    const pricingElements = matchedProduct
+      ? [
+          {
+            ConditionType: matchedProduct.Condition_Type || "ZEWP",
+            ConditionRateValue: matchedProduct.Amount || "14.00",
+            ConditionQuantity: "1",
+            ConditionQuantityUnit: "W",
           },
+          {
+            ConditionType: "ZMDR",
+            ConditionRateValue: product.Amount || "14.50",
+            ConditionQuantity: "1",
+            ConditionQuantityUnit: "W",
+          },
+        ]
+      : [
+          // Dummy fallback
+          { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+          { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+        ];
+
+    await addLineItemsSoNumber({
+      soNumber: approval.orderId,
+      salesOrderItem: product.salesOrderItem,
+      material: product.materialCode,
+      requestedQuantity: product.newQuantity,
+      shipFrom: product.shipFrom || "1015",
+      pricingElements,
+    });
+  }
+
+  await this.approvalRepo.save(approval);
+},
 
 
 

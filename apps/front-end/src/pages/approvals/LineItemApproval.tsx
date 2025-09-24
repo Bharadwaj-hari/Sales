@@ -99,7 +99,6 @@ const handleApprove = async () => {
 
     return {
       SalesOrder: salesOrder,
-      SalesOrderItem: salesOrderItem,
       Material: p.materialCode,
       RequestedQuantity: String(p.newQuantity || 0),
       RequestedQuantityUnit: "EA",
@@ -310,7 +309,7 @@ function formatDate(dateString?: string) {
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
 
-           <div className="pl-4 pr-6">
+          <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
             <p className="text-sm text-gray-600">{salesPerson}</p>
           </div>
@@ -386,15 +385,16 @@ function formatDate(dateString?: string) {
       ))}
 
       {/* Grand Total Row */}
-      <tr className="font-semibold bg-gray-50">
-        <td colSpan={6} className="py-3 px-3 text-right">Grand Total (₹)</td>
-        <td colSpan={2} className="py-3 px-3 text-center">
-          {selectedApproval?.details?.subOrder?.products?.reduce(
-            (sum, item) => sum + (Number(item.totalValue) || 0),
-            0
-          )}
-        </td>
-      </tr>
+  
+<tr className="font-semibold bg-gray-50">
+  <td colSpan={6} className="py-3 px-3 text-right">Grand Total (₹)</td>
+  <td colSpan={2} className="py-3 px-3 text-center">
+    {selectedApproval?.details?.changedProducts?.reduce(
+      (sum, product) => sum + (Number(product.total) || 0),
+      0
+    )}
+  </td>
+</tr>
     </tbody>
   </table>
 </div>

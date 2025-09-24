@@ -42,6 +42,7 @@ export async function getSalesData(params: SalesQueryParams) {
     });
 
     const response = await api.get(`${SALES_API.GET_ORDERS}?${queryParams.toString()}`);
+    console.log('sales service response',response);
     
     return response;
   }

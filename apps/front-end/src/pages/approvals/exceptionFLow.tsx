@@ -2,15 +2,19 @@ import React, { useState, useEffect } from "react";
 import { useApprovalStore } from "../../store/approval.store";
 import { useParams } from "react-router-dom";
 import { useDocumentStore } from "../../store/document.store";
-import Stepper from "@components/common/Stepper/Stepper";
+import Stepper from "../../components/common/Stepper/Stepper";
+import { useActivityStore } from "../../store/activity.store";
+import { useAuthStore } from "../../store/auth.store";
 
 const ExceptionFlow: React.FC = () => {
   const { id: approvalId } = useParams<{ id: string }>();
   const { selectedApproval, fetchApprovalById, updateStatus } = useApprovalStore();
   const { fetchSignedUrl } = useDocumentStore();
+  const { activities, fetchActivities, addActivity, loading } = useActivityStore();
 
   const [status, setStatus] = useState("");
   const [comment, setComment] = useState("");
+  const user = useAuthStore((state) => state.user);
 
   // --- Utility functions ---
   const formatDate = (dateString?: string) => {
@@ -31,10 +35,31 @@ const ExceptionFlow: React.FC = () => {
     return Math.round(parseFloat(amount)).toString();
   };
 
+  
+  const addActivityComment = async (activityName: string, comment: string) => {
+    try {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+        comment,
+        relationId: selectedApproval.orderSplitId,
+      });
+         fetchActivities(selectedApproval.orderSplitId);
+    } catch (err) {
+      console.error("Failed to add activity comment:", err);
+    }
+  };
+
   // --- Handlers ---
   const handleApprove = async () => {
     if (approvalId && selectedApproval?.orderId) {
       await updateStatus(Number(approvalId), status=="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED", {}, selectedApproval.orderId);
+      setStatus(status==="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED");
+        await addActivityComment(
+        "Exception approval Approved",
+        `Approval ${approvalId} approved for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
+      );
+      
     }
   };
 
@@ -49,12 +74,12 @@ const ExceptionFlow: React.FC = () => {
     if (approvalId) {
       fetchApprovalById(Number(approvalId));
     }
-  }, [approvalId]);
+  }, [approvalId,updateStatus]);
 
   // --- Update local state when approval changes ---
   useEffect(() => {
     if (selectedApproval) {
-      setStatus(selectedApproval.status || "Pending");
+      setStatus(selectedApproval.status );
       setComment(selectedApproval.comment || "");
     }
   }, [selectedApproval]);
@@ -92,7 +117,7 @@ const ExceptionFlow: React.FC = () => {
 
        <div className="bg-white p-5 shadow-sm rounded-md m-4 ">
                <Stepper
-                    currentStep={status==="PARTIAL_APPROVED"?1:status==="Approved"?2:0}
+                    currentStep={status==="PARTIAL_APPROVED"?1:(status==="Approved"||status==="APPROVED")?2:0}
                     className="p-4"
                     steps={[
                         { title: "Approval 1" },
@@ -208,7 +233,7 @@ const ExceptionFlow: React.FC = () => {
 
 
       {/* Comment + Actions */}
-      {!(status==="APPORVED"||status==="Approved") && ( <div className="flex flex-col gap-10 p-4 mt-6">
+      {!(status==="APPROVED"||status==="Approved") && ( <div className="flex flex-col gap-10 p-4 mt-6">
         {/* <h2 className="text-lg font-semibold text-gray-700">Comment</h2>
         <textarea
           className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"

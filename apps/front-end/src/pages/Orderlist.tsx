@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ServerTable } from '../components/common/Table/ServerTable';
+import { OrderServerTable } from '../components/common/Table/OrderServerTable';
 import { useSalesStore } from 'store/sales.store';
 import { useNavigate } from 'react-router-dom';
 
@@ -22,52 +22,62 @@ import { useNavigate } from 'react-router-dom';
     fetchStatusOptions();
   }, []);
 
-  const columns = [
+    useEffect(() => {
+    if (data) {
+      console.log('Fetched sales data:', data);
+      console.log('Total items:', data.total);
+      console.log('Current page items:', data.items.length);
+      console.log('Items:', data.items);
+    }
+  }, [data]); 
+
+ const columns = [
     {
       id: 'orderNo',
-      label: 'Opportunity Number',
+      label: 'Opportunity ID',
+      width: '120px', // Reduced width
     },
     {
       id: 'productName',
       label: 'Material Code',
-      width: '50px',
+      width: '150px', // Reduced width
     },
     {
       id: 'quantity',
-      label: 'Quantity (Mw)',
+      label: 'Quantity(MW)',
       align: 'right' as const,
-     
+      width: '110px', // Reduced width
+      format: (value: string) => {
+        if (!value) return "";
+        const parts = value.split("|");
+        return parts[parts.length - 1].trim();
+      }
     },
     {
       id: 'customer',
       label: 'Customer',
-      width: '200px',
+      width: '100px', // Reduced width
     },
-    {
+    {  
       id: 'orderDate',
-      label: 'Order Date',
-      width: '120px',
-      format: (value: string) => new Date(value).toLocaleDateString("en-GB", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric"
-}),
+      label: 'Sales Person',
+      width: '120px', // Reduced width
     },
     {
       id: 'expectedDeliveryDate',
       label: 'CRDD',
-      width: '140px',
+      width: '100px', // Reduced width
       format: (value: string) => new Date(value).toLocaleDateString("en-GB", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric"
-}),
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }),
     },
     {
       id: 'totalOrderValue',
       label: 'Total Value',
       align: 'right' as const,
-      width: '120px',
+      width: '120px', // Reduced width
       format: (value: number) => (
         <span className="font-mono">Rs {value.toLocaleString()}</span>
       ),
@@ -75,7 +85,7 @@ import { useNavigate } from 'react-router-dom';
     {
       id: 'status',
       label: 'Status',
-      width: '120px',
+      width: '100px', // Reduced width
       format: (value: string) => {
         const statusClass = {
           approved: 'bg-green-100 text-green-800',
@@ -94,7 +104,6 @@ import { useNavigate } from 'react-router-dom';
         );
       },
     },
-    
   ];
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -130,7 +139,7 @@ import { useNavigate } from 'react-router-dom';
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-2 flex flex-row justify-between p-2">
-          <h1 className="text-2xl font-bold text-gray-900">Sales</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
            
           <button
             type="button"
@@ -216,7 +225,7 @@ import { useNavigate } from 'react-router-dom';
         )}
 
         {/* Table */}
-        <ServerTable
+        <OrderServerTable
           columns={columns}
           data={data?.items || []}
           total={data?.total || 0}

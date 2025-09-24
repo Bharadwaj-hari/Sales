@@ -8,8 +8,8 @@ import {
 import { useNavigate, useLocation } from "react-router-dom";
 import OtpInput from "../components/common/OtpInput/OtpInput";
 import Logo from "../components/common/Logo/logo";
-import SalesLogo from "../assets/SalesPortalLogo.png";
-import Welcome from "../assets/Welcome logo.png";
+import SalesLogo from "../assets/WelcomeLogo.png";
+import Welcome from "../assets/WelcomeLogo.png";
 import BackGround from "@assets/Rectangle 10865.png";
 import MicrosoftLogo from "../assets/microsoft.png";
 import { loginWithSSO } from "../Service/sso.service";
@@ -110,7 +110,7 @@ const Login = () => {
         <div className="max-w-md w-full">
           <div className="flex flex-col">
             <h2 className="text-3xl font-semibold mb-6 font-sans">
-              <Logo size={120} imageSrc="/src/assets/icons/vikiLogo.png" />
+              <Logo size={120} imageSrc="/src/assets/SalesPortalLogo.png" />
               <br />
               Welcome
             </h2>
