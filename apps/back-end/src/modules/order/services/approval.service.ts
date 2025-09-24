@@ -12,6 +12,7 @@ import { Logger } from '@nestjs/common';
 import { readFile } from 'fs/promises';
 import { dummy } from './priceData';
 import { getLedgerBalance } from 'src/util/extended/SalesOrder/api.getLedgerbalance';
+import { API_ROUTES } from '../../../util/extended/api.constant';
 
 interface PriceDataItem {
   Material: string;
@@ -147,6 +148,20 @@ export class ApprovalService {
 
     }
 
+    const normalizedType = (approval.requestType || "").replace(/\s+/g, "_").toUpperCase();
+if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
+  const updatedProducts = [];
+  for (const product of approval.details.changedProducts) {
+    const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId);
+    updatedProducts.push({
+      ...product,
+      salesOrderItem: nextItem,
+    });
+  }
+  approval.details.changedProducts = updatedProducts;
+}
+
+
     
     return this.approvalRepo.save(approval);
   }
@@ -180,6 +195,27 @@ export class ApprovalService {
       orderSplitId: approval.orderSplitId,
     }));
   }
+
+  private async getNextSalesOrderItem(orderSplitId: string): Promise<string> {
+  // Fetch all approvals for this split with LINE_ITEM request
+  const approvals = await this.approvalRepo.find({
+    where: { orderSplitId, requestType: "LINE_ITEM" },
+  });
+
+  // Collect all existing salesOrderItems
+  const allItems = approvals
+    .flatMap(a => a.details?.changedProducts || [])
+    .map((p: any) => Number(p.salesOrderItem || 0))
+    .filter(n => !isNaN(n));
+
+  // If no items exist → start with 10
+  const max = allItems.length > 0 ? Math.max(...allItems) : 0;
+  const next = max + 10;
+
+  // Return padded 6-digit string
+  return String(next).padStart(6, "0");
+}
+
 
 
 
@@ -234,7 +270,7 @@ export class ApprovalService {
             console.log('SAP Update Response:', sapResponse);
           },
 
-          LINE_ITEM: async () => {
+         /* LINE_ITEM: async () => {
             const products = approval.details.changedProducts || [];
             console.log('Handling LINE_ITEM approval. Products:', products);
                   
@@ -264,7 +300,58 @@ export class ApprovalService {
               changedProducts: updatedProducts,
             };
             await this.approvalRepo.save(approval);
+          },*/
+
+    LINE_ITEM: async () => {
+  const products = approval.details.changedProducts || [];
+  console.log('Handling LINE_ITEM approval. Products:', products);
+
+  // Fetch pricing info from API (optional, fallback to dummy if fails)
+  let pricingData: any[] = [];
+  try {
+    const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
+    pricingData = await apiRes.json();
+  } catch (err) {
+    console.warn('Failed to fetch material prices, using dummy', err);
+    pricingData = null;
+  }
+
+  for (const product of products) {
+    // Prepare pricing element
+    const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
+    const pricingElements = matchedProduct
+      ? [
+          {
+            ConditionType: matchedProduct.Condition_Type || "ZEWP",
+            ConditionRateValue: matchedProduct.Amount || "14.00",
+            ConditionQuantity: "1",
+            ConditionQuantityUnit: "W",
           },
+          {
+            ConditionType: "ZMDR",
+            ConditionRateValue: product.Amount || "14.50",
+            ConditionQuantity: "1",
+            ConditionQuantityUnit: "W",
+          },
+        ]
+      : [
+          // Dummy fallback
+          { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+          { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+        ];
+
+    await addLineItemsSoNumber({
+      soNumber: approval.orderId,
+      salesOrderItem: product.salesOrderItem,
+      material: product.material,
+      requestedQuantity: product.newQuantity,
+      shipFrom: product.shipFrom || "1015",
+      pricingElements,
+    });
+  }
+
+  await this.approvalRepo.save(approval);
+},
 
 
 
@@ -417,6 +504,7 @@ export class ApprovalService {
         salesPerson: order?.salesPerson || null,
       };
     });
+    console.log('formattedApprovals',formattedApprovals);
     return { approvals: formattedApprovals, count };
   }
 
