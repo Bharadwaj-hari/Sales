@@ -409,12 +409,14 @@ useEffect(() => {
 
     if (approvals && orderSplitId) {
       const related = approvals.filter(
-        (a) => a.requestType === "PAYMENT" && a.orderSplitId === splitId
+        (a) => (a.requestType === "PAYMENT" || a.requestType === "EXCEPTION") && a.orderSplitId === splitId
       );
       setPaymentApprovals(related);
        const approvedPayment = related.find(a => a.status === "Approved");
         const hasApproved = !!approvedPayment;
           setHasApprovedPayment(hasApproved);
+
+
     if (approvedPayment) {
       // If this is a new approved payment that we haven't seen before
       if (approvedPayment.id !== lastApprovedPaymentId) {
