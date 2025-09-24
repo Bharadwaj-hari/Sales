@@ -99,7 +99,6 @@ const handleApprove = async () => {
 
     return {
       SalesOrder: salesOrder,
-      SalesOrderItem: salesOrderItem,
       Material: p.materialCode,
       RequestedQuantity: String(p.newQuantity || 0),
       RequestedQuantityUnit: "EA",

@@ -904,6 +904,32 @@ const handleEditApprovalPrice = (
   }));
 };
  
+useEffect(() => {
+  // Check if there are any payment approvals for this splitId
+  const hasPaymentApprovals = approvals.some(
+    a => a.requestType === "PAYMENT" && a.orderSplitId === splitId
+  );
+  
+  if (extractedData && !hasPaymentApprovals) {
+    setEditExtractedData(extractedData);
+    setShowExtractedData(true);
+  } else {
+    setShowExtractedData(false);
+    // Still keep the editExtractedData for reference, but don't show the section
+    if (extractedData) {
+      setEditExtractedData(extractedData);
+    } else {
+      setEditExtractedData({
+        paymentType: "",
+        lcNumber: "",
+        dateOfIssue: "",
+        amount: "",
+        latestShipmentDate: "",
+        pendingAmount: "",
+      });
+    }
+  }
+}, [extractedData, approvals, splitId]);
 
 const handleSendAllApprovals = async () => {
   if (!orderSplitId || !user?.id || !subOrderData) {
@@ -1049,6 +1075,10 @@ const handleSendAllApprovals = async () => {
     });
   }
 
+    const hasExistingPaymentApprovals = approvals.some(
+    a => a.requestType === "PAYMENT" && a.orderSplitId === splitId
+  );
+
   // 5️⃣ Payment approvals
   if (isNonEmptyObject(editExtractedData)) {
     approvalsToSend.push({
@@ -1102,9 +1132,12 @@ const handleSendAllApprovals = async () => {
     }
 
     // Reset states
+       if (approvalsToSend.some(req => req.requestType === "PAYMENT")) {
+      setShowExtractedData(false);
+    }
+   // setShowExtractedData(false);
     setPendingApprovals([]);
     setShowLineItemInputs(false);
-    setShowExtractedData(false);
     setEditExtractedData(null);
     setIsEditingExtracted(false);
     setEditedApprovalPrices({});
@@ -1952,26 +1985,7 @@ const handleSendAllApprovals = async () => {
           </div>
        
         <div className="mt-4 border-t pt-4 text-sm">
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Total order amount</span>
-            <span className="font-bold text-gray-900 text-lg">
-              ₹{subOrderData.payment.totalAmount.toLocaleString("en-IN")}
-            </span>
-          </div>
-          <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Received amount</span>
-            <span className="font-bold bg-gray-100 px-2 py-0.5 rounded">
-              ₹{subOrderData.payment.received.toLocaleString("en-IN")}
-            </span>
-            </div>
-         <div className="flex justify-between py-1">
-            <span className="font-medium text-gray-600">Pending amount</span>
-            <span className="font-bold text-blue-600 underline cursor-pointer">
-              ₹{(subOrderData.payment.totalAmount - subOrderData.payment.received).toLocaleString("en-IN")}
-            </span>
-          </div> 
-
-          <div className="border-t border-gray-200 my-6"></div>
+        
           <h3 className="font-medium text-blue-800 mb-4">Payment Document</h3>
           <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center bg-[#F9F9F9] hover:border-gray-400 transition-colors duration-200 cursor-pointer w-[80%] h-32 flex flex-col items-center justify-center">
             <input
@@ -2276,7 +2290,7 @@ const handleSendAllApprovals = async () => {
 
         
         {/* Left side buttons (now on right too) */}
-   {!(hasApprovedPayment && !dispatchOrderCreated) && (
+   {(!dispatchOrderCreated) && (
     <div className="flex flex-col gap-2">
       <button
         onClick={handleSendAllApprovals}

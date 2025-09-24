@@ -87,8 +87,8 @@ const SAP_BASE_URL = process.env.SAP_API ;
       'Cookie': cookies.replace("path=/", ""),
       'Accept': 'application/json'
     };
-    // let products:any=await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE,{method:"GET"});
-    
+     //let products:any=await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE,{method:"GET"});
+    //console.log(products)
     let products=null;
    
     let items=payload.to_Item.map((v)=>{
