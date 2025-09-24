@@ -149,19 +149,25 @@ export class ApprovalService {
     }
 
     const normalizedType = (approval.requestType || "").replace(/\s+/g, "_").toUpperCase();
-if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
-  const updatedProducts = [];
-  for (const product of approval.details.changedProducts) {
-    const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId);
-    updatedProducts.push({
-      ...product,
-      salesOrderItem: nextItem,
-    });
+     if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
+    const updatedProducts = [];
+    
+    for (const product of approval.details.changedProducts) {
+      // Only assign salesOrderItem if it doesn't already exist
+      if (!product.salesOrderItem) {
+        const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId, dto.orderId);
+        updatedProducts.push({
+          ...product,
+          salesOrderItem: nextItem,
+        });
+      } else {
+        // Keep the existing salesOrderItem
+        updatedProducts.push(product);
+      }
+    }
+    
+    approval.details.changedProducts = updatedProducts;
   }
-  approval.details.changedProducts = updatedProducts;
-}
-
-
     
     return this.approvalRepo.save(approval);
   }
@@ -196,24 +202,52 @@ if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
     }));
   }
 
-  private async getNextSalesOrderItem(orderSplitId: string): Promise<string> {
-  // Fetch all approvals for this split with LINE_ITEM request
-  const approvals = await this.approvalRepo.find({
-    where: { orderSplitId, requestType: "LINE_ITEM" },
+private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string): Promise<string> {
+  // Fetch all approvals for this SalesOrder (including pending ones)
+  const whereClause = salesOrderId
+    ? { orderId: salesOrderId } // Look at ALL approvals for this sales order
+    : { orderSplitId }; // Look at ALL approvals for this order split
+
+  const approvals = await this.approvalRepo.find({ where: whereClause });
+
+  // Collect all existing salesOrderItems across ALL approval types
+  const usedItems = new Set<number>();
+
+  approvals.forEach(approval => {
+    // Check for salesOrderItem in changedProducts (LINE_ITEM approvals)
+    if (approval.details?.changedProducts) {
+      approval.details.changedProducts.forEach((product: any) => {
+        if (product.salesOrderItem) {
+          const itemNumber = Number(product.salesOrderItem);
+          if (!isNaN(itemNumber)) {
+            usedItems.add(itemNumber);
+          }
+        }
+      });
+    }
+    
+    // Also check for salesOrderItem at the approval level (other approval types)
+    if (approval.details?.salesOrderItem) {
+      const itemNumber = Number(approval.details.salesOrderItem);
+      if (!isNaN(itemNumber)) {
+        usedItems.add(itemNumber);
+      }
+    }
   });
 
-  // Collect all existing salesOrderItems
-  const allItems = approvals
-    .flatMap(a => a.details?.changedProducts || [])
-    .map((p: any) => Number(p.salesOrderItem || 0))
-    .filter(n => !isNaN(n));
+  // Start from 10 and increment by 10 until we find an available slot
+  let next = 20;
+  while (usedItems.has(next)) {
+    next += 10;
+  }
 
-  // If no items exist → start with 10
-  const max = allItems.length > 0 ? Math.max(...allItems) : 0;
-  const next = max + 10;
+  const nextSalesOrderItem = String(next).padStart(6, "0");
 
-  // Return padded 6-digit string
-  return String(next).padStart(6, "0");
+  this.logger.log(
+    `[getNextSalesOrderItem] salesOrderId: ${salesOrderId}, usedItems: ${Array.from(usedItems).sort((a, b) => a - b)}, nextSalesOrderItem: ${nextSalesOrderItem}`
+  );
+
+  return nextSalesOrderItem;
 }
 
 
@@ -262,9 +296,6 @@ if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
            }else{
              updateSoDetailsR2R3(orderId, ' ');
            }
-
-
-
             console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
             const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
             console.log('SAP Update Response:', sapResponse);
@@ -315,7 +346,7 @@ if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
     console.warn('Failed to fetch material prices, using dummy', err);
     pricingData = null;
   }
-
+console.log('pricingData',pricingData);
   for (const product of products) {
     // Prepare pricing element
     const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
@@ -343,7 +374,7 @@ if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
     await addLineItemsSoNumber({
       soNumber: approval.orderId,
       salesOrderItem: product.salesOrderItem,
-      material: product.material,
+      material: product.materialCode,
       requestedQuantity: product.newQuantity,
       shipFrom: product.shipFrom || "1015",
       pricingElements,
@@ -504,7 +535,6 @@ if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
         salesPerson: order?.salesPerson || null,
       };
     });
-    console.log('formattedApprovals',formattedApprovals);
     return { approvals: formattedApprovals, count };
   }
 

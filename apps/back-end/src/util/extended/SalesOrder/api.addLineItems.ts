@@ -23,19 +23,20 @@ export async function addLineItemsSoNumber({
 
   const reqBody: any = {
     SalesOrder: soNumber,
+    SalesOrderItem:salesOrderItem,
     Material: material,
     RequestedQuantity: String(requestedQuantity),
     RequestedQuantityUnit: "EA",
-    ProductionPlant: "1015",
+    ProductionPlant: "1001",
     to_PricingElement: pricingElements || [
       { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
       { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
     ],
   };
-
   const username = process.env.SAP_API_USERNAME;
   const password = process.env.SAP_API_PASSWORD;
   if (!username || !password) throw new Error("SAP credentials not configured");
+  console.log('req body',reqBody);
 
   const headers = new Headers({
     Authorization: `Basic ${btoa(`${username}:${password}`)}`,
