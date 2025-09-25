@@ -28,6 +28,7 @@ interface Product {
   reason?: string;
   isNew?: boolean;
   isRemoved?: boolean;
+ 
 }
 
 interface SubOrderData {
@@ -985,6 +986,7 @@ const handleSendAllApprovals = async () => {
                 pricePerWp: newPrice,
                 total: product.quantity * newPrice,
                 reason,
+                salesOrderItem: "000010",
               },
             ],
           },
@@ -1031,6 +1033,7 @@ const handleSendAllApprovals = async () => {
                   pricePerWp: editedPrice,
                   total: product.newQuantity * editedPrice,
                   reason,
+                  salesOrderItem: product.salesOrderItem,
                 },
               ],
             },

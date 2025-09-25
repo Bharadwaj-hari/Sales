@@ -83,19 +83,22 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
       console.error("Failed to add activity comment:", err);
     }
   };
+   console.log('pricechange approval',selectedApproval);
 
   const handleApprove = async () => {
   setIsApproving(true);
 
   if (!selectedApproval) return;
 
+ 
   const salesOrder = selectedApproval.orderId;
   const plant = selectedApproval?.details?.delivery?.shipFrom || "1001";
 
+
   // Loop over changed products and build payloads
   const payloads = selectedApproval.details.changedProducts.map((p, index) => {
-    const salesOrderItem = String((index + 1) * 10).padStart(6, "0"); // "000010", "000020", etc.
-
+   const salesOrderItem =p.salesOrderItem ;
+   console.log('salesOrderItem',salesOrderItem);
     return {
       SalesOrder: salesOrder,
       SalesOrderItem: salesOrderItem,

@@ -57,9 +57,12 @@ export async function addLineItemsSoNumber({
   const text = await response.text();
   if (!response.ok) throw new Error(`SAP error: ${text}`);
 
-  try {
-    return text ? JSON.parse(text) : null;
-  } catch {
-    return text;
+   try {
+    const data = text ? JSON.parse(text) : null;
+    console.log('[SAP] Parsed response:', data);
+    return { success: true, data };
+  } catch (err) {
+    console.warn('[SAP] Response is not valid JSON, returning raw text');
+    return { success: true, data: text };
   }
 }
