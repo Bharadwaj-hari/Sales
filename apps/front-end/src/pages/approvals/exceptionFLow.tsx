@@ -57,7 +57,7 @@ const ExceptionFlow: React.FC = () => {
       setStatus(status==="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED");
         await addActivityComment(
         "Exception approval Approved",
-        `Approval ${approvalId} approved for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
+        `Exceptional Approval ${approvalId} approved for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
       );
       
     }
