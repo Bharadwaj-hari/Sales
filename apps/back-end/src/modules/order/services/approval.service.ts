@@ -13,6 +13,7 @@ import { readFile } from 'fs/promises';
 import { dummy } from './priceData';
 import { getLedgerBalance } from 'src/util/extended/SalesOrder/api.getLedgerbalance';
 import { API_ROUTES } from '../../../util/extended/api.constant';
+import { fetchPricingElements, updatePriceElement } from '../../../util/extended/SalesOrder/api.priceChange';
 
 interface PriceDataItem {
   Material: string;
@@ -380,50 +381,61 @@ console.log('pricingData',pricingData);
       pricingElements,
     });
   }
-
+  approval.details = {
+    ...approval.details,
+    changedProducts: products,
+  };
+  approval.status = status; // <-- Important!
   await this.approvalRepo.save(approval);
+
+  console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
 },
 
 
+PRICE_CHANGE: async () => {
+  const products = approval.details.changedProducts || [];
+  console.log('Handling PRICE_CHANGE approval. Products:', products);
 
-          PRICE_CHANGE: async () => {
-            const products = approval.details.changedProducts || [];
-            console.log('Handling PRICE_CHANGE approval. Products:', products);
+  for (const product of products) {
+    try {
+      // 1️⃣ Get pricing elements for this SO + item
+      const elements = await fetchPricingElements({
+        soNumber: approval.orderId,
+        salesOrderItem: product.salesOrderItem,
+      });
 
-            // Iterate all changed products in the approval
-            for (const product of products) {
-              // if (!product.salesOrderItem) {
-              //   console.warn(`Skipping product ${product.materialCode} because salesOrderItem is missing`);
-              //   continue;
-              // }
+      // 2️⃣ Find the ZMDR (or whichever condition type you want to change)
+      const target = elements.find((e) => e.type === "ZMDR");
+      if (!target) {
+        console.warn(`No ZMDR element found for item ${product.salesOrderItem}`);
+        continue;
+      }
 
-              // Build SAP payload
-              const sapPayload = {
-                SalesOrder: '10014990',
-                SalesOrderItem: '10',
-                PricePerWp: `${product.pricePerWp}`, // or whatever SAP expects
-                Quantity: `${product.newQuantity}`,
-              };
+      // 3️⃣ Build patch using your service
+      await updatePriceElement({
+        soNumber: approval.orderId,
+        salesOrderItem: product.salesOrderItem,
+        step: target.step!,
+        counter: target.counter!,
+        newRate:  String(product.pricePerWp),   // frontend passes this
+        newQuantity: '1', // frontend passes this
+      });
 
-              console.log('Sending PRICE CHANGE to SAP:', sapPayload);
+      console.log(
+        `✅ Price updated for item ${product.salesOrderItem}, Rate: ${product.pricePerWp}, Qty: ${product.newQuantity}`
+      );
+    } catch (err) {
+      console.error(`❌ Failed updating price for item ${product.salesOrderItem}`, err);
+      throw new InternalServerErrorException('Failed to update SAP for price change');
+    }
+  }
 
-              try {
-                // Send to SAP
-                const sapResponse = await SapLineItemEdit(sapPayload);
-                console.log('SAP Response:', sapResponse);
-                
-              } catch (err) {
-                console.error('Error sending PRICE CHANGE to SAP:', err);
-                throw new InternalServerErrorException('Failed to update SAP for price change');
-              }
-            }
-
-            // Save updated approval with updated oldPricePerWp
-            approval.details.changedProducts = products;
-            await this.approvalRepo.save(approval);
-            console.log('Updated approval after PRICE_CHANGE:', approval);
-          },
-
+  // Save updated approval
+  approval.details.changedProducts = products;
+   approval.status = status; 
+  await this.approvalRepo.save(approval);
+  console.log('Updated approval after PRICE_CHANGE:', approval);
+},
 
           EXCEPTION: async () => {
             
