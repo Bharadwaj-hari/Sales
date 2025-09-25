@@ -59,8 +59,8 @@ export class AuthController {
   async callback(@Req() req, @Res() res: Response) {
     try {
       let user = req.user;
-     
-      
+
+
       // if (!user || !user.email) {
       //   return res.redirect('http://localhost:4200/login?error=oauth_failed');
       // }
@@ -72,26 +72,26 @@ export class AuthController {
        let data=await this.userService.findUserByEmail(user.user.email);
        console.log("db",data)
        if(data==null){
-        res.redirect(
-         process.env.FRONT_END_URL + `?`+`user=${null}&`   
+        return res.redirect(302,
+         process.env.FRONT_END_URL + `?`+`user=${null}&`
            );
-           return ;
+
        }
       // Redirect to frontend with tokens
-      
+
 
       const userData = encodeURIComponent(JSON.stringify(data));
 
-      
-      res.redirect(
+
+      return res.redirect(302,
          process.env.FRONT_END_URL + `?`+`user=${userData}&` +
           `access_token=${encodeURIComponent(result.access_token)}&` +
           `refresh_token=${encodeURIComponent(result.refresh_token)}`,
       );
-      return ;
+
     } catch (error) {
       // console.error('OAuth callback error:', error);
-      res.redirect(process.env.FRONT_END_URL+'?error=oauth_failed');
+      return res.redirect(process.env.FRONT_END_URL+'?error=oauth_failed');
     }
   }
 
