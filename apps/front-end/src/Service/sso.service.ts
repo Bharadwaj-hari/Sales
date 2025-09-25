@@ -1,5 +1,5 @@
-import { AUTH_API_ENDPOINTS } from "config/api.config";
-import { API_BASE_URL } from "config/url.config";
+import { AUTH_API_ENDPOINTS } from "../config/api.config";
+import { API_BASE_URL } from "../config/url.config";
 
 // ---------------- SSO (OAuth2 / Azure AD) ----------------
 export const loginWithSSO = () => {
