@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { LoginDto } from './dto/login-validate.dto';
 import { AuthService } from './auth.service';
 import { otpDto } from './dto/otp.dto';
@@ -6,73 +14,96 @@ import { Public } from 'metadata.decorator';
 import { AuthGuard } from '@nestjs/passport';
 import { JwtService } from '@nestjs/jwt';
 import { Response } from 'express';
+import { UserService } from 'src/modules/user/user.service';
+import { ConfigService } from '@nestjs/config';
 
 @Public()
 @Controller('auth')
 export class AuthController {
   constructor(
     private authService: AuthService,
-    private readonly jwtService: JwtService
-  ) { }
+    private readonly jwtService: JwtService,
+     private readonly userService: UserService,
+     private readonly configService: ConfigService,
+  ) {}
 
-  @Post("login/otp")
+  // ---------------- OTP login ----------------
+  @Post('login/otp')
   async loginWithOtp(@Body() LoginDto: LoginDto) {
     const { email, otp } = LoginDto;
-    let result = await this.authService.loginWithOtp(email, otp)
-    return { "success": true, ...result }
+    const result = await this.authService.loginWithOtp(email, otp);
+    return { success: true, ...result };
   }
 
   @Post('otp')
   async sendOtp(@Body() otpDto: otpDto) {
-    const { email } = otpDto
-    const status = await this.authService.sendOtpForLoginDistributor(email)
-    return status
+    const { email } = otpDto;
+    return await this.authService.sendOtpForLoginDistributor(email);
   }
 
   @Post('refresh')
   async refresh(@Body() refreshDto: { refresh_token: string }) {
     const { refresh_token } = refreshDto;
-    return await this.authService.refreshToken(refresh_token)
+    return await this.authService.refreshToken(refresh_token);
   }
 
-  @Get('saml/login')
-  @UseGuards(AuthGuard('saml'))
+  // ---------------- OAuth login ----------------
+  @Get('oauth/login')
+  @UseGuards(AuthGuard('azure-oauth'))
   login() {
-    // This will automatically redirect to Azure AD
+    // 🔹 This will redirect the user to Microsoft login
   }
 
-  
-@Post('saml/callback')
-@UseGuards(AuthGuard('saml'))
-async callback(@Req() req, @Res() res: Response) {
-  try {
-    const user = req.user;
+  @Get('oauth/callback')
+  @UseGuards(AuthGuard('azure-oauth'))
+  async callback(@Req() req, @Res() res: Response) {
+    try {
+      let user = req.user;
+     
+      
+      // if (!user || !user.email) {
+      //   return res.redirect('http://localhost:4200/login?error=oauth_failed');
+      // }
 
-    if (!user || !user.email) {
-      return res.redirect('http://localhost:4200/login?error=saml_failed');
+      // 🔹 Call AuthService to generate consistent JWTs
+
+      console.log("controller",user);
+      const result= {access_token:user.access_token,refresh_token:user.refresh_token};
+       let data=await this.userService.findUserByEmail(user.user.email);
+       console.log("db",data)
+       if(data==null){
+        res.redirect(
+         process.env.FRONT_END_URL + `?`+`user=${null}&`   
+           );
+           return ;
+       }
+      // Redirect to frontend with tokens
+      
+
+      const userData = encodeURIComponent(JSON.stringify(data));
+
+      
+      res.redirect(
+         process.env.FRONT_END_URL + `?`+`user=${userData}&` +
+          `access_token=${encodeURIComponent(result.access_token)}&` +
+          `refresh_token=${encodeURIComponent(result.refresh_token)}`,
+      );
+      return ;
+    } catch (error) {
+      // console.error('OAuth callback error:', error);
+      res.redirect(process.env.FRONT_END_URL+'?error=oauth_failed');
     }
-
-    // 🔹 Call AuthService to generate consistent JWTs
-    const result = await this.authService.loginWithSSO(user);
-
-    // Redirect to frontend with tokens
-    res.redirect(
-      `http://localhost:4200/sso/callback?` +
-      `access_token=${encodeURIComponent(result.access_token)}&` +
-      `refresh_token=${encodeURIComponent(result.refresh_token)}`
-    );
-
-  } catch (error) {
-    console.error('SAML callback error:', error);
-    res.redirect('http://localhost:4200/login?error=saml_error');
   }
-}
 
-
-  // Optional: Logout endpoint
-  @Get('saml/logout')
+  // ---------------- Optional logout ----------------
+  @Get('oauth/logout')
   async logout(@Req() req, @Res() res: Response) {
-    // You can implement SAML logout if needed
-    res.redirect('http://localhost:4200/login');
+    // You can implement Azure AD logout here if you want
+
+    console.log(req);
+    res.redirect(`https://login.microsoftonline.com/${this.configService.get<string>(
+        'AZURE_TENANT_ID',
+      )}/oauth2/v2.0/logout`);
   }
+
 }
