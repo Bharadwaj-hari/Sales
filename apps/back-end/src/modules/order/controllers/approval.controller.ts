@@ -1,5 +1,5 @@
 // src/modules/approval/approval.controller.ts
-import { Controller, Post, Body, Get, Param, Put } from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, Put,Req } from '@nestjs/common';
 import { ApprovalService, PriceResponse } from '../services/approval.service';
 import { CreateApprovalDto } from '../dto/create-approval-dto';
 import { Public } from 'metadata.decorator';
@@ -59,4 +59,39 @@ export class ApprovalController {
     return this.approvalService.getApprovalById(Number(requestId));
   }
 
+@Put('line-item/:soNumber/:salesOrderItem')
+async updateLineItemQuantity(
+  @Param('soNumber') soNumber: string,
+  @Param('salesOrderItem') salesOrderItem: string,
+  @Body() body: { newQuantity?: string; orderSplitId?: string }, // mark optional
+  @Req() req: any
+) {
+  console.log('Incoming body:', body); // ✅ log payload
+  console.log('soNumber:', soNumber, 'salesOrderItem:', salesOrderItem);
+
+  const requestedBy = req.user?.id || 'system';
+
+  if (!body || !body.newQuantity) {
+    throw new Error('newQuantity is required in the request body');
+  }
+
+  if (!body.orderSplitId) {
+    throw new Error('orderSplitId is required in the request body');
+  }
+
+  const newQuantityStr = body.newQuantity.toString(); // safe now
+
+  return this.approvalService.updateLineItemQuantity(
+    soNumber,
+    salesOrderItem,
+    {
+      newQuantity: newQuantityStr,
+      orderSplitId: body.orderSplitId,
+      requestedBy
+    }
+  );
 }
+
+
+}
+

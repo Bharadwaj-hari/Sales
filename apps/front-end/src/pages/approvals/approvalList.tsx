@@ -33,25 +33,29 @@ const ApprovalsTable: React.FC = () => {
     }
   };
 
-  const handleRowClick = (row: any) => {
-    let typeRoute = 'payment';
-    if(row.requestType?.toLowerCase().includes('delivery_edit')){
-      typeRoute = 'delivery-change';
-    }else
-    if (row.requestType?.toLowerCase().includes('line item') || 
-        row.requestType?.toLowerCase().includes('edit')) {
-      typeRoute = 'line-item';
-      } else if (row.requestType?.toLowerCase().includes('price') || 
-              row.requestType?.toLowerCase().includes('change')) {
-      typeRoute = 'price-change';
-    }
-    else if(row.requestType?.toLowerCase().includes('exception')){
-      typeRoute = 'exception';
-    } 
+const handleRowClick = (row: any) => {
+  let typeRoute = 'payment';
 
-    
-    navigate(`/approvals/${typeRoute}/${row.id}`);
-  };
+  if (row.requestType?.toLowerCase().includes('delivery_edit')) {
+    typeRoute = 'delivery-change';
+
+  } else if (row.requestType?.toLowerCase().includes('line item update')) {
+    typeRoute = 'line-item-update';   // 👈 check this first
+
+  } else if (row.requestType?.toLowerCase().includes('line item') || 
+             row.requestType?.toLowerCase().includes('edit')) {
+    typeRoute = 'line-item';
+
+  } else if (row.requestType?.toLowerCase().includes('price') || 
+             row.requestType?.toLowerCase().includes('change')) {
+    typeRoute = 'price-change';
+
+  } else if (row.requestType?.toLowerCase().includes('exception')) {
+    typeRoute = 'exception';
+  }
+
+  navigate(`/approvals/${typeRoute}/${row.id}`);
+};
 
   const columns = [
    /* {

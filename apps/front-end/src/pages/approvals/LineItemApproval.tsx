@@ -1,9 +1,10 @@
 // LineItemApproval.tsx
 import React, { useState,  useEffect } from 'react';
-import { useParams } from "react-router-dom";
-import { useApprovalStore } from "../../store/approval.store";
+import { useParams , useLocation} from "react-router-dom";
+import { useApprovalStore ,updateLineItem} from "../../store/approval.store";
 import { useActivityStore } from "../../store/activity.store";
 import { useAuthStore } from "../../store/auth.store";
+
 
 interface LineItemApprovalProps {
   approvalId: string;
@@ -61,6 +62,8 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   console.log('approvalId' ,approvalId);
   const { activities, fetchActivities, addActivity } = useActivityStore();
    const user = useAuthStore((state) => state.user);
+   const location = useLocation();
+const isUpdate = location.pathname.includes("line-item-update");
   
 
   const { selectedApproval, fetchApprovalById,updateStatus } = useApprovalStore();
@@ -85,7 +88,7 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
     }
   };
 
-const handleApprove = async () => {
+/*const handleApprove = async () => {
   setIsApproving(true);
 
   if (!selectedApproval) return;
@@ -129,6 +132,77 @@ const handleApprove = async () => {
     setApproved(true);
   } catch (err) {
     console.error("Approval update failed:", err);
+  } finally {
+    setIsApproving(false);
+  }
+};*/
+
+const handleApprove = async () => {
+  if (!selectedApproval) return;
+
+  setIsApproving(true);
+
+  try {
+    const salesOrder = selectedApproval.orderId;
+    const orderSplitId = selectedApproval.orderSplitId;
+    const plant = selectedApproval?.details?.delivery?.shipFrom || "1001";
+    
+
+    if (isUpdate) {
+      // ✅ Update quantity using store function
+      for (const p of selectedApproval.details.changedProducts) {
+        const salesOrderItem = p.salesOrderItem ?? "000010"; // fallback if null or undefined
+
+
+        console.log({
+  salesOrder,
+  salesOrderItem: salesOrderItem,
+  newQuantity: Number(p.newQuantity),
+  orderSplitId,
+  materialCode: p.materialCode,
+  reason: p.reason || "Quantity update"
+});
+
+        await useApprovalStore.getState().updateLineItem(
+          salesOrder,
+          p.salesOrderItem || "000010", // fallback if missing
+          Number(p.newQuantity),
+          orderSplitId,
+          p.materialCode,
+          p.reason || "Quantity update"
+        );
+      }
+    } else {
+      // ✅ Adding a new line item (send approval request)
+      const payloads = selectedApproval.details.changedProducts.map((p, index) => ({
+        SalesOrder: salesOrder,
+        Material: p.materialCode,
+        RequestedQuantity: String(p.newQuantity || 0),
+        RequestedQuantityUnit: "EA",
+        ProductionPlant: plant,
+      }));
+
+      for (const payload of payloads) {
+        await useApprovalStore.getState().updateStatus(
+          Number(approvalId), // approval ID
+          "APPROVED",
+          payload,
+          salesOrder
+        );
+      }
+    }
+
+    // ✅ Add activity log
+    await addActivityComment(
+      "Line Item Approved",
+      `Line Item ${approvalId} approved for sales order ${salesOrder}`
+    );
+
+    setStatus("Approved");
+    setApproved(true);
+
+  } catch (err) {
+    console.error("Approval failed:", err);
   } finally {
     setIsApproving(false);
   }
@@ -223,7 +297,7 @@ function formatDate(dateString?: string) {
           <span className="text-sm font-medium">Back</span>
         </button>
 
-        <h1 className="text-[19px] font-bold text-[#202020]">Line Item Approval</h1>
+        <h1 className="text-[19px] font-bold text-[#202020]">{isUpdate ? "Line Item Update Approval" : "Line Item Approval"}</h1>
       </div>
 
       {/* Main Content */}

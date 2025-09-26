@@ -100,7 +100,7 @@ async sendApprovalRequest(payload: {
     details: any;
   }) {
     const res = await api.post(APPROVAL_API_ENDPOINTS.CREATE_APPROVAL, payload);
-    return res.data;
+    return res?.data;
   },
 
  // approval.service.ts
@@ -128,7 +128,23 @@ async getLedgerBalance(soldToPartyId: string): Promise<any> {
     console.error("❌ Error fetching ledger balance", error);
     throw error;
   }
+},
+
+// src/services/approvalService.ts
+async updateLineItemQuantity(
+  soNumber: string,
+  salesOrderItem: string,
+  payload: { newQuantity: string; orderSplitId: string }
+  
+): Promise<any> {
+  console.log('update payload',payload);
+  const res = await api.put<{ success: boolean; data: any }>(
+    `${APPROVAL_API_ENDPOINTS.UPDATE_LINE_ITEM(soNumber, salesOrderItem)}`,
+    payload
+  );
+  return res;
 }
+
 
 };
 

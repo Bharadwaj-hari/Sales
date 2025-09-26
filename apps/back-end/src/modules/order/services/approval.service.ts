@@ -14,6 +14,8 @@ import { dummy } from './priceData';
 import { getLedgerBalance } from 'src/util/extended/SalesOrder/api.getLedgerbalance';
 import { API_ROUTES } from '../../../util/extended/api.constant';
 import { fetchPricingElements, updatePriceElement } from '../../../util/extended/SalesOrder/api.priceChange';
+import { EditLineItems} from 'src/util/extended/SalesOrder/api.lineitemEdit';
+import { Raw } from 'typeorm';
 
 interface PriceDataItem {
   Material: string;
@@ -302,38 +304,6 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
             console.log('SAP Update Response:', sapResponse);
           },
 
-         /* LINE_ITEM: async () => {
-            const products = approval.details.changedProducts || [];
-            console.log('Handling LINE_ITEM approval. Products:', products);
-                  
-            const updatedProducts = [];
-            
-            for (let index = 0; index < products.length; index++) {
-              const product = products[index];
-              const salesOrderItem = String((index + 1) * 10).padStart(6, "0");
-
-              const enrichedProduct = {
-                ...product,
-                salesOrderItem,
-              };
-              updatedProducts.push(enrichedProduct);
-
-              // ✅ Call without SalesOrderItem since API type doesn't allow it
-              await addLineItemsSoNumber({
-                soNumber: approval.orderId,
-                material: product.material,
-                requestedQuantity: product.newQuantity,
-                shipFrom: product.shipFrom || "1001",
-              });
-            }
-
-            approval.details = {
-              ...approval.details,
-              changedProducts: updatedProducts,
-            };
-            await this.approvalRepo.save(approval);
-          },*/
-
     LINE_ITEM: async () => {
   const products = approval.details.changedProducts || [];
   console.log('Handling LINE_ITEM approval. Products:', products);
@@ -509,6 +479,7 @@ PRICE_CHANGE: async () => {
       APPROVED: 'Approved',
       REJECTED: 'Declined',
       Pending: 'Pending',
+      SENT_TO_SAP: 'Approved',
     };
 
     const formattedApprovals = approvals.map((approval) => {
@@ -628,6 +599,170 @@ PRICE_CHANGE: async () => {
     };
   }
 
+  // In approval.service.ts - add this method to the ApprovalService class
+
+/*async updateLineItemQuantity(
+  soNumber: string,
+  salesOrderItem: string, // optional
+  newQuantity: number,
+  requestedBy: string,
+  orderSplitId: string
+): Promise<any> {
+  try {
+    // 1️⃣ Generate salesOrderItem if not provided
+    if (!salesOrderItem) {
+      salesOrderItem = await this.getNextSalesOrderItem(orderSplitId, soNumber);
+    }
+
+    // 2️⃣ Check if a LINE_ITEM approval already exists for this salesOrderItem
+const existingApproval = await this.approvalRepo.findOne({
+  where: {
+    orderSplitId,
+    requestType: 'LINE_ITEM',
+    
+  }
+});
+
+    if (existingApproval) {
+      this.logger.log(
+        `LINE_ITEM approval already exists for salesOrderItem=${salesOrderItem}, skipping DB creation`
+      );
+
+      // ✅ Directly send to SAP since approval exists
+      const sapPayload = {
+        SalesOrder: soNumber,
+        SalesOrderItem: salesOrderItem,
+        RequestedQuantity: newQuantity
+      };
+      const sapResponse = await EditLineItems(sapPayload);
+      this.logger.log(`SAP update response: ${JSON.stringify(sapResponse)}`);
+
+      return { existingApproval, sapResponse };
+    }
+
+    // 3️⃣ Create LINE_ITEM approval in DB
+    const approval = this.approvalRepo.create({
+      orderId: soNumber,
+      orderSplitId,
+      requestType: "LINE_ITEM",
+      status: "Pending",
+      requestedBy: { id: requestedBy } as any,
+      requestedDate: new Date(),
+      details: {
+        changedProducts: [
+          {
+            salesOrderItem,
+            newQuantity,
+          },
+        ],
+      },
+    });
+
+    await this.approvalRepo.save(approval);
+    this.logger.log(`New LINE_ITEM approval created with id=${approval.requestId}`);
+
+    // 4️⃣ Send the update to SAP after DB creation
+    const sapPayload = {
+      SalesOrder: soNumber,
+      SalesOrderItem: salesOrderItem,
+      RequestedQuantity: newQuantity
+    };
+    const sapResponse = await EditLineItems(sapPayload);
+    this.logger.log(`SAP update response: ${JSON.stringify(sapResponse)}`);
+
+    return { approval, sapResponse };
+  } catch (error) {
+    this.logger.error(`Failed to update line item quantity: ${error.message}`);
+    throw new InternalServerErrorException(
+      "Failed to create LINE_ITEM approval or update SAP"
+    );
+  }
+}*/
+
+async updateLineItemQuantity(
+  soNumber: string,
+  salesOrderItem: string,
+  payload: { newQuantity: string; orderSplitId: string; requestedBy?: string }
+): Promise<any> {
+  const { newQuantity, orderSplitId, requestedBy } = payload;
+
+  if (!/^\d+$/.test(newQuantity)) {
+    throw new Error('newQuantity must be a numeric string');
+  }
+
+  try {
+    let existingApproval = null;
+
+    // ✅ Proper DB check with query builder
+    try {
+      existingApproval = await this.approvalRepo
+        .createQueryBuilder('approval')
+        .where('approval.orderSplitId = :orderSplitId', { orderSplitId })
+        .andWhere('approval.requestType = :type', { type: 'LINE_ITEM' })
+        .andWhere(`approval.details->'changedProducts' @> :product`, {
+          product: JSON.stringify([{ salesOrderItem }]),
+        })
+        .getOne();
+    } catch (err) {
+      this.logger.warn(
+        `Skipping DB check for LINE_ITEM ${salesOrderItem}: ${err.message}`
+      );
+    }
+
+    // ✅ Skip SAP if already updated
+    if (existingApproval && existingApproval.status === 'SENT_TO_SAP') {
+      this.logger.log(
+        `SAP update already done for SalesOrderItem ${salesOrderItem}, skipping...`
+      );
+      return { existingApproval };
+    }
+
+    // ✅ Build SAP payload
+    const sapPayload = {
+      SalesOrder: soNumber,
+      SalesOrderItem: salesOrderItem,
+      RequestedQuantity: newQuantity,
+    };
+
+    this.logger.log('Payload for SAP quantity update:', sapPayload);
+
+    // ✅ Call SAP
+    let sapResponse;
+    try {
+      sapResponse = await EditLineItems(sapPayload);
+
+      if (!sapResponse || typeof sapResponse !== 'object') {
+        throw new Error(`SAP response is not JSON: ${sapResponse}`);
+      }
+    } catch (err) {
+      this.logger.error(
+        `Failed to update LINE_ITEM in SAP for ${soNumber}/${salesOrderItem}: ${err.message}`
+      );
+      throw new InternalServerErrorException(
+        `SAP update failed for SalesOrder ${soNumber}, item ${salesOrderItem}`
+      );
+    }
+
+    // ✅ Update approval if exists
+    if (existingApproval) {
+      existingApproval.status = 'SENT_TO_SAP';
+      await this.approvalRepo.save(existingApproval);
+      return { existingApproval, sapResponse };
+    } else {
+      this.logger.log(
+        `LINE_ITEM approval does not exist for ${salesOrderItem}, sent payload directly to SAP`
+      );
+      return { sapResponse };
+    }
+  } catch (error) {
+    this.logger.error(
+      `Failed to update line item quantity: ${error.message}`
+    );
+    throw new InternalServerErrorException(
+      'Failed to create LINE_ITEM approval or update SAP'
+    );
+  }
+}
 
 
 

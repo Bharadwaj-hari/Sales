@@ -17,6 +17,7 @@ const ApprovalPage: React.FC = () => {
       case 'payment':
         return <PaymentApproval approvalId={id || ''} orderId={''} customer={''} orderAmount={''} paymentRefNo={''} paymentDate={''} paymentMethod={''} lcNumber={''} lcAmount={''} bgNumber={''} bgAmount={''} validFrom={''} validTo={''} />;
       case 'line-item':
+        case 'line-item-update':
         return <LineItemApproval approvalId={id || ''} orderId={''} customer={''} orderDate={''} totalValue={''} crdd={''} salesPerson={''} requestedBy={''} quantity={''} customerName={''} productCode={''} productName={''} oldQuantity={''} newQuantity={''} lcNumber={''} lcAmount={''} lcDate={''} lcExpiryDate={''} />;
       case 'price-change':
         return <PriceChangeApproval approvalId={id || ''} />;
