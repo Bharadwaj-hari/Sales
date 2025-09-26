@@ -71,6 +71,8 @@ export const APPROVAL_API_ENDPOINTS = {
   CREATE_APPROVAL: `${APPROVAL_BASE_URL}`,
   GET_PRICES:`${APPROVAL_BASE_URL}/get-price`,
   LEDGER_BALANCE: "/approvals/ledger-balance",
+UPDATE_LINE_ITEM: (soNumber: string, salesOrderItem: string) =>
+    `/approvals/line-item/${soNumber}/${salesOrderItem}`,
 };
 
 

@@ -15,6 +15,7 @@ interface ApprovalState {
   fetchApprovalById: (id: string) => Promise<void>;
   fetchPrices: (orderId: string) => Promise<void>;  
   updateStatus: (id: number, status: "APPROVED" | "REJECTED",extraPayload?:any, orderId?:any) => Promise<void>;
+  updateLineItem: (soNumber: string, salesOrderItem: string, newQuantity: number, orderSplitId: string, materialCode?: string, reason?: string) => Promise<any>;
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
 }
@@ -129,9 +130,6 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
   }
 },
 
-
-
-
   fetchApprovalById: async (id: number) => {
     set({ loading: true });
     try {
@@ -167,6 +165,68 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
   } catch (error) {
     console.error("Error fetching prices:", error);
     toast.error("Failed to fetch prices");
+  } finally {
+    set({ loading: false });
+  }
+},
+
+// src/store/approvalStore.ts (enhanced updateLineItem function)
+updateLineItem: async (
+  soNumber: string,
+  salesOrderItem: string,
+  newQuantity: number,
+  orderSplitId: string,
+  materialCode?: string,
+  reason?: string
+) => {
+  set({ loading: true });
+  try {
+    const res = await approvalService.updateLineItemQuantity(
+      soNumber,
+      salesOrderItem,
+       {
+    newQuantity: newQuantity.toString(), // SAP expects a string
+    orderSplitId
+  }
+    
+    );
+    
+
+    // after SAP update, also send approval request
+    const { selectedApproval } = get();
+    const approvalPayload = {
+      orderSplitId,
+      requestType: "LINE_ITEM",
+      requestedBy: selectedApproval?.requestedBy || "system",
+      status: "PENDING",
+      customer: selectedApproval?.customer || "",
+      orderAmount: selectedApproval?.orderAmount || "",
+      orderId: soNumber,
+      details: {
+        salesOrderItem,
+        newQuantity,
+        materialCode,
+        reason: reason || "Quantity update",
+        changedProducts: [
+          {
+            materialCode,
+            salesOrderItem,
+            oldQuantity: selectedApproval?.details?.changedProducts?.[0]?.oldQuantity || newQuantity,
+            newQuantity,
+            reason: reason || "Quantity update"
+          }
+        ]
+      },
+    };
+    console.log('update approvalPayload',approvalPayload);
+    
+    await approvalService.sendApprovalRequest(approvalPayload);
+    toast.success("Line item updated and approval created");
+    return res;
+  } catch (err) {
+    console.error("❌ Failed to update line item:", err);
+    toast.error("Failed to update line item");
+    throw err;
   } finally {
     set({ loading: false });
   }
