@@ -182,6 +182,11 @@ export default function SubOrderFullDetails() {
   const [isQuantityEditingMode, setIsQuantityEditingMode] = useState(false);
 const [editingQuantityIndex, setEditingQuantityIndex] = useState<number | null>(null);
 const [quantityChanged, setQuantityChanged] = useState(false);
+const [editedApprovalQuantities, setEditedApprovalQuantities] = useState<{ [key: string]: number }>({});
+const [approvalQtyReasons, setApprovalQtyReasons] = useState<{ [key: string]: string }>({});
+const [localApprovals, setLocalApprovals] = useState(approvals ?? []);
+
+
 
   const navigate = useNavigate();
   const navigateToBom = (material_id: string) => {
@@ -1309,7 +1314,7 @@ const handleSendAllApprovals = async () => {
   }
 
   // 1️⃣ Validate total quantity if editing
-  if (editData) {
+  /*if (editData) {
     const activeProducts = editData.subOrder.products.filter(p => !p.isRemoved);
     const currentTotalQuantity = activeProducts.reduce((sum, product) => sum + product.quantity, 0);
 
@@ -1319,7 +1324,10 @@ const handleSendAllApprovals = async () => {
       );
       return;
     }
-  }
+  }*/
+
+   
+
 
   const approvalsToSend: any[] = [];
   console.log("=== Starting Approval Detection ===");
@@ -1454,6 +1462,53 @@ const handleSendAllApprovals = async () => {
       },
     });
   }
+
+  // 🔄 Approval section quantity changes
+approvals
+  .filter(a => (a.requestType === "LINE ITEM" || a.requestType === "PRICE CHANGE") && a.orderSplitId === splitId)
+  .forEach((approval, approvalIndex) => {
+    approval.details.changedProducts?.forEach((product, productIndex) => {
+      const key = `${approvalIndex}-${productIndex}`;
+      const editedQuantity = editedApprovalQuantities[key];
+      const reason = approvalQtyReasons[key];
+
+      if (editedQuantity !== undefined && editedQuantity !== product.newQuantity && reason) {
+        approvalsToSend.push({
+          orderSplitId,
+          requestType: "LINE ITEM UPDATE",
+          requestedBy: user.id,
+          status: "Pending",
+          customer: subOrderData.subOrder.customer,
+          orderAmount: subOrderData.subOrder.totalValue.toString(),
+          orderId: subOrderData.subOrder.id,
+          details: {
+            soNumber: subOrderData.subOrder.id,
+            customer: subOrderData.subOrder.customer,
+            orderDate: subOrderData.subOrder.orderDate,
+            totalValue: subOrderData.subOrder.totalValue,
+            opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+            salesPerson: selectedOrder.salesPerson || "N/A",
+            crdd: subOrderData.subOrder.requestedDeliveryDate,
+            quantity: editedQuantity,
+            changedProducts: [
+              {
+                materialCode: product.materialCode,
+                materialDescription: product.materialDescription,
+                wattPeak: product.wattPeak,
+                oldQuantity: product.oldQuantity,
+                newQuantity: editedQuantity,
+                oldPricePerWp: product.pricePerWp,
+                pricePerWp: product.pricePerWp,
+                total: editedQuantity * product.pricePerWp,
+                reason: reason,
+                salesOrderItem: product.salesOrderItem,
+              },
+            ],
+          },
+        });
+      }
+    });
+  });
 
   // 6️⃣ Payment approvals
   if (isNonEmptyObject(editExtractedData)) {
@@ -1980,6 +2035,52 @@ const handleQuantityChange = (index: number, newQuantity: number) => {
   });
 };
 
+const handleApprovalQuantityChange = (
+  approvalIndex: number,
+  productIndex: number,
+  newQuantity: number
+) => {
+  setEditedApprovalQuantities(prev => ({
+    ...prev,
+    [`${approvalIndex}-${productIndex}`]: newQuantity
+  }));
+};
+
+const handleApprovalQtyReasonChange = (
+  approvalIndex: number,
+  productIndex: number,
+  reason: string
+) => {
+  setApprovalQtyReasons(prev => ({
+    ...prev,
+    [`${approvalIndex}-${productIndex}`]: reason
+  }));
+};
+
+useEffect(() => {
+  setLocalApprovals(approvals);
+}, [approvals]);
+
+
+
+const handleApprovalsReasonChange = (
+  approvalIndex: number,
+  productIndex: number,
+  reason: string
+) => {
+  setLocalApprovals((prev) => {
+    const updated = [...prev];
+    const approval = { ...updated[approvalIndex] };
+    const changedProducts = [...approval.details.changedProducts];
+    const product = { ...changedProducts[productIndex], reason };
+
+    changedProducts[productIndex] = product;
+    approval.details = { ...approval.details, changedProducts };
+    updated[approvalIndex] = approval;
+    return updated;
+  });
+};
+
   if (isLoading) {
     return <div className="p-6">Loading suborder details...</div>;
   }
@@ -2433,15 +2534,60 @@ const handleQuantityChange = (index: number, newQuantity: number) => {
                             <div className="text-gray-500">Watt Peak</div>
                             <div>{p.wattPeak}</div>
                           </div>
-                          <div>
-                            <div className="text-gray-500">Quantity</div>
-                            <div>{p.newQuantity}</div>
-                          </div>
+                        <div>
+  <div className="text-gray-500">Quantity</div>
+  
+  {isEditing ? (
+    <div className="space-y-2">
+      <div className="mb-1">
+        <span className="text-gray-600 text-sm">Old Quantity:</span>{" "}
+        <span className="font-medium">{p.oldQuantity}</span>
+      </div>
+      <input
+        type="number"
+        value={editedApprovalQuantities[`${approvalIndex}-${productIndex}`] ?? p.newQuantity}
+        onChange={(e) =>
+          handleApprovalQuantityChange(
+            approvalIndex,
+            productIndex,
+            Number(e.target.value)
+          )
+        }
+        placeholder="New Quantity"
+        className="border rounded p-1 w-full"
+      />
+      <input
+        type="text"
+        value={approvalQtyReasons[`${approvalIndex}-${productIndex}`] ?? ""}
+        onChange={(e) =>
+          handleApprovalQtyReasonChange(
+            approvalIndex,
+            productIndex,
+            e.target.value
+          )
+        }
+        placeholder="Reason for quantity change"
+        className="border rounded p-1 w-full text-xs"
+      />
+    </div>
+  ) : (
+    <div>
+      <div className="mb-1">
+        <span className="text-gray-600 text-sm">Old Quantity:</span>{" "}
+        <span className="font-medium">{p.oldQuantity}</span>
+      </div>
+      <div className="mb-1">
+        <span className="text-gray-600 text-sm">New Quantity:</span>{" "}
+        <span className="font-medium text-green-600">{p.newQuantity}</span>
+      </div>
+    </div>
+  )}
+</div>
 
                           <div>
                             <div className="text-gray-500">Price Per Wp</div>
 
-                            {/* Show old/new prices only if price change exists */}
+                         
                             {hasPriceChange ? (
                               <>
                                 <div className="mb-1">
@@ -2530,6 +2676,8 @@ const handleQuantityChange = (index: number, newQuantity: number) => {
               );
             })
         )}
+
+ 
 
 
 

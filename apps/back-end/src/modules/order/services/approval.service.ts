@@ -304,108 +304,106 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
             console.log('SAP Update Response:', sapResponse);
           },
 
-    LINE_ITEM: async () => {
-  const products = approval.details.changedProducts || [];
-  console.log('Handling LINE_ITEM approval. Products:', products);
+          LINE_ITEM: async () => {
+        const products = approval.details.changedProducts || [];
+        console.log('Handling LINE_ITEM approval. Products:', products);
 
-  // Fetch pricing info from API (optional, fallback to dummy if fails)
-  let pricingData: any[] = [];
-  try {
-    const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
-    pricingData = await apiRes.json();
-  } catch (err) {
-    console.warn('Failed to fetch material prices, using dummy', err);
-    pricingData = null;
-  }
-console.log('pricingData',pricingData);
-  for (const product of products) {
-    // Prepare pricing element
-    const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
-    const pricingElements = matchedProduct
-      ? [
-          {
-            ConditionType: matchedProduct.Condition_Type || "ZEWP",
-            ConditionRateValue: matchedProduct.Amount || "14.00",
-            ConditionQuantity: "1",
-            ConditionQuantityUnit: "W",
+        // Fetch pricing info from API (optional, fallback to dummy if fails)
+        let pricingData: any[] = [];
+        try {
+          const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
+          pricingData = await apiRes.json();
+        } catch (err) {
+          console.warn('Failed to fetch material prices, using dummy', err);
+          pricingData = null;
+        }
+      console.log('pricingData',pricingData);
+        for (const product of products) {
+          // Prepare pricing element
+          const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
+          const pricingElements = matchedProduct
+            ? [
+                {
+                  ConditionType: matchedProduct.Condition_Type || "ZEWP",
+                  ConditionRateValue: matchedProduct.Amount || "14.00",
+                  ConditionQuantity: "1",
+                  ConditionQuantityUnit: "W",
+                },
+                {
+                  ConditionType: "ZMDR",
+                  ConditionRateValue: product.Amount || "14.50",
+                  ConditionQuantity: "1",
+                  ConditionQuantityUnit: "W",
+                },
+              ]
+            : [
+                // Dummy fallback
+                { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+                { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+              ];
+
+          await addLineItemsSoNumber({
+            soNumber: approval.orderId,
+            salesOrderItem: product.salesOrderItem,
+            material: product.materialCode,
+            requestedQuantity: product.newQuantity,
+            shipFrom: product.shipFrom || "1015",
+            pricingElements,
+          });
+        }
+        approval.details = {
+          ...approval.details,
+          changedProducts: products,
+        };
+        approval.status = status; // <-- Important!
+        await this.approvalRepo.save(approval);
+
+        console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
           },
-          {
-            ConditionType: "ZMDR",
-            ConditionRateValue: product.Amount || "14.50",
-            ConditionQuantity: "1",
-            ConditionQuantityUnit: "W",
+          PRICE_CHANGE: async () => {
+            const products = approval.details.changedProducts || [];
+            console.log('Handling PRICE_CHANGE approval. Products:', products);
+
+            for (const product of products) {
+              try {
+                // 1️⃣ Get pricing elements for this SO + item
+                const elements = await fetchPricingElements({
+                  soNumber: approval.orderId,
+                  salesOrderItem: product.salesOrderItem,
+                });
+
+                // 2️⃣ Find the ZMDR (or whichever condition type you want to change)
+                const target = elements.find((e) => e.type === "ZMDR");
+                if (!target) {
+                  console.warn(`No ZMDR element found for item ${product.salesOrderItem}`);
+                  continue;
+                }
+
+                // 3️⃣ Build patch using your service
+                await updatePriceElement({
+                  soNumber: approval.orderId,
+                  salesOrderItem: product.salesOrderItem,
+                  step: target.step!,
+                  counter: target.counter!,
+                  newRate:  String(product.pricePerWp),   // frontend passes this
+                  newQuantity: '1', // frontend passes this
+                });
+
+                console.log(
+                  `✅ Price updated for item ${product.salesOrderItem}, Rate: ${product.pricePerWp}, Qty: ${product.newQuantity}`
+                );
+              } catch (err) {
+                console.error(`❌ Failed updating price for item ${product.salesOrderItem}`, err);
+                throw new InternalServerErrorException('Failed to update SAP for price change');
+              }
+            }
+
+            // Save updated approval
+            approval.details.changedProducts = products;
+            approval.status = status; 
+            await this.approvalRepo.save(approval);
+            console.log('Updated approval after PRICE_CHANGE:', approval);
           },
-        ]
-      : [
-          // Dummy fallback
-          { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-          { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-        ];
-
-    await addLineItemsSoNumber({
-      soNumber: approval.orderId,
-      salesOrderItem: product.salesOrderItem,
-      material: product.materialCode,
-      requestedQuantity: product.newQuantity,
-      shipFrom: product.shipFrom || "1015",
-      pricingElements,
-    });
-  }
-  approval.details = {
-    ...approval.details,
-    changedProducts: products,
-  };
-  approval.status = status; // <-- Important!
-  await this.approvalRepo.save(approval);
-
-  console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
-},
-
-
-PRICE_CHANGE: async () => {
-  const products = approval.details.changedProducts || [];
-  console.log('Handling PRICE_CHANGE approval. Products:', products);
-
-  for (const product of products) {
-    try {
-      // 1️⃣ Get pricing elements for this SO + item
-      const elements = await fetchPricingElements({
-        soNumber: approval.orderId,
-        salesOrderItem: product.salesOrderItem,
-      });
-
-      // 2️⃣ Find the ZMDR (or whichever condition type you want to change)
-      const target = elements.find((e) => e.type === "ZMDR");
-      if (!target) {
-        console.warn(`No ZMDR element found for item ${product.salesOrderItem}`);
-        continue;
-      }
-
-      // 3️⃣ Build patch using your service
-      await updatePriceElement({
-        soNumber: approval.orderId,
-        salesOrderItem: product.salesOrderItem,
-        step: target.step!,
-        counter: target.counter!,
-        newRate:  String(product.pricePerWp),   // frontend passes this
-        newQuantity: '1', // frontend passes this
-      });
-
-      console.log(
-        `✅ Price updated for item ${product.salesOrderItem}, Rate: ${product.pricePerWp}, Qty: ${product.newQuantity}`
-      );
-    } catch (err) {
-      console.error(`❌ Failed updating price for item ${product.salesOrderItem}`, err);
-      throw new InternalServerErrorException('Failed to update SAP for price change');
-    }
-  }
-
-  // Save updated approval
-  approval.details.changedProducts = products;
-   approval.status = status; 
-  await this.approvalRepo.save(approval);
-  console.log('Updated approval after PRICE_CHANGE:', approval);
-},
 
           EXCEPTION: async () => {
             
@@ -437,7 +435,8 @@ PRICE_CHANGE: async () => {
                }
 
                 await this.approvalRepo.update({ requestId }, { status: 'APPROVED'});  
-          }
+          },
+          
         };
 
         // Execute the handler if it exists
@@ -518,6 +517,7 @@ PRICE_CHANGE: async () => {
         salesPerson: order?.salesPerson || null,
       };
     });
+    console.log('formattedApprovals',formattedApprovals);
     return { approvals: formattedApprovals, count };
   }
 
@@ -679,10 +679,10 @@ const existingApproval = await this.approvalRepo.findOne({
   }
 }*/
 
-async updateLineItemQuantity(
+/*async updateLineItemQuantity(
   soNumber: string,
   salesOrderItem: string,
-  payload: { newQuantity: string; orderSplitId: string; requestedBy?: string }
+  payload: { newQuantity: string; orderSplitId: string; requestedBy?: string,approvalId?: number  }
 ): Promise<any> {
   const { newQuantity, orderSplitId, requestedBy } = payload;
 
@@ -703,6 +703,7 @@ async updateLineItemQuantity(
           product: JSON.stringify([{ salesOrderItem }]),
         })
         .getOne();
+        console.log('existingApproval',existingApproval);
     } catch (err) {
       this.logger.warn(
         `Skipping DB check for LINE_ITEM ${salesOrderItem}: ${err.message}`
@@ -763,7 +764,69 @@ async updateLineItemQuantity(
     );
   }
 }
+*/
 
+async updateLineItemQuantity(
+  soNumber: string,
+  salesOrderItem: string,
+  payload: { newQuantity: string; orderSplitId: string; requestedId?: number }
+): Promise<any> {
+  const { newQuantity, orderSplitId, requestedId } = payload;
+
+  if (!/^\d+$/.test(newQuantity)) {
+    throw new Error('newQuantity must be numeric');
+  }
+
+  console.log(`[updateLineItemQuantity] Called for SO: ${soNumber}, Item: ${salesOrderItem}, New Qty: ${newQuantity}, RequestedId: ${requestedId}`);
+
+  // 1️⃣ Find existing approval by requestId
+  let approval: Approval | null = null;
+  if (requestedId) {
+    approval = await this.approvalRepo.findOne({ where: { requestId: requestedId } });
+    if (approval) {
+      console.log(`[updateLineItemQuantity] Approval fetched by requestedId:`, {
+        requestId: approval.requestId,
+        status: approval.status,
+        requestType: approval.requestType,
+        orderSplitId: approval.orderSplitId
+      });
+    } else {
+      console.log(`[updateLineItemQuantity] No approval found for requestedId: ${requestedId}`);
+    }
+  }
+
+  // 2️⃣ Fallback (optional)
+  if (!approval) {
+    console.log(`[updateLineItemQuantity] Skipping fallback search, only using requestedId`);
+  }
+
+  // 3️⃣ Prepare SAP payload
+  const sapPayload = {
+    SalesOrder: soNumber,
+    SalesOrderItem: salesOrderItem,
+    RequestedQuantity: newQuantity
+  };
+  console.log(`[updateLineItemQuantity] Sending payload to SAP:`, sapPayload);
+
+  const sapResponse = await EditLineItems(sapPayload);
+  console.log(`[updateLineItemQuantity] SAP Response:`, sapResponse);
+
+  // 4️⃣ Update approval status in DB
+  if (approval) {
+    console.log(`[updateLineItemQuantity] Previous approval status: ${approval.status}`);
+    approval.status = 'APPROVED';
+    const savedApproval = await this.approvalRepo.save(approval);
+    console.log(`[updateLineItemQuantity] Updated approval status successfully:`, {
+      requestId: savedApproval.requestId,
+      newStatus: savedApproval.status
+    });
+    return { existingApproval: savedApproval, sapResponse };
+  }
+
+  // 5️⃣ No approval exists
+  console.log(`[updateLineItemQuantity] No approval record found, SAP updated successfully`);
+  return { message: 'SAP updated, but no approval record found', sapResponse };
+}
 
 
 }

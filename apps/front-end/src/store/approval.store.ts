@@ -15,7 +15,7 @@ interface ApprovalState {
   fetchApprovalById: (id: string) => Promise<void>;
   fetchPrices: (orderId: string) => Promise<void>;  
   updateStatus: (id: number, status: "APPROVED" | "REJECTED",extraPayload?:any, orderId?:any) => Promise<void>;
-  updateLineItem: (soNumber: string, salesOrderItem: string, newQuantity: number, orderSplitId: string, materialCode?: string, reason?: string) => Promise<any>;
+  updateLineItem: (soNumber: string, salesOrderItem: string, newQuantity: number, orderSplitId: string, materialCode?: string, reason?: string,approvalId?:number) => Promise<any>;
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
 }
@@ -177,16 +177,19 @@ updateLineItem: async (
   newQuantity: number,
   orderSplitId: string,
   materialCode?: string,
-  reason?: string
+  reason?: string,
+  approvalId?:number
 ) => {
   set({ loading: true });
   try {
     const res = await approvalService.updateLineItemQuantity(
       soNumber,
       salesOrderItem,
+      
        {
     newQuantity: newQuantity.toString(), // SAP expects a string
-    orderSplitId
+    orderSplitId,
+    approvalId,
   }
     
     );

@@ -134,7 +134,7 @@ async getLedgerBalance(soldToPartyId: string): Promise<any> {
 async updateLineItemQuantity(
   soNumber: string,
   salesOrderItem: string,
-  payload: { newQuantity: string; orderSplitId: string }
+  payload: { newQuantity: string; orderSplitId: string , approvalId?: number}
   
 ): Promise<any> {
   console.log('update payload',payload);

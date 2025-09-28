@@ -50,7 +50,7 @@ requestId: number;
   @CreateDateColumn({ type: 'timestamp' })
   requestedDate: Date;
 
-  @Column({ type: 'json', nullable: true })
+  @Column({ type: 'jsonb', nullable: true })
   details: any;
 
   @ManyToOne(() => UserEntity, { eager: true })
