@@ -216,9 +216,6 @@ async getDataPerOrder(orderId:string){
       });
 
       // let soDetails=await getSoDetails('10001710');
-
-      
-
       if(data){
         return data;
       } else{
@@ -227,10 +224,24 @@ async getDataPerOrder(orderId:string){
 }
 
 
-async getSubOrderDetailsForSo(suborderId:string)
+/*async getSubOrderDetailsForSo(suborderId:string)
 {
   return await getSoDetails(suborderId);
+}*/
+
+async getSubOrderDetailsForSo(suborderId: string) {
+  try {
+    const data = await getSoDetails(suborderId);
+
+   // console.log("SO Details Response for Suborder:", suborderId, JSON.stringify(data, null, 2));
+
+    return data;
+  } catch (error) {
+    console.error("Error fetching SO details for Suborder:", suborderId, error);
+    throw error;
+  }
 }
+
 
 
 

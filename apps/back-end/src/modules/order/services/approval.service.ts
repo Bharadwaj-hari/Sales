@@ -517,7 +517,7 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
         salesPerson: order?.salesPerson || null,
       };
     });
-    console.log('formattedApprovals',formattedApprovals);
+    //console.log('formattedApprovals',formattedApprovals);
     return { approvals: formattedApprovals, count };
   }
 
