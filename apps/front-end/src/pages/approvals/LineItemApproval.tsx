@@ -64,6 +64,7 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
    const user = useAuthStore((state) => state.user);
    const location = useLocation();
 const isUpdate = location.pathname.includes("line-item-update");
+
   
 
   const { selectedApproval, fetchApprovalById,updateStatus } = useApprovalStore();
@@ -169,7 +170,8 @@ const handleApprove = async () => {
           Number(p.newQuantity),
           orderSplitId,
           p.materialCode,
-          p.reason || "Quantity update"
+          p.reason || "Quantity update",
+           Number(approvalId)
         );
       }
     } else {

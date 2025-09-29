@@ -9,6 +9,8 @@ interface DocumentState {
   signedUrl: string | null;
   uploadFile: (file: File, orderSplitId: string, userId: string) => Promise<void>;
   fetchSignedUrl: (path: string) => Promise<void>;
+    updateExtractedData: (payload: any) => Promise<any>;
+  clearExtractedData: () => void; 
 }
 
 export const useDocumentStore = create<DocumentState>((set) => ({
@@ -79,4 +81,8 @@ uploadFile: async (file, orderSplitId, userId) => {
     set({ extractedData: updated }); // keep store in sync
     return updated;
   },
+
+   clearExtractedData: () => {
+    set({ extractedData: null });
+  }
 }));

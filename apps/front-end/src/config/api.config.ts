@@ -57,7 +57,8 @@ export const  SALES_API={
       SPLIT_ORDER:SALES_BASE_URL+'/order/split',
       GET_ACCOUNT_INFORMATION:SALES_BASE_URL+'/order/account/',
       GET_PAYMENT_TERMS:SALES_BASE_URL+'/order/getPaymentTerms/',
-      CREATE_DO:SALES_BASE_URL+'/createDo/'
+      CREATE_DO:SALES_BASE_URL+'/createDo/',
+      GET_SO_DETAILS: SALES_BASE_URL + '/soDetails/'
 
 }
 
