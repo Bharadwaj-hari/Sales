@@ -63,7 +63,7 @@ export class ApprovalController {
 async updateLineItemQuantity(
   @Param('soNumber') soNumber: string,
   @Param('salesOrderItem') salesOrderItem: string,
-  @Body() body: { newQuantity?: string; orderSplitId?: string }, // mark optional
+  @Body() body: { newQuantity?: string; orderSplitId?: string,approvalId:number }, // mark optional
   @Req() req: any
 ) {
   console.log('Incoming body:', body); // ✅ log payload
@@ -87,7 +87,7 @@ async updateLineItemQuantity(
     {
       newQuantity: newQuantityStr,
       orderSplitId: body.orderSplitId,
-      requestedBy
+      requestedId: body.approvalId
     }
   );
 }
