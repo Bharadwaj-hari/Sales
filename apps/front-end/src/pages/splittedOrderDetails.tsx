@@ -78,10 +78,11 @@ interface Approval {
   details: any;
 }
 
-function transformOrder(master: any, sub: any): SubOrderData {
+/*function transformOrder(master: any, sub: any): SubOrderData {
   const materials = sub.materials || master.lineItems || [];
+  console.log('materials',materials);
   const products = materials.map((material: any) => {
-    const productCode = material?.materialCode || "200100093050";
+    const productCode = material?.materialCode ;
     const productName = material?.name || master.module_type || "M10";
     const wattPeak = material?.wattPeak || (master.total_watt_peak_order ? `${master.total_watt_peak_order} kW` : "8134.16 kW");
     const quantity = material?.quantity || Number(material?.quantity) || 0;
@@ -133,7 +134,74 @@ function transformOrder(master: any, sub: any): SubOrderData {
       received: 0,
     },
   };
+}*/
+
+function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData {
+  const materials = sub.materials || master.lineItems || [];
+  console.log('materials', materials);
+
+  const products = materials.map((material: any) => {
+    const productCode = material?.materialCode;
+    const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
+    console.log('prices', matchedPrice);
+    // Use prices info if available, fallback to master/sub defaults
+    const productName = matchedPrice?.description;
+    console.log('productName', productName);
+    const wattPeak = matchedPrice?.wattPeak;
+
+    const quantity = material?.quantity || Number(material?.quantity) || 0;
+    const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || matchedPrice?.Amount || 0;
+    const totalValue = material?.totalValue || (quantity * pricePerWp);
+
+    return {
+      code: productCode,
+      name: productName,
+      wattPeak: wattPeak,
+      quantity: quantity,
+      oldQuantity: quantity,
+      pricePerWp: pricePerWp,
+      oldPricePerWp: pricePerWp,
+      totalValue: totalValue,
+      isRemoved: false
+    };
+  });
+
+  const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
+
+  return {
+    subOrder: {
+      id: sub.soNumber || "N/A",
+      customer: master.opportunity?.account?.account_name || "Shashank",
+      orderDate: master.document_date || "2025-08-26",
+      totalValue: totalValue,
+      products: products,
+      requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
+    },
+    masterOrder: {
+      id: master.quote_Id || "2345619",
+      customer: master.opportunity?.account?.account_name || "Shashank",
+      orderDate: master.document_date || "2025-08-26",
+      product: `${master.module_type} (${products[0]?.code || "N/A"})`,
+      quantity: Number(master.lineItems?.[0]?.quantity) || 18878,
+      totalValue: Number(master.total_price) || 97609920,
+    },
+    delivery: {
+      incoterm: master.incoterms || "CIF",
+      shipFrom: sub.shipFrom || master.ship_from || "Kolkata",
+      shipTo: sub.shipTo || master.ship_to || "East India",
+    },
+    payment: {
+      term: sub.paymentTerm || master.payment_term_cost || "Z002",
+      billedTo: sub.billTo || master.opportunity?.account?.bill_to_name || "Darshan",
+      type: "LC",
+      lcNumber: "0997877657",
+      validity: "09/12/2025",
+      totalAmount: totalValue,
+      received: 0,
+    },
+  };
 }
+
 
 export default function SubOrderFullDetails() {
   const { uploadFile, uploading, extractedData, updateExtractedData } = useDocumentStore();
@@ -188,6 +256,7 @@ export default function SubOrderFullDetails() {
   const [localApprovals, setLocalApprovals] = useState(approvals ?? []);
   const [priceValidationErrors, setPriceValidationErrors] = useState<{ [key: string]: string }>({});
   const [totalAmount, setTotalAmount] = useState<number | null>(null);
+
 
 
 
@@ -444,10 +513,10 @@ export default function SubOrderFullDetails() {
   useEffect(() => {
     if (selectedOrder && splitId) {
       const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
-      console.log('currentSubOrder',currentSubOrder);
+      console.log('currentSubOrder', currentSubOrder);
 
       if (currentSubOrder) {
-        const output = transformOrder(selectedOrder, currentSubOrder);
+        const output = transformOrder(selectedOrder, currentSubOrder, prices);
         setSubOrderData(output);
         setEditData(output);
         const totalQty = output.subOrder.products.reduce((sum, product) => sum + product.quantity, 0);
@@ -456,29 +525,29 @@ export default function SubOrderFullDetails() {
     }
   }, [selectedOrder, splitId]);
 
- 
 
-useEffect(() => {
-  const fetchSoDetails = async () => {
-    if (!subOrderData?.subOrder?.id) return; // ✅ prevent null crash
-    try {
-      console.log('subOrderData', subOrderData);
-      const res = await getSoDetails(subOrderData.subOrder.id);
-      console.log('res', res);
+
+  useEffect(() => {
+    const fetchSoDetails = async () => {
+      if (!subOrderData?.subOrder?.id) return; // ✅ prevent null crash
+      try {
+        console.log('subOrderData', subOrderData);
+        const res = await getSoDetails(subOrderData.subOrder.id);
+        console.log('res', res);
         const amount = res?.data?.d?.TotalNetAmount || "0";
-        console.log('totalAmonut',amount);
+        console.log('totalAmonut', amount);
         setTotalAmount(amount)
 
-      // optional: extract amount if needed
-      // const amount = res.data?.NetValue || res.data?.totalAmount || 0;
-      // setTotalAmount(amount);
-    } catch (err) {
-      console.error("Error fetching SO details:", err);
-    }
-  };
+        // optional: extract amount if needed
+        // const amount = res.data?.NetValue || res.data?.totalAmount || 0;
+        // setTotalAmount(amount);
+      } catch (err) {
+        console.error("Error fetching SO details:", err);
+      }
+    };
 
-  fetchSoDetails();
-}, [subOrderData?.subOrder?.id]);  // ✅ safe dependency
+    fetchSoDetails();
+  }, [subOrderData?.subOrder?.id]);  // ✅ safe dependency
 
 
   const handleCreateDispatchOrder = async () => {
@@ -1767,10 +1836,9 @@ useEffect(() => {
     }
 
     if (!validatePriceChanges()) {
-      toast.error("Please fix price validation errors before sending for approval");
+      toast.error("For Price Change requests, the Price Per Wp entered should be greater than the Min Price Per Wp");
       return;
     }
-
     console.log('editExtractedData', editExtractedData);
 
     if (editExtractedData === null) {
@@ -2791,7 +2859,7 @@ useEffect(() => {
 
         {/* Line Item Inputs */}
         {showLineItemInputs && editData?.subOrder.products.filter(p => !p.isRemoved).map((product, index) => (
-          <div key={index} className="grid grid-cols-2 md:grid-cols-9 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
+          <div key={index} className="grid grid-cols-2 md:grid-cols-10 gap-6 text-sm mb-4 p-3 border rounded-md bg-white relative">
             {/* Remove Button */}
             <div>
               <div className="text-gray-500">Material Code</div>
@@ -2834,6 +2902,24 @@ useEffect(() => {
               <div className="text-gray-500">Watt Peak</div>
               <div>{product.wattPeak}</div>
             </div>
+
+            <div>
+              <div className="text-gray-500">Total Quantity</div>
+              <div>
+                {(() => {
+                  const totalKw = product.wattPeak * product.quantity;
+                  if (totalKw >= 1000_000) { // 1,000,000 W = 1 MW
+                    return `${(totalKw / 1_000_000).toFixed(2)} MW`;
+                  } else if (totalKw >= 1000) { // 1,000 W = 1 kW
+                    return `${(totalKw / 1000).toFixed(2)} kW`;
+                  } else {
+                    return `${totalKw} W`;
+                  }
+                })()}
+              </div>
+            </div>
+
+
 
             {/*<div>
               <div className="text-gray-500">Quantity</div>
@@ -2973,8 +3059,9 @@ useEffect(() => {
         ))}
 
         {/* Existing Product Display */}
+        {/* Existing Product Display */}
         {!showLineItemInputs && editData?.subOrder.products.map((product, index) => (
-          <div key={index} className="grid grid-cols-2 md:grid-cols-7 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
+          <div key={index} className="grid grid-cols-2 md:grid-cols-8 gap-6 text-sm mb-4 p-3 border rounded-md bg-white">
             <div>
               <div className="text-gray-500">Material Code</div>
               <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code)}>
@@ -2993,25 +3080,48 @@ useEffect(() => {
               <div className="text-gray-500">Quantity</div>
               <div>{product.quantity}</div>
             </div>
-            <div>
 
-              {/* FIX: Check both pricePerWp state AND product's individual editing state */}
+                     {/* FIX: Check both pricePerWp state AND product's individual editing state */}
               <div>
                 <div className="text-gray-500">Price Per Wp</div>
-                <div>{product.pricePerWp}</div>
-                {/* Show input when in price editing mode */}
                 {isPriceEditingMode ? (
-                  <input
-                    type="number"
-                    value={product.pricePerWp}
-                    onChange={(e) => handleInputChange("subOrder", `products.${index}.pricePerWp`, Number(e.target.value))}
-                    className="border rounded p-1 w-full"
-                  />
+                  <div className="space-y-1">
+                    <div className="text-xs text-gray-500">Original: {product.oldPricePerWp || product.pricePerWp}</div>
+                    <input
+                      type="number"
+                      value={product.pricePerWp}
+                      onChange={(e) => handleInputChange("subOrder", `products.${index}.pricePerWp`, Number(e.target.value))}
+                      className="border rounded p-1 w-full"
+                    />
+                  </div>
                 ) : (
-                  <div>{product.pricePerWp}</div>
+                  <div className="flex items-center gap-2">
+                    <div>{product.pricePerWp}</div>
+                    {product.oldPricePerWp && product.pricePerWp !== product.oldPricePerWp && (
+                      <span className="text-xs text-orange-600">
+                        (was {product.oldPricePerWp})
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
-            </div>
+
+              <div>
+                <div className="text-gray-500">Total Quantity</div>
+                <div>
+                  {(() => {
+                    const totalKw = product.wattPeak * product.quantity;
+                    if (totalKw >= 1000_000) { // 1,000,000 W = 1 MW
+                      return `${(totalKw / 1_000_000).toFixed(2)} MW`;
+                    } else if (totalKw >= 1000) { // 1,000 W = 1 kW
+                      return `${(totalKw / 1000).toFixed(2)} kW`;
+                    } else {
+                      return `${totalKw} W`;
+                    }
+                  })()}
+                </div>
+              </div>
+           
             <div>
               <div className="text-gray-500">Total Value</div>
               <div>₹{product.totalValue}</div>
@@ -3078,10 +3188,10 @@ useEffect(() => {
                               {getApprovalTypeDisplay(approval.requestType)}
                             </h4>
                             <span className={`text-sm font-medium px-3 py-1 rounded-full ${approval.status === "Pending"
-                                ? "text-[#1D4AB8] bg-[#D4E4FE]"
-                                : approval.status === "Approved"
-                                  ? "text-[#060505] bg-[#E3F3E6]"
-                                  : "text-red-700 bg-red-100"
+                              ? "text-[#1D4AB8] bg-[#D4E4FE]"
+                              : approval.status === "Approved"
+                                ? "text-[#060505] bg-[#E3F3E6]"
+                                : "text-red-700 bg-red-100"
                               }`}>
                               {approval.status}
                             </span>
@@ -3232,6 +3342,22 @@ useEffect(() => {
                                     />
                                   </div>
                                 )}
+                              </div>
+
+                              <div>
+                                <div className="text-gray-500">Total Quantity</div>
+                                <div>
+                                  {(() => {
+                                    const totalW = p.wattPeak * (p.newQuantity ?? p.oldQuantity);
+                                    if (totalW >= 1_000_000) {
+                                      return `${(totalW / 1_000_000).toFixed(2)} MW`;
+                                    } else if (totalW >= 1_000) {
+                                      return `${(totalW / 1_000).toFixed(2)} kW`;
+                                    } else {
+                                      return `${totalW} W`;
+                                    }
+                                  })()}
+                                </div>
                               </div>
 
                               <div>
