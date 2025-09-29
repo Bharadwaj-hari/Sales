@@ -312,10 +312,11 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
         let pricingData: any[] = [];
         try {
           const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
-          pricingData = await apiRes.json();
+             const result = await apiRes.json();
+    pricingData = Array.isArray(result) ? result : result.data || [];
         } catch (err) {
           console.warn('Failed to fetch material prices, using dummy', err);
-          pricingData = null;
+          pricingData = dummy.data;
         }
       console.log('pricingData',pricingData);
         for (const product of products) {
@@ -360,6 +361,8 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
 
         console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
           },
+
+
           PRICE_CHANGE: async () => {
             const products = approval.details.changedProducts || [];
             console.log('Handling PRICE_CHANGE approval. Products:', products);
