@@ -2,6 +2,8 @@
 import React, { useState,  useEffect } from 'react';
 import { useParams } from "react-router-dom";
 import { useApprovalStore } from "../../store/approval.store";
+import { useActivityStore } from "../../store/activity.store";
+import { useAuthStore } from "../../store/auth.store";
 
 interface LineItemApprovalProps {
   approvalId: string;
@@ -37,6 +39,7 @@ const EditDeliveryItems: React.FC<LineItemApprovalProps> = ({
   lcExpiryDate = "30/07/2025",
 }) => {
 
+      const { activities, fetchActivities, addActivity } = useActivityStore();
    const { id: approvalId } = useParams<{ id: string }>();
   const [status, setStatus] = useState('');
   const [comment, setComment] = useState('');
@@ -55,10 +58,27 @@ const EditDeliveryItems: React.FC<LineItemApprovalProps> = ({
   const [newQuantity,setNewQuantity]= useState('');
   const [pricePerWP,setPricePerWP]=useState('');
   const [lineItemTotalValue,setlineItemTotalValue]=useState('');
+   const [isRejecting, setIsRejecting] = useState(false);
+     const [rejected, setRejected] = useState(false);
+      const user = useAuthStore((state) => state.user);
   const [crdd,setCrdd] = useState('');
   console.log('approvalId' ,approvalId);
 
   const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
+
+      const addActivityComment = async (activityName: string, comment: string) => {
+    try {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+        comment,
+        relationId: selectedApproval.orderSplitId,
+      });
+         fetchActivities(selectedApproval.orderSplitId);
+    } catch (err) {
+      console.error("Failed to add activity comment:", err);
+    }
+  };
 
 const handleApprove = async () => {
   let req={incoterm:null,shipTo:null};
@@ -70,11 +90,40 @@ const handleApprove = async () => {
           req.shipTo=selectedApproval?.details?.deliveryChanges?.shipTo;
   } 
   await updateStatus(Number(approvalId), "APPROVED", req, selectedApproval.orderId);
+
+     await addActivityComment(
+      "Delivery Edit Approved",
+      `Delivery Edit Approval ${approvalId} approved for sales order ${selectedApproval.orderId}`
+    );
+
    setStatus("APPROVED");
 };
 
 
-  const handleReject = () => setStatus('Rejected');
+ 
+ const handleReject = async () => {
+  setIsRejecting(true);
+
+  try {
+    if (approvalId && selectedApproval) {
+      await updateStatus(Number(approvalId), "REJECTED");
+
+      // ✅ Add activity log for line item rejection
+      await addActivityComment(
+        "Delivery Edit Rejected",
+        `Delivery Edit Approval ${approvalId} rejected for sales order ${selectedApproval.orderId}`
+      );
+
+      setStatus("Rejected");
+      setRejected(true);
+    }
+  } catch (err) {
+    console.error("Price Change rejection failed:", err);
+  } finally {
+    setIsRejecting(false);
+  }
+};
+
 
   useEffect(() => {
   if (approvalId) {
