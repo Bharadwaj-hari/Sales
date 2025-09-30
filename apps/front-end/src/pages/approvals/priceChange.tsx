@@ -197,6 +197,7 @@ function formatDate(dateString?: string) {
            setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0]?.totalValue|| '');
         setCrdd(formatDate(selectedApproval?.details?.crdd || ''));
         console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
+          setStatus(selectedApproval?.status);
           
         }
   }, [selectedApproval]);
