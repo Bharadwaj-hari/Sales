@@ -23,6 +23,10 @@ const SubOrdersTable = ({ subOrders }) => {
     });
   };
 
+    const sortedSubOrders = [...subOrders].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
   return (
     <div className="bg-white p-4 rounded-md shadow-sm border border-gray-200">
       <h3 className="font-medium text-[#0080F7]">Sub Orders</h3>
@@ -39,7 +43,7 @@ const SubOrdersTable = ({ subOrders }) => {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {subOrders.map((order, index) => {
+            {sortedSubOrders.map((order, index) => {
               const totalQty = order.materials?.reduce(
                 (sum, m) => sum + (m.quantity || 0),
                 0
