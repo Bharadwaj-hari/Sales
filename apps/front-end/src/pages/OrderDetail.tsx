@@ -21,6 +21,7 @@ interface Product {
   quantity: number;
   pricePerWp: number;
   totalValue: number;
+  materialDescription: string;
 }
 
 interface OrderData {
@@ -47,11 +48,16 @@ interface OrderData {
   };
 }
 
-function transformOrder(master: any): OrderData {
+function transformOrder(master: any,prices: any[] = []): OrderData {
   const products = master.lineItems.map((item: any) => {
     const productCode = item?.material_code || "N/A";
     const productName = master.quote_name || "N/A";
-    const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
+     const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
+        console.log('prices', matchedPrice);
+    //const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
+    const wattPeak =  matchedPrice?.wattPeak;
+     const materialDescription = matchedPrice?.description || "N/A";
+    console.log('wattPeak',wattPeak);
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
     const totalValue = quantity * pricePerWp;
@@ -62,7 +68,8 @@ function transformOrder(master: any): OrderData {
       wattPeak: wattPeak,
       quantity: quantity,
       pricePerWp: pricePerWp,
-      totalValue: totalValue
+      totalValue: totalValue,
+      materialDescription: materialDescription
     };
   });
 //
@@ -116,7 +123,7 @@ export default function OrderDetailsCard() {
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const [totalValueChanged, setTotalValueChanged] = useState(false);
   const [approvalRequests, setApprovalRequests] = useState<any[]>([]);
-  const { approvals, loading, fetchApprovals } = useApprovalStore();
+  const { approvals, loading, fetchApprovals,fetchPrices,prices } = useApprovalStore();
     const { activities, fetchActivities, addActivity } = useActivityStore();
     const [processedSuborders, setProcessedSuborders] = useState<Set<string>>(new Set());
     const lastProcessedCount = useRef(0);
@@ -130,6 +137,11 @@ export default function OrderDetailsCard() {
     fetchActivities(orderData.opportunity.opportunity_id);
   }
 }, [orderData?.opportunity?.opportunity_id, fetchActivities]);
+
+  useEffect(() => {
+    fetchPrices();
+  }, [fetchPrices]);
+
 
   
 
@@ -196,7 +208,7 @@ const latestApproval = paymentApprovals[0]; // Most recent
 
   useEffect(() => {
     if (orderData) {
-      const output = transformOrder(orderData);
+      const output = transformOrder(orderData,prices);
       console.log('output',orderData);
       setOrderDataTransformed(output);
       setEditData(output);
@@ -615,7 +627,7 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Customer</p>
-            <p className="text-sm text-[#3D404A]">{orderData.opportunity.opportunity_name}</p>
+            <p className="text-sm text-[#3D404A]">{orderData.opportunity.account.account_name}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
@@ -689,7 +701,7 @@ const handleExtractedSave = async () => {
                   className="border rounded p-1 w-full"
                 />
               ) : (
-                <p className="text-sm text-[#3D404A]">{product.name}</p>
+                <p className="text-sm text-[#3D404A]">{product.materialDescription}</p>
               )}
             </div>
             <div className="pl-4 pr-6">
