@@ -12,7 +12,7 @@ export class EmailListener {
     private readonly mailService: MailService,
   ) { }
 
-  @OnEvent(events.loginDistributorOtp)
+  @OnEvent(events.otpLogin)
   handleDistributorOtp(user: sendOtp) {
     
     this.mailService.sendMail({

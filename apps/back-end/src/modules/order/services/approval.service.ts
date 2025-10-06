@@ -16,6 +16,9 @@ import { API_ROUTES } from '../../../util/extended/api.constant';
 import { fetchPricingElements, updatePriceElement } from '../../../util/extended/SalesOrder/api.priceChange';
 import { EditLineItems} from 'src/util/extended/SalesOrder/api.lineitemEdit';
 import { Raw } from 'typeorm';
+import { SalesService } from '../../order/services/sales.service';
+import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
+import { CreateQuoteDto } from '../dto/create-quote.dto';
 
 interface PriceDataItem {
   Material: string;
@@ -64,6 +67,7 @@ export interface ApprovalResponse {
   extractedData?: any;
   salesPerson?: string | null;
   orderSplitId: string;
+  opportunityId?: string;
 }
 
 interface LCData {
@@ -79,6 +83,7 @@ export class ApprovalService {
   constructor(
     @InjectRepository(Approval)
     private approvalRepo: Repository<Approval>,
+    private salesService: SalesService
   ) { }
 
 
@@ -152,25 +157,21 @@ export class ApprovalService {
     }
 
     const normalizedType = (approval.requestType || "").replace(/\s+/g, "_").toUpperCase();
-     if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
-    const updatedProducts = [];
-    
-    for (const product of approval.details.changedProducts) {
-      // Only assign salesOrderItem if it doesn't already exist
-      if (!product.salesOrderItem) {
-        const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId, dto.orderId);
-        updatedProducts.push({
-          ...product,
-          salesOrderItem: nextItem,
-        });
-      } else {
-        // Keep the existing salesOrderItem
-        updatedProducts.push(product);
-      }
+   if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
+  const updatedProducts = [];
+
+  for (const product of approval.details.changedProducts) {
+    // Always assign new salesOrderItem for new products
+    if (product.isNew) {
+      const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId, dto.orderId);
+      product.salesOrderItem = nextItem;
     }
-    
-    approval.details.changedProducts = updatedProducts;
+    updatedProducts.push(product);
   }
+
+  approval.details.changedProducts = updatedProducts;
+}
+
     
     return this.approvalRepo.save(approval);
   }
@@ -183,7 +184,7 @@ export class ApprovalService {
       order: { requestedDate: 'DESC' },
       relations: ['requestedBy'],
     });
-    console.log('approvals', approvals)
+  
     return approvals.map((approval) => ({
       id: approval.displayCode,   // ✅ return displayCode instead of requestId
       orderId: approval.orderId,
@@ -206,53 +207,32 @@ export class ApprovalService {
   }
 
 private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string): Promise<string> {
-  // Fetch all approvals for this SalesOrder (including pending ones)
-  const whereClause = salesOrderId
-    ? { orderId: salesOrderId } // Look at ALL approvals for this sales order
-    : { orderSplitId }; // Look at ALL approvals for this order split
+  return await this.approvalRepo.manager.transaction(async (em) => {
+    const qb = em.createQueryBuilder(Approval, "approval")
+      .setLock("pessimistic_write"); // FOR UPDATE
 
-  const approvals = await this.approvalRepo.find({ where: whereClause });
+    if (salesOrderId) {
+      qb.where("approval.orderId = :salesOrderId", { salesOrderId });
+    } else {
+      qb.where("approval.orderSplitId = :orderSplitId", { orderSplitId });
+    }
 
-  // Collect all existing salesOrderItems across ALL approval types
-  const usedItems = new Set<number>();
+    // Only select the changedProducts JSON to avoid joining relations
+    const approvals = await qb.getMany();
 
-  approvals.forEach(approval => {
-    // Check for salesOrderItem in changedProducts (LINE_ITEM approvals)
-    if (approval.details?.changedProducts) {
-      approval.details.changedProducts.forEach((product: any) => {
-        if (product.salesOrderItem) {
-          const itemNumber = Number(product.salesOrderItem);
-          if (!isNaN(itemNumber)) {
-            usedItems.add(itemNumber);
-          }
-        }
+    const usedItems = new Set<number>();
+    approvals.forEach(a => {
+      a.details?.changedProducts?.forEach((p: any) => {
+        if (p.salesOrderItem) usedItems.add(Number(p.salesOrderItem));
       });
-    }
-    
-    // Also check for salesOrderItem at the approval level (other approval types)
-    if (approval.details?.salesOrderItem) {
-      const itemNumber = Number(approval.details.salesOrderItem);
-      if (!isNaN(itemNumber)) {
-        usedItems.add(itemNumber);
-      }
-    }
+    });
+
+    let next = 20;
+    while (usedItems.has(next)) next += 10;
+
+    return String(next).padStart(6, "0");
   });
-
-  // Start from 10 and increment by 10 until we find an available slot
-  let next = 20;
-  while (usedItems.has(next)) {
-    next += 10;
-  }
-
-  const nextSalesOrderItem = String(next).padStart(6, "0");
-
-  this.logger.log(
-    `[getNextSalesOrderItem] salesOrderId: ${salesOrderId}, usedItems: ${Array.from(usedItems).sort((a, b) => a - b)}, nextSalesOrderItem: ${nextSalesOrderItem}`
-  );
-
-  return nextSalesOrderItem;
 }
-
 
 
 
@@ -262,7 +242,7 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
     payloadFromClient?: any,
     orderId?: string
   ) {
-    console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
+  //  console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
 
     // 1️⃣ Update status in DB
     
@@ -290,10 +270,6 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
               Lc_currency: 'INR',
               Lc_expiry: "20250930",
             };
-
-
-
-
            if(status==="PARTIAL_APPROVED"){
             updateSoDetailsR2R3(orderId, 'X');
            }else{
@@ -343,14 +319,19 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
                 { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
               ];
 
-          await addLineItemsSoNumber({
-            soNumber: approval.orderId,
+              const newProducts = approval.details.changedProducts.filter(p => p.isNew);
+              if (newProducts.length > 0) {
+  await addLineItemsSoNumber({
+  soNumber: approval.orderId,
             salesOrderItem: product.salesOrderItem,
             material: product.materialCode,
             requestedQuantity: product.newQuantity,
             shipFrom: product.shipFrom || "1015",
             pricingElements,
-          });
+  });
+}
+
+           product.isNew = false;
         }
         approval.details = {
           ...approval.details,
@@ -439,12 +420,46 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
 
                 await this.approvalRepo.update({ requestId }, { status: 'APPROVED'});  
           },
-          
-        };
 
+          MAIN_ORDER: async () => {
+            const existingQuote = await this.salesService.getDataPerOrder(orderId);
+
+// fallback to approval.details.quote_Id if getDataPerOrder returns null
+const quoteIdToUse = existingQuote?.quote_Id || approval.details.quote_Id;
+
+if (!quoteIdToUse) {
+  console.warn(`[MAIN_ORDER] No quote available for orderId ${orderId}`);
+  return;
+}
+
+// Build the update payload
+const normalizedQuote: CreateQuoteDto = {
+  ...existingQuote,
+  quote_Id: quoteIdToUse,
+  status: approval.status,
+  document_date: existingQuote?.document_date ? new Date(existingQuote.document_date).toISOString() : undefined,
+  production_start_date: existingQuote?.production_start_date ? new Date(existingQuote.production_start_date).toISOString() : undefined,
+  dispatch_date: existingQuote?.dispatch_date ? new Date(existingQuote.dispatch_date).toISOString() : undefined,
+  production_end_date: existingQuote?.production_end_date ? new Date(existingQuote.production_end_date).toISOString() : undefined,
+  requested_delivery_date: existingQuote?.requested_delivery_date ? new Date(existingQuote.requested_delivery_date).toISOString() : undefined,
+  valid_from: existingQuote?.valid_from ? new Date(existingQuote.valid_from).toISOString() : undefined,
+  valid_to: existingQuote?.valid_to ? new Date(existingQuote.valid_to).toISOString() : undefined,
+};
+
+const updateData: Partial<CreateSalesDataDto> = { quote: normalizedQuote };
+const updateResponse = await this.salesService.updateSalesData(orderId, updateData as CreateSalesDataDto);
+console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
+
+      
+        },
+      };
+
+      
         // Execute the handler if it exists
         if (handlers[requestType]) {
           await handlers[requestType]();
+
+      
         } else {
           console.log(`No handler defined for requestType: ${approval.requestType}`);
         }
@@ -458,10 +473,6 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
 
     return approval;
   }
-
-
-
-
 
   async getAllApprovals({
     page = 1,
@@ -520,7 +531,7 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
         salesPerson: order?.salesPerson || null,
       };
     });
-    //console.log('formattedApprovals',formattedApprovals);
+  //  console.log('formattedApprovals',formattedApprovals);
     return { approvals: formattedApprovals, count };
   }
 
@@ -551,11 +562,13 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
       REJECTED: 'Declined',
       Pending: 'Pending',
     };
+   // console.log('approval',approval)
 
     return {
       id: approval.requestId,
       orderId: approval.orderId,
        orderSplitId: approval.orderSplitId,
+       opportunityId: approval.opportunityId,
       orderAmount:
         approval.orderAmount ||
         (order?.totalValue
@@ -572,6 +585,13 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
         ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
         : '',
       status: statusMap[approval.status] ?? 'Pending',
+        details: {
+      ...approval.details,
+      changedProducts: approval.details?.changedProducts?.map((p: any) => ({
+        ...p,
+        salesOrderItem: p.salesOrderItem || null,
+      })) || [],
+    },
 
       // Payment details
       paymentRefNo: extracted.paymentRefNo || '',
@@ -590,13 +610,13 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
         ? new Date(extracted.paymentDate).toLocaleDateString('en-GB')
         : '',
       paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
-      details: {
+     /* details: {
         ...approval.details,
         changedProducts: approval.details?.changedProducts?.map((p: any) => ({
           ...p,
           salesOrderItem: p.salesOrderItem || null,
         })) || [],
-      },
+      },*/
 
       salesPerson: order?.salesPerson || null,
     };

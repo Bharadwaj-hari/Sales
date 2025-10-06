@@ -13,6 +13,7 @@ import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
 import { approvalService } from "Service/approval.service";
 import { useActivityStore } from "../store/activity.store";
+import _ from "lodash";
 
 interface Product {
   code: string;
@@ -215,28 +216,6 @@ const latestApproval = paymentApprovals[0]; // Most recent
     }
   }, [orderData]);
 
-  // Track newly added split orders and log activity
-/*useEffect(() => {
-  if (!orderData?.splitOrders?.length) return;
-
-  const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
-  if (!latestSubOrder?.soNumber) return;
-
-  if (!processedSuborders.has(latestSubOrder.soNumber)) {
-    // mark it processed before adding
-    setProcessedSuborders((prev) => new Set(prev).add(latestSubOrder.soNumber));
-
-   /* addActivity({
-      activityUserId: user.id,
-      activityName: "SO Created",
-      comment: `SO Number: ${latestSubOrder.soNumber}`,
-      relationId: orderData.opportunity.opportunity_id,
-    })
-      .then(() => fetchActivities(orderData.opportunity.opportunity_id))
-      .catch((err) => console.error("Failed to add SO activity:", err));
-  }
-}, [orderData, processedSuborders, user?.id, fetchActivities]);*/
-
 
   useEffect(() => {
     if (extractedData) {
@@ -262,49 +241,111 @@ const latestApproval = paymentApprovals[0]; // Most recent
     setIsEditing(true);
   };
 
-  const handleSave = async () => {
-    if (editData) {
-      if (lineItemChanged && totalValueChanged) {
-        toast.warn("⚠️ Only one type of request (Line Item OR Price Change) can be sent at a time.");
-        return;
-      }
+/*const handleSave = async () => {
+  if (editData) {
+    setOrderDataTransformed(editData);
+    setIsEditing(false);
 
-      setOrderDataTransformed(editData);
-      setIsEditing(false);
+    let requestType: string | null = null;
 
-      let requestType: string | null = null;
+    if (totalValueChanged) requestType = "PRICE CHANGE";
+    if (lineItemChanged) requestType = "LINE ITEM";
 
-      if (totalValueChanged) {
-        requestType = "PRICE CHANGE";
-      }
-      if (lineItemChanged) {
-        requestType = "LINE ITEM";
-      }
-
-      if (requestType) {
-        try {
-          await sendApprovalRequest({
-            opportunityId: orderData.opportunity.opportunity_id, 
-            requestType,
-            requestedBy: user.id,
-            status: "Pending",
-            customer: editData.order.customer,
-            orderAmount: editData.order.totalValue.toString(),
-            orderId: editData.order.id,
-            details: editData,
-          });
-          toast.success(`${requestType} approval request sent successfully!`);
-        } catch (error: any) {
-          toast.error(error.response?.data?.message || "Failed to send approval request");
-        }
-      }
-
-      setLineItemChanged(false);
-      setTotalValueChanged(false);
-      setOriginalTotal(null);
-      toast.success("Changes saved successfully!");
+    // ✅ Always create MAIN ORDER approval when saving
+    try {
+      await sendApprovalRequest({
+        opportunityId: orderData.opportunity.opportunity_id, 
+        requestType: requestType || "MAIN ORDER",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: editData.order.customer,
+        orderAmount: editData.order.totalValue.toString(),
+        orderId: editData.order.id,
+        details: editData,
+      });
+console.log('Sending approval request with type:', requestType || "MAIN ORDER");
+      toast.success(`${requestType || "MAIN ORDER"} approval request created!`);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
     }
-  };
+
+    setLineItemChanged(false);
+    setTotalValueChanged(false);
+    setOriginalTotal(null);
+  }
+};*/
+
+console.log('orderData',orderData);
+
+const hasChanges = () => {
+  if (!editData || !orderDataTransformed) return false;
+
+  // Check tracked flags
+  if (lineItemChanged || totalValueChanged) return true;
+
+  // Deep compare original vs edited
+  return !_.isEqual(editData, orderDataTransformed);
+};
+
+
+
+const handleSave = async () => {
+  if (!editData) return;
+
+  // ✅ Check if any changes exist
+  if (!hasChanges()) {
+    toast.warning("No changes detected. Approval not created.");
+    setIsEditing(false);
+    return;
+  }
+
+  // Update local state
+  setOrderDataTransformed(editData);
+  setIsEditing(false);
+
+  try {
+    const mainLineItem = orderData?.lineItems?.[0] || {};
+
+    const extraDetails = {
+      opportunity_owner: orderData?.opportunity?.opportunity_owner || null,
+      requested_delivery_date: orderData?.requested_delivery_date || null,
+      quantity: mainLineItem?.quantity || null,
+      total_price: orderData?.total_price || null,
+      ship_from: editData?.delivery.shipFrom || null,
+      quote_Id: orderData?.quote_Id || null,
+      bill_to_zip: orderData?.opportunity?.bill_to_zip || null,
+      material_code: mainLineItem?.material_code || null,
+      sales_price_per_wp: mainLineItem?.sales_price_per_wp || null,
+      incoterms: editData?.delivery.incoterm || null,
+      shipTo: editData?.delivery.shipTo || "",
+    };
+
+    await sendApprovalRequest({
+      opportunityId: orderData.opportunity.opportunity_id,
+      requestType: "MAIN ORDER", // ✅ Always MAIN ORDER for any change
+      requestedBy: user.id,
+      status: "Pending",
+      customer: editData.order.customer,
+      orderAmount: editData.order.totalValue.toString(),
+      orderId: editData.order.id,
+      details: {
+        editedOrder: editData,
+        ...extraDetails,
+      },
+    });
+
+    toast.success("MAIN ORDER approval request created!");
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || "Failed to send approval request");
+  }
+
+  // Reset flags
+  setLineItemChanged(false);
+  setTotalValueChanged(false);
+  setOriginalTotal(null);
+};
+
+
 
   const handleCancel = () => {
     setEditData(orderDataTransformed);
@@ -336,36 +377,6 @@ const latestApproval = paymentApprovals[0]; // Most recent
 
    
 
-
-  
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files?.length || !user?.id) return;
-    const file = e.target.files[0];
-
-    const opportunityId = orderData?.opportunity?.opportunity_id;
-    if (!opportunityId) {
-      toast.error("Missing opportunity information");
-      return;
-    }
-
-    try {
-      await uploadFile(file, opportunityId, user.id);
-      setShowExtractedData(true);
-      toast.success("File uploaded successfully!");
-    } catch (error) {
-      toast.error("Failed to upload file");
-      console.error("Upload error:", error);
-    }
-  };
-
-  const handleExtractedChange = (field: string, value: string) => {
-    setEditExtractedData((prev: any) => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
-
 const handleExtractedSave = async () => {
   if (!editExtractedData) {
     toast.error("No extracted data to save");
@@ -394,54 +405,6 @@ const handleExtractedSave = async () => {
   } catch (error) {
     toast.error("Failed to save extracted data");
     console.error("Save error:", error);
-  }
-};
-
-
-
-
-  const handleExtractedCancel = () => {
-    setEditExtractedData(extractedData);
-    setIsEditingExtracted(false);
-    toast.info("Extracted data changes discarded");
-  };
-
- const handleSendRequestForApproval = async () => {
-  if (isEditingExtracted) {
-    await handleExtractedSave();
-  }
-
-  if (!id || !user?.id || !orderDataTransformed) {
-    toast.error("Missing order or user information");
-    return;
-  }
-
-  const details = {
-    order: editData?.order,
-    delivery: editData?.delivery,
-    payment: editData?.payment,
-    extractedData: editExtractedData || extractedData || {},
-  };
-
-  try {
-    await sendApprovalRequest({
-      opportunityId: orderData.opportunity.opportunity_id, 
-      requestType: "PAYMENT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: orderDataTransformed.order.customer,
-      orderAmount: orderDataTransformed.order.totalValue.toString(),
-      orderId: orderDataTransformed.order.id,
-      details,
-    });
-
-    // ✅ Refetch approvals immediately after sending
-    await fetchApprovals();
-    
-    setApprovalRequested(true);
-    toast.success("Approval request sent successfully!");
-  } catch (error: any) {
-    toast.error(error.response?.data?.message || "Failed to send approval request");
   }
 };
 
@@ -606,12 +569,14 @@ const handleExtractedSave = async () => {
               </>
             ) : (
               <>
+                {/*
                 <button 
                   onClick={handleEdit}
                   className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
                 >
                   Edit
                 </button>
+                 */}
                 <button className="px-4 py-2 text-sm font-medium text-white bg-[#1177FF] rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
                   + Split order
                 </button>
@@ -635,7 +600,8 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            {isEditing ? (
+             <p className="text-sm text-gray-600">₹{orderData.total_price}</p>
+            {/*isEditing ? (
               <input
                 type="text"
                 value={editData?.order.totalValue || 0}
@@ -645,7 +611,7 @@ const handleExtractedSave = async () => {
               />
             ) : (
               <p className="text-sm text-gray-600">₹{orderData.total_price}</p>
-            )}
+            )*/}
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">CRDD</p>
@@ -696,7 +662,7 @@ const handleExtractedSave = async () => {
               {isEditing ? (
                 <input
                   type="text"
-                  value={product.name}
+                  value={product.materialDescription}
                   onChange={(e) => handleInputChange('order', `products.${index}.name`, e.target.value)}
                   className="border rounded p-1 w-full"
                 />
