@@ -17,7 +17,7 @@ export const dummy={
       "Watpeak": 535
     },
       {
-      "Amount": "24.5",
+      "Amount": "12",
       "Condition_Currency": "INR",
       "Condition_Record_No": "0000262538",
       "Condition_Type": "ZEWP",

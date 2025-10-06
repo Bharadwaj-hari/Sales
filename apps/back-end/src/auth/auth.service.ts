@@ -1,80 +1,103 @@
-import { Injectable } from '@nestjs/common';
-
+import { HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+ 
 import { JwtService } from '@nestjs/jwt';
-
+ 
 import { OtpService } from './otp/otp.service';
-
-
-
+ 
+ 
+ 
+import { Role } from 'src/config/enum/role.enum';
+ 
+ 
+ 
+ 
 @Injectable()
 export class AuthService {
-
+ 
   constructor(
     private otpService: OtpService,
-    private jwtService: JwtService
+ 
+    private jwtService: JwtService,
+ 
+ 
   ) {
-
+ 
   }
-
-
-  async loginWithSSO(user: any) {
-  if (!user || !user.email) {
-    return { success: false, message: 'Invalid SSO user' };
-  }
-
-  const payload = {
-    email: user.email,
-    sub: user.id || user.email, // fallback to email if no DB id
-    roles: user.roles || [],    // 🔹 array of roles
-  };
-
-  return {
-    user,
-    access_token: this.jwtService.sign(payload, { expiresIn: process.env.EXPIRE_TIME }),
-    refresh_token: this.jwtService.sign(payload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
-  };
-}
-
-
-  async validateUserOTP(email: string, otp: number): Promise<any> {
-    const user = await this.otpService.validate(email, otp)
-
-    if (user) {
-
-      return user;
-    }
+ 
+ 
+  async validateUserOTP(email: string, otp: number)  {
+   
+   
+      const user = await this.otpService.validateUser(email, otp) ;
+     
+      if (user) return user;
+   
+ 
     return null;
   }
-
- async loginWithOtp(email: string, otp: number) {
-  const user = await this.validateUserOTP(email, otp);
-
-  if (!user) {
-    return { success: false, message: "Error Logging in. Please check the credentials or get in touch with the administrator" }
+ 
+ 
+  async loginWithOtp(email: string, otp: number) {
+    const user = await this.validateUserOTP(email, otp);
+ 
+    if (!user) {
+      return { success: false, message: "Invalid credentials" };
+    }
+ 
+    // Default role if none exists
+   
+    const userRole =  user.role || 'basic-user';
+   
+    const payload = {
+      sub: user.id.toString(),
+      email: user.email,
+      role: userRole,
+      userType: user.role,
+      userId: user.id,
+    };
+ 
+    // console.log('JWT Payload:', payload);
+ 
+    const accessToken = this.jwtService.sign(payload, {
+      expiresIn: process.env.JWT_EXPIRES_IN || '5m'
+    });
+ 
+    const refreshToken = this.jwtService.sign(payload, {
+      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d'
+    });
+ 
+    return {
+      success: true,
+      user: user,
+      access_token: accessToken,
+      refresh_token: refreshToken
+    };
   }
-
-  const payload = { 
-    email: user.email, 
-    sub: user.id, 
-    roles: [user.role] // 🔹 wrap in array
-  };
-
-  return {
-    user,
-    access_token: this.jwtService.sign(payload, { expiresIn: process.env.EXPIRE_TIME }),
-    refresh_token: this.jwtService.sign(payload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
-  };
-}
-
-
-
-
-  async sendOtpForLoginDistributor(email: string) {
-
+ 
+ 
+  // async loginWithPassword(loginDto: LoginDto) {
+  //   const user = await this.passwordService.validateUser(loginDto)
+  //   if (user) {
+  //     const payload = { email: user.ops.email, sub: user.ops.id, role: user.ops.role.name };
+ 
+  //     return {
+  //       user: user.ops,
+  //       access_token: this.jwtService.sign(payload, { expiresIn: process.env.EXPIRE_TIME }),
+  //       refresh_token: this.jwtService.sign(payload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
+  //     };
+ 
+ 
+  //   } else {
+  //     return false
+  //   }
+ 
+  // }
+ 
+  async sendOtp(email: string) {
     return this.otpService.sendOtp(email)
   }
-
-
+ 
+ 
   validateRefreshToken(token: string) {
     try {
       return this.jwtService.verify(token);
@@ -82,24 +105,24 @@ export class AuthService {
       return null;
     }
   }
-
-
- async refreshToken(refresh_token: string) {
-  const userPayload = this.validateRefreshToken(refresh_token);
-  if (!userPayload) {
-    return { message: 'Invalid refresh token' };
+ 
+ 
+  async refreshToken(refresh_token: string) {
+    // Validate the refresh token
+    const userPayload = this.validateRefreshToken(refresh_token);
+    if (!userPayload) {
+      return { message: 'Invalid refresh token' };
+    }
+ 
+    delete userPayload?.exp
+    delete userPayload?.iat
+ 
+    let access_token = this.jwtService.sign(userPayload, { expiresIn: process.env.EXPIRE_TIME })
+    let refresh_token_generated = this.jwtService.sign(userPayload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE })
+ 
+    return { access_token, refresh_token: refresh_token_generated }
   }
-
-  delete userPayload?.exp;
-  delete userPayload?.iat;
-
-  const access_token = this.jwtService.sign(userPayload, { expiresIn: process.env.EXPIRE_TIME });
-  const refresh_token_generated = this.jwtService.sign(userPayload, { expiresIn: process.env.REFRESH_TOKEN_EXPIRE });
-
-  return { access_token, refresh_token: refresh_token_generated };
-}
-
-
-
-
+ 
+ 
+ 
 }

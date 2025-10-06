@@ -19,6 +19,7 @@ import { DocumentsModule } from './modules/order/documents.module';
 import { RbacService } from './auth/access/rabc.service';
 import { OrderModule } from './modules/order/order.module';
 import { ActivityModule } from './modules/activity.module';
+import { RolesGuard } from './auth/role.guard';
 
 @Module({
   imports: [
@@ -73,7 +74,7 @@ import { ActivityModule } from './modules/activity.module';
     },
     {
       provide: APP_GUARD,
-      useClass: RoleGuard,  // Register the Role Guard globally
+      useClass: RolesGuard,  // Register the Role Guard globally
     },
   ],
 })

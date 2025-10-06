@@ -140,61 +140,67 @@ const isUpdate = location.pathname.includes("line-item-update");
 
 const handleApprove = async () => {
   if (!selectedApproval) return;
-
   setIsApproving(true);
 
   try {
     const salesOrder = selectedApproval.orderId;
     const orderSplitId = selectedApproval.orderSplitId;
     const plant = selectedApproval?.details?.delivery?.shipFrom || "1001";
-    
 
-    if (isUpdate) {
-      // ✅ Update quantity using store function
-      for (const p of selectedApproval.details.changedProducts) {
-        const salesOrderItem = p.salesOrderItem ?? "000010"; // fallback if null or undefined
+    // ✅ Split products by isNew
+    const existingItems = selectedApproval.details.changedProducts.filter(p => !p.isNew);
+    const newItems = selectedApproval.details.changedProducts.filter(p => p.isNew);
 
+    // 🔹 1️⃣ Return immediately if any existing item has null salesOrderItem
+    if (existingItems.some(p => !p.salesOrderItem)) {
+      console.warn("Approval aborted: One or more existing items are missing salesOrderItem");
+      setIsApproving(false);
+      return; // Early return
+    }
 
-        console.log({
-  salesOrder,
-  salesOrderItem: salesOrderItem,
-  newQuantity: Number(p.newQuantity),
-  orderSplitId,
-  materialCode: p.materialCode,
-  reason: p.reason || "Quantity update"
-});
+    // 🔹 2️⃣ Update existing SAP line items
+    for (const p of existingItems) {
+      console.log("Updating existing line item:", {
+        salesOrder,
+        salesOrderItem: p.salesOrderItem,
+        newQuantity: p.newQuantity,
+        orderSplitId,
+        materialCode: p.materialCode,
+        reason: p.reason
+      });
 
-        await useApprovalStore.getState().updateLineItem(
-          salesOrder,
-          p.salesOrderItem || "000010", // fallback if missing
-          Number(p.newQuantity),
-          orderSplitId,
-          p.materialCode,
-          p.reason || "Quantity update",
-           Number(approvalId)
-        );
-      }
-    } else {
-      // ✅ Adding a new line item (send approval request)
-      const payloads = selectedApproval.details.changedProducts.map((p, index) => ({
+      await useApprovalStore.getState().updateLineItem(
+        salesOrder,
+        p.salesOrderItem,
+        Number(p.newQuantity),
+        orderSplitId,
+        p.materialCode,
+        p.reason || "Quantity update",
+        Number(approvalId)
+      );
+    }
+
+    // 🔹 3️⃣ Approve new line items
+    for (const p of newItems) {
+      const payload = {
         SalesOrder: salesOrder,
         Material: p.materialCode,
         RequestedQuantity: String(p.newQuantity || 0),
         RequestedQuantityUnit: "EA",
         ProductionPlant: plant,
-      }));
+      };
 
-      for (const payload of payloads) {
-        await useApprovalStore.getState().updateStatus(
-          Number(approvalId), // approval ID
-          "APPROVED",
-          payload,
-          salesOrder
-        );
-      }
+      console.log("Approving new line item:", payload);
+
+      await useApprovalStore.getState().updateStatus(
+        Number(approvalId),
+        "APPROVED",
+        payload,
+        salesOrder
+      );
     }
 
-    // ✅ Add activity log
+    // ✅ Add a single activity log after processing all items
     await addActivityComment(
       "Line Item Approved",
       `Line Item ${approvalId} approved for sales order ${salesOrder}`
@@ -209,6 +215,8 @@ const handleApprove = async () => {
     setIsApproving(false);
   }
 };
+
+
 
 const handleReject = async () => {
   setIsRejecting(true);
@@ -435,7 +443,7 @@ function formatDate(dateString?: string) {
             {product.oldQuantity}
             {(() => {
               const oldQ = Number(product.oldQuantity) || 0;
-              const newQ = Number(product.quantity) || 0;
+              const newQ = Number(product.newQuantity) || 0;
               if (newQ < oldQ) {
                 return (
                   <span className="ml-2 text-red-600 text-sm font-medium">

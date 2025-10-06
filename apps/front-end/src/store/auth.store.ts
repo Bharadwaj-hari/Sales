@@ -5,6 +5,7 @@ import { notification } from "antd";
 import { listActionsAndUrls } from "../util/role.helper";
 import { userInfo } from "os";
 import { ssoLogout } from "Service/sso.service";
+import { groupFrontEndRoutes } from "util/groupFrontend.roles";
 
 // Define User and AuthState interfaces
 interface IUser {
@@ -67,7 +68,8 @@ export const useAuthStore = create<IAuthState>()(
         },
 
         setTokens: (accessToken: string, refreshToken: string,user:any) => {
-          set({ accessToken, refreshToken, user: {...user,sso:true}} );
+                let access=groupFrontEndRoutes(user.access)
+          set({ accessToken, refreshToken, user: {...user,sso:true,accessInfo:access}} );
         },
 
         // Verify OTP
@@ -75,6 +77,7 @@ export const useAuthStore = create<IAuthState>()(
           await handleRequest(async () => {
             const response: any = await verifyOtpApi(email, otp);
             const data = response.data;
+          
 
             console.log(data, "response.data");
 
@@ -83,16 +86,13 @@ export const useAuthStore = create<IAuthState>()(
 
             if (response.success === true) {
               const user = response.user;
+                let access=groupFrontEndRoutes(user.access)
               const safeUser = {
                 ...user,
                 firstName: user.firstName || "",
                 lastName: user.lastName || ""
               };
 
-              let accessInfo: any[] = [];
-              if (user.role && typeof user.role !== "string" && user.role.module) {
-                accessInfo = listActionsAndUrls(user);
-              }
 
 
 
@@ -101,7 +101,7 @@ export const useAuthStore = create<IAuthState>()(
                   id: user.id,
                   email: user.email,
                   role: user.role,
-                  accessInfo,
+                  accessInfo:access as any,
                   sso:false
                 },
                 accessToken: response.access_token,

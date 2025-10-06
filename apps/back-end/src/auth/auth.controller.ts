@@ -16,16 +16,33 @@ import { JwtService } from '@nestjs/jwt';
 import { Response } from 'express';
 import { UserService } from 'src/modules/user/user.service';
 import { ConfigService } from '@nestjs/config';
+import * as fs from 'fs';
+import { plainToClass } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { AccessConfigDto } from './access.dto';
 
 @Public()
 @Controller('auth')
 export class AuthController {
+  accessConfig: AccessConfigDto;
+  private  jsonData;
   constructor(
+
     private authService: AuthService,
     private readonly jwtService: JwtService,
      private readonly userService: UserService,
      private readonly configService: ConfigService,
-  ) {}
+
+  ) {const rawData = fs.readFileSync('./role.config.json', 'utf-8');
+     this.jsonData = JSON.parse(rawData);
+ 
+    // Validate JSON against DTO
+    const validatedConfig = plainToClass(AccessConfigDto, { config: this.jsonData });
+    const errors = validateSync(validatedConfig);
+    if (errors.length > 0) {
+      throw new Error(`Invalid access configuration: ${JSON.stringify(errors)}`);
+    }
+    this.accessConfig = validatedConfig;}
 
   // ---------------- OTP login ----------------
   @Post('login/otp')
@@ -38,7 +55,7 @@ export class AuthController {
   @Post('otp')
   async sendOtp(@Body() otpDto: otpDto) {
     const { email } = otpDto;
-    return await this.authService.sendOtpForLoginDistributor(email);
+    return await this.authService.sendOtp(email);
   }
 
   @Post('refresh')
@@ -77,10 +94,12 @@ export class AuthController {
            );
            return ;
        }
-      // Redirect to frontend with tokens
-      
 
-      const userData = encodeURIComponent(JSON.stringify(data));
+      // Redirect to frontend with tokens
+    let access=this.jsonData.filter((v)=>v.role==user.role)[0]
+
+    
+      const userData = encodeURIComponent(JSON.stringify({...data,access}));
 
       
       res.redirect(

@@ -13,7 +13,8 @@ const Sider = () => {
     const userInfo = useUserInfo();
     const role = userInfo.role as Role;
     const navigations = Navigator.Navigations
-    const accessibleRoutes = filterRoutesByRole(navigations, role);
+    const accessInfo = userInfo?.accessInfo || [{frontEndRoutes:["/"]}];
+    const accessAbleRoutes = Navigator.Navigations.filter(route =>(accessInfo as any)?.frontEndRoutes.includes(route.path));
 
 
     return (
@@ -21,7 +22,7 @@ const Sider = () => {
             <Sidebar
                 collapsed={collapsed}
                 setCollapsed={setCollapsed}
-                routes={accessibleRoutes}
+                routes={accessAbleRoutes}
             />
         </div>
     )
