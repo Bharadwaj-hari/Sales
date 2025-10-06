@@ -5,6 +5,7 @@ import PaymentApproval from './payment';
 import LineItemApproval from './LineItemApproval';
 import PriceChangeApproval from './priceChange'; // You'll need to create this similarly
 import EditDeliveryItems from './editDelivery';
+import EditMainOrder from './EditMainOrder';
 
 const ApprovalPage: React.FC = () => {
   const { id, type } = useParams<{ id: string; type: string }>();
@@ -23,6 +24,8 @@ const ApprovalPage: React.FC = () => {
         return <PriceChangeApproval approvalId={id || ''} />;
        case 'delivery-change':
         return <EditDeliveryItems  />;
+         case 'mainOrder':
+        return <EditMainOrder/>;
       default:
         return <div>Unknown approval type</div>;
     }

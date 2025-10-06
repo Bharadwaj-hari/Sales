@@ -92,6 +92,108 @@ export class SalesService {
     }
   }
 
+  async updateSalesData(quoteId: string, updateDto: CreateSalesDataDto) {
+  const queryRunner = this.dataSource.createQueryRunner();
+  await queryRunner.connect();
+  await queryRunner.startTransaction();
+
+  try {
+    const { account, opportunity, quote, line_items } = updateDto;
+
+    // ✅ Find the quote (this ensures we’re updating existing data)
+    const existingQuote = await this.quoteRepository.findOne({
+      where: { quote_Id: quoteId },
+      relations: ['opportunity', 'opportunity.account', 'lineItems'],
+    });
+
+    if (!existingQuote) {
+      throw new NotFoundException(`Quote with ID ${quoteId} not found`);
+    }
+
+      console.log(`[updateSalesData] Found existing quote:`, existingQuote);
+
+    // ✅ Update Account
+    if (account) {
+       console.log(`[updateSalesData] Updating account ID ${existingQuote.opportunity.account.id} with`, account);
+      await this.accountRepository.update(
+        existingQuote.opportunity.account.id,
+        account
+      );
+    }
+
+    // ✅ Update Opportunity
+    if (opportunity) {
+       console.log(`[updateSalesData] Updating opportunity ID ${existingQuote.opportunity.opportunity_id} with`, opportunity);
+      await this.opportunityRepository.update(
+        existingQuote.opportunity.opportunity_id,
+        opportunity
+      );
+    }
+
+    // ✅ Update Quote (e.g., totalValue, delivery date, status, etc.)
+    if (quote) {
+        console.log(`[updateSalesData] Updating quote ID ${existingQuote.id} with`, quote);
+      await this.quoteRepository.update(existingQuote.id, quote);
+    }
+// Force status to Approved on first approval
+if (quote) {
+  console.log(`[updateSalesData] Updating quote ID ${existingQuote.id} with`, quote);
+
+  const updatedQuote = { ...quote };
+
+  // Always set to Approved regardless of current value
+  updatedQuote.status = 'Approved';
+
+  await this.quoteRepository.update(existingQuote.id, updatedQuote);
+}
+
+
+    // ✅ Handle Line Items
+    if (line_items && line_items.length > 0) {
+      for (const item of line_items) {
+        if ((item as any).id) {
+          // 🔹 Update existing line item
+          console.log(`[updateSalesData] Updating existing line item ID ${(item as any).id} with`, item);
+          await this.lineItemRepository.update((item as any).id, item);
+        } else {
+          // 🔹 Create new line item
+           console.log(`[updateSalesData] Creating new line item for quote ID ${existingQuote.id} with`, item);
+          const newLineItem = this.lineItemRepository.create({
+            ...item,
+            quote: existingQuote,
+          });
+          await this.lineItemRepository.save(newLineItem);
+        }
+      }
+
+      // Optionally: Remove deleted items if frontend marks them
+      const incomingIds = line_items.filter(i => (i as any).id).map(i => (i as any).id);
+      const toRemove = existingQuote.lineItems.filter(
+        li => !incomingIds.includes(li.id)
+      );
+      if (toRemove.length > 0) {
+        await this.lineItemRepository.remove(toRemove);
+      }
+    }
+
+    // ✅ Commit transaction
+    await queryRunner.commitTransaction();
+
+    // ✅ Refetch updated record
+    const updatedQuote = await this.quoteRepository.findOne({
+      where: { quote_Id: quoteId },
+      relations: ['opportunity', 'opportunity.account', 'lineItems'],
+    });
+
+    return updatedQuote;
+  } catch (err) {
+    await queryRunner.rollbackTransaction();
+    throw err;
+  } finally {
+    await queryRunner.release();
+  }
+}
+
  // sales.service.ts
   async getSalesTableData(queryDto: SalesQueryDto) {
     const {
@@ -110,7 +212,7 @@ export class SalesService {
     const offset = (pageNum - 1) * limitNum;
 
     // Build the query
-    const queryBuilder = this.accountRepository
+    /*const queryBuilder = this.accountRepository
       .createQueryBuilder('account')
       .innerJoin('account.opportunities', 'opportunity')
       .innerJoin('opportunity.quotes', 'quote')
@@ -124,8 +226,27 @@ export class SalesService {
         'quote.requested_delivery_date AS "expectedDeliveryDate"',
         'quote.status AS "status"',
         'quote.total_price AS "totalOrderValue"',
-      ]);
+        'quote.quote_Id AS "quoteId"',
+      ]);*/
+      const queryBuilder = this.accountRepository
+  .createQueryBuilder('account')
+  .innerJoin('account.opportunities', 'opportunity')
+  .leftJoin('opportunity.quotes', 'quote') // <-- left join
+  .leftJoin('quote.lineItems', 'lineItem') // <-- left join line items
+  .select([
+    'opportunity.opportunity_id AS "orderNo"',
+    'lineItem.material_code AS "productName"',
+    'opportunity.opportunity_name AS "quantity"',
+    'account.account_name AS "customer"',
+    'opportunity.opportunity_owner AS "orderDate"',
+    'quote.requested_delivery_date AS "expectedDeliveryDate"',
+    'quote.status AS "status"',
+    'quote.total_price AS "totalOrderValue"',
+    'quote.quote_Id AS "quoteId"',
+  ]);
 
+
+  
     // Apply search filter
     if (search) {
       queryBuilder.where(
@@ -157,13 +278,28 @@ export class SalesService {
     const total = await queryBuilder.getCount();
 
     // Apply sorting and pagination
-    const rawItems = await queryBuilder
-      .orderBy(`"${sortBy}"`, order === 'DESC' ? 'DESC' : 'ASC')
-      .addOrderBy('opportunity.close_date', 'DESC')
-      .offset(offset)
-      .limit(limitNum)
-      .getRawMany();
+const rawItems = await queryBuilder
+  .select([
+    // 'DISTINCT ON (quote.quote_Id) opportunity.opportunity_id AS "orderNo"',
+    'opportunity.opportunity_id AS "orderNo"',
+    'lineItem.material_code AS "productName"',
+    'opportunity.opportunity_name AS "quantity"',
+    'account.account_name AS "customer"',
+    'opportunity.opportunity_owner AS "orderDate"',
+    'quote.requested_delivery_date AS "expectedDeliveryDate"',
+    'quote.status AS "status"',
+    'quote.total_price AS "totalOrderValue"',
+    'quote.quote_Id AS "quoteId"',
+  ])
+  .orderBy('quote.quote_Id') // ensures DISTINCT ON works correctly
+  .getRawMany();
 
+
+      console.log('[getSalesTableData] Quotes and statuses:', rawItems.map(i => ({ quoteId: i.quoteId, status: i.status })));
+
+
+   //   console.log('[getSalesTableData] Raw items fetched:', rawItems);
+//console.log('[getSalesTableData] Quote IDs in fetched data:', rawItems.map(item => item.quote_Id || item.quoteId || 'N/A'));
     // Map raw items to DTO
     const items = rawItems.map((item) => ({
       orderNo: item.orderNo,

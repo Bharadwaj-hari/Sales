@@ -50,9 +50,24 @@ const handleRowClick = (row: any) => {
              row.requestType?.toLowerCase().includes('change')) {
     typeRoute = 'price-change';
 
-  } else if (row.requestType?.toLowerCase().includes('exception')) {
-    typeRoute = 'exception';
   }
+   else if (row.requestType?.toLowerCase().includes('exception')) {
+    typeRoute = 'exception';
+  } 
+ else if (row.requestType?.toLowerCase().includes('main order') || 
+         row.requestType?.toLowerCase().includes('mainorder')) {
+  typeRoute = 'main-order';
+}
+
+
+  const path = `/approvals/${typeRoute}/${row.id}`;
+
+   console.log("Redirecting approval:", {
+    requestType: row.requestType,
+    typeRoute,
+    path
+  });
+
 
   navigate(`/approvals/${typeRoute}/${row.id}`);
 };

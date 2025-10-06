@@ -1,0 +1,171 @@
+[
+    {
+        "role": "admin",
+        "access": [
+            {
+                "frontEndRoute": "/",
+                "backEndRoute": [
+                    "/",
+                    "/solar-application"
+                ]
+            },
+            {
+                "frontEndRoute": "/suborder/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:applicationId"
+                ]
+            },
+            {
+                "frontEndRoute": "/details/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/Users",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/Approvals",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/approvals/price-change/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/approvals/line-item/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/approvals/line-item-update/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+              {
+                "frontEndRoute": "/approvals/line-item-update/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            }
+            ,
+              {
+                "frontEndRoute": "/approvals/payment/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+              {
+                "frontEndRoute": "/approvals/exception/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },{
+                "frontEndRoute": "/approvals/main-order/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/bom/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            }
+
+//https://sales-portal-uat.viki.ai/bom/200100053800
+
+
+
+            
+        ]
+    },
+    {
+        "role": "Inspector",
+        "access": [
+            {
+                "frontEndRoute": "/inspection",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/inspection-details/:applicationId",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            }
+        ]
+    },
+    {
+        "role": "SuperAdmin",
+        "access": [
+            {
+                "frontEndRoute": "/",
+                "backEndRoute": [
+                    "/",
+                    "/dashboard",
+                    "/solar-application"
+                ]
+            },
+            {
+                "frontEndRoute": "/dashboard",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/applications",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/application-details/:applicationId",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/inspection",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/inspection-details/:applicationId",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            }
+        ]
+    }
+]

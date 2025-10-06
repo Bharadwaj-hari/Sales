@@ -10,10 +10,11 @@ import { ParseIntPipe } from '@nestjs/common';
 export class ApprovalController {
   constructor(private readonly approvalService: ApprovalService) { }
 
-  @Post()
-  create(@Body() dto: CreateApprovalDto) {
-    return this.approvalService.createApproval(dto);
-  }
+@Post()
+create(@Body() dto: CreateApprovalDto) {
+  console.log('dto',dto); // log the received data
+  return this.approvalService.createApproval(dto);
+}
 
   @Post('/get-approvals')
   getAll(@Body() dto: any) {
@@ -37,7 +38,7 @@ export class ApprovalController {
     @Param('id', ParseIntPipe) id: number,  // ✅ forces id to number
     @Body() body: { status: 'APPROVED' | 'REJECTED'|'PARTIAL_APPROVED'; lcData?: any; orderId?: string }
   ) {
-    console.log("Incoming updateApprovalStatus body:", body);
+   // console.log("Incoming updateApprovalStatus body:", body);
 
     return this.approvalService.updateStatus(
       id,

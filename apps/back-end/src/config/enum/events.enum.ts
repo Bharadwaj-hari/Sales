@@ -1,5 +1,5 @@
 export enum events{
-    loginDistributorOtp="loginDistributorOtp",
+    otpLogin="loginDistributorOtp",
     confirmOrderDistributor="confirmOrderDistributor",
     confirmOrderForOps="confirmOrderForOps"
 

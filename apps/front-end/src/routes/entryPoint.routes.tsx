@@ -10,8 +10,8 @@ const AppRoutes = () => {
   const isLoggedIn = userInfo?.id && userInfo?.email;
   const accessInfo = userInfo?.accessInfo || [];
 
-  const paths = accessInfo.map((action) => action.modulePageUrl);
-  const accessAbleRoutes = privateRoutes
+  const accessAbleRoutes = privateRoutes.filter(route => (accessInfo as any)?.frontEndRoutes?.includes(route.path));
+  console.log(accessAbleRoutes)
   // .filter(route => paths.includes(route.path));
 
   return (

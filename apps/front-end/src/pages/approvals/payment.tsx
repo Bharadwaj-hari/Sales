@@ -190,10 +190,10 @@ useEffect(() => {
     setCustomer(selectedApproval.customer || '');
     setOrderAmount(selectedApproval.orderAmount || '');
     setPaymentRefNo(selectedApproval.paymentRefNo || '');
-    setPaymentDate(selectedApproval.details.extractedData.dateOfIssue|| '');
+    setPaymentDate(selectedApproval.details.extractedData?.dateOfIssue|| '');
     setPaymentMethod(docType || '');
-    setLcNumber(selectedApproval.details.extractedData.lcNumber);
-    setLcAmount(selectedApproval.details.extractedData.amount);
+    setLcNumber(selectedApproval.details.extractedData?.lcNumber);
+    setLcAmount(selectedApproval.details.extractedData?.amount);
     setBgNumber(selectedApproval.bgNumber || '');
     setBgAmount(selectedApproval.bgAmount || '');
     setValidFrom(selectedApproval.validFrom || '15/11/2025');
@@ -206,7 +206,7 @@ useEffect(() => {
     setMasterOrderTotalValue(selectedApproval?.details?.masterOrder?.totalValue || '');
     setOpportunityId(selectedApproval?.details?.masterOrder?.opportunityId || '');
     setCRDD(formatDate(selectedApproval?.details.masterOrder?.crdd));
-    setLcCurrency(selectedApproval.details.extractedData.mandatory?.currency.value || '');
+    setLcCurrency(selectedApproval.details.extractedData?.mandatory?.currency.value || '');
     setSalesPerson(selectedApproval.salesPerson);
 
   }

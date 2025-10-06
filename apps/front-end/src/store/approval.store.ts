@@ -98,6 +98,34 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
         };
         break;
 
+      case "MAIN_ORDER":
+         payloadToSend = {
+          incoterm: extraPayload?.incoterm,
+          shipTo: extraPayload?.shipTo,
+          shipFrom: extraPayload?.shipFrom,
+          paymentTerm: extraPayload?.paymentTerm,
+          billedTo: extraPayload?.billedTo,
+          totalOrder: extraPayload?.totalOrder,
+          materialCode: extraPayload?.materialCode,
+          materialDescription: extraPayload?.materialDescription,
+          wattPeak: extraPayload?.wattPeak,
+          pricePerWP: extraPayload?.pricePerWP,
+          lineItemTotalValue: extraPayload?.lineItemTotalValue,
+          oldQuantity: extraPayload?.oldQuantity,
+          newQuantity: extraPayload?.newQuantity,
+          masterOrderQuantity: extraPayload?.masterOrderQuantity,
+          customer: extraPayload?.customer,
+          orderDate: extraPayload?.orderDate,
+          totalValue: extraPayload?.totalValue,
+          masterTotalValue: extraPayload?.masterTotalValue,
+          crdd: extraPayload?.crdd,
+          salesPerson: extraPayload?.salesPerson,
+          opportunityId: extraPayload?.opportunityId,
+          orderId: extraPayload?.orderId,
+          orderSplitId: extraPayload?.orderSplitId
+        };
+        break;
+
       default:
         payloadToSend = extraPayload; // fallback
     }
