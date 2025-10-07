@@ -785,6 +785,7 @@ export default function SubOrderFullDetails() {
             setEditingLineItemIndex(productIndex);
           }
         }
+        
         updatedProducts[productIndex] = currentProduct;
 
         const totalValue = updatedProducts
@@ -934,6 +935,11 @@ export default function SubOrderFullDetails() {
       delete newErrors[`approval-price-${index}`];
       return newErrors;
     });
+     const key = `main-${index}`;
+  setEditedApprovalPrices(prev => ({
+    ...prev,
+    [key]: newPrice
+  }));
 
     handleInputChange("subOrder", `products.${index}.pricePerWp`, newPrice);
 
@@ -978,572 +984,9 @@ export default function SubOrderFullDetails() {
     return Object.keys(errors).length === 0;
   };
 
-  /*const handleSendAllApprovals = async () => {
-  
-    if (!orderSplitId || !user?.id || !subOrderData) {
-      toast.error("Missing order or user information");
-      return;
-    }
-  
-    const isSendingPaymentApproval = isNonEmptyObject(editExtractedData);
-    const isSendingLineItemChanges =
-      editData?.subOrder.products.some(
-        p => p.isNew || (!p.isRemoved && p.quantity !== p.oldQuantity && p.reason)
-      ) || Object.keys(editedApprovalQuantities).length > 0;
-  
-       const salesOrderItemsWithQuantityChange = new Set(
-      editData?.subOrder.products
-        .filter(p => !p.isRemoved && p.quantity !== p.oldQuantity && p.reason)
-        .map(p => p.salesOrderItem)
-    );
-  
-    // Check if we're sending PRICE changes
-   const isSendingPriceChanges = editData?.subOrder.products.some(p => {
-      const priceChanged = p.pricePerWp !== p.oldPricePerWp;
-      const hasQuantityChange = salesOrderItemsWithQuantityChange.has(p.salesOrderItem);
-      console.log('p.salesOrderItem',p.salesOrderItem);
-      // ✅ Only send price change if price actually changed AND no quantity change exists for this item
-      return priceChanged && !hasQuantityChange;
-    });
-  
-    console.log('isSendingPriceChanges',isSendingPriceChanges)
-  
-      if (isSendingLineItemChanges && !validateLineItemChanges()) {
-      toast.error("Please provide reasons for all line item changes");
-      return;
-    }
-  
-    // Only validate line items if we're actually sending line item changes
-   if (isSendingPriceChanges) {
-      if (!validatePriceChanges()) {
-        toast.error("For Price Change requests, the Price Per Wp entered should be greater than the Min Price Per Wp");
-        return;
-      }
-      if (!validatePriceChangeReasons()) {
-        toast.error("Please provide reasons for all price changes");
-        return;
-      }
-    }
-  
-     if (isSendingPaymentApproval && !isSendingLineItemChanges && !isSendingPriceChanges) {
-      console.log("Sending only PAYMENT approval - skipping line item/price validation");
-    }
-    // Only validate prices if we're actually sending price changes
-    if (isSendingPriceChanges) {
-      if (!validatePriceChanges()) {
-        toast.error("For Price Change requests, the Price Per Wp entered should be greater than the Min Price Per Wp");
-        return;
-      }
-  
-      if (!validatePriceChangeReasons()) {
-        toast.error("Please provide reasons for all price changes");
-        return;
-      }
-    }
-  
-    // For PAYMENT approvals only, skip line item or price validations
-    if (isSendingPaymentApproval && !isSendingLineItemChanges && !isSendingPriceChanges) {
-      console.log("Sending only PAYMENT approval - skipping line item/price validation");
-    }
-  
-    let totalQuantity = 0;
-    if (isSendingLineItemChanges) {
-      const mainProductQuantities: Record<string, number> = {};
-      editData?.subOrder.products
-        .filter(p => !p.isRemoved)
-        .forEach(p => {
-          const key = p.salesOrderItem || "000010";
-          mainProductQuantities[key] = (mainProductQuantities[key] || 0) + p.quantity;
-        });
-  
-      approvals
-        .filter(a => (a.requestType === "LINE ITEM" || a.requestType === "LINE ITEM UPDATE") && a.orderSplitId === splitId)
-        .forEach((approval, groupIndex) => {
-          approval.details.changedProducts?.forEach((product, productIndex) => {
-            const key = `${groupIndex}-${productIndex}`;
-            const editedQty = editedApprovalQuantities[key];
-  
-            if (editedQty !== undefined) {
-              const salesOrderItem = product.salesOrderItem || "000010";
-              mainProductQuantities[salesOrderItem] = editedQty;
-            }
-          });
-        });
-  
-      totalQuantity = Object.values(mainProductQuantities).reduce((sum, qty) => sum + (qty || 0), 0);
-  
-      console.log("=== QUANTITY DEBUG ===");
-      console.log("Original Total Quantity:", originalTotalQuantity);
-      console.log("Current Total Quantity:", totalQuantity);
-      console.log("=== END DEBUG ===");
-  
-      if (totalQuantity !== originalTotalQuantity) {
-        toast.error(
-          `Total quantity mismatch! Expected ${originalTotalQuantity}, but got ${totalQuantity}.`
-        );
-        return;
-      }
-    }
-  
-    console.log("Total quantity including approvals:", totalQuantity);
-  if (isSendingPriceChanges && !validatePriceChanges()) {
-    toast.error("For Price Change requests, the Price Per Wp entered should be greater than the Min Price Per Wp");
-    return;
-  }
-  
-    console.log('editExtractedData', editExtractedData);
-  
-    if (editExtractedData === null) {
-      console.log("No extracted data — skipping PAYMENT approval.");
-    }
-  
-    const approvalsToSend: any[] = [];
-    console.log("=== Starting Approval Detection ===");
-  
-    // 1️⃣ Pending approvals
-    if (pendingApprovals.length > 0) {
-      approvalsToSend.push(...pendingApprovals);
-      console.log("Pending approvals found:", pendingApprovals.length);
-    }
-  
-    // 2️⃣ PRICE CHANGES - Only for existing items with explicit price changes
-    const existingProducts = editData?.subOrder.products.filter(p => !p.isNew && !p.isRemoved) || [];
-  const priceChangeProducts = existingProducts.filter(product => {
-    const key = `main-${editData?.subOrder.products.indexOf(product)}`;
-    const newPrice = editedApprovalPrices[key] ?? product.pricePerWp;
-    const reason = approvalReasons[key] ?? product.reason;
-    const hasQuantityChange = salesOrderItemsWithQuantityChange.has(product.salesOrderItem);
-  
-    // Only send PRICE CHANGE if reason exists, price changed, AND no quantity change exists
-    return reason && newPrice !== product.oldPricePerWp && !product.isNew && !product.isRemoved && !hasQuantityChange;
-  });
-  
-  
-    priceChangeProducts.forEach((product) => {
-      const key = `main-${editData?.subOrder.products.indexOf(product)}`;
-      const newPrice = editedApprovalPrices[key] ?? product.pricePerWp;
-      const reason = approvalReasons[key] ?? product.reason;
-  
-      approvalsToSend.push({
-        orderSplitId,
-        requestType: "PRICE CHANGE",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: newPrice.toString(),
-        orderId: subOrderData.subOrder.id,
-        details: {
-          soNumber: subOrderData.subOrder.id,
-          customer: subOrderData.subOrder.customer,
-          orderDate: subOrderData.subOrder.orderDate,
-          totalValue: subOrderData.subOrder.totalValue,
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          salesPerson: selectedOrder.salesPerson || "N/A",
-          crdd: subOrderData.subOrder.requestedDeliveryDate,
-          quantity: product.quantity,
-          changedProducts: [
-            {
-              materialCode: product.code,
-              materialDescription: product.name,
-              wattPeak: product.wattPeak,
-              oldQuantity: product.oldQuantity || product.quantity,
-              newQuantity: product.quantity,
-              oldPricePerWp: product.oldPricePerWp,
-              pricePerWp: newPrice,
-              total: product.quantity * newPrice,
-              reason,
-              salesOrderItem: product.salesOrderItem || "000010",
-            },
-          ],
-        },
-      });
-    });
-  
-    // 3️⃣ Edited approvals from approvals section
-    // 3️⃣ Edited approvals from approvals section - FIXED: Properly handle LINE ITEM UPDATE
-  approvals
-    .filter(a => (a.requestType === "LINE ITEM" || a.requestType === "PRICE CHANGE" || a.requestType === "LINE ITEM UPDATE") && a.orderSplitId === splitId)
-    .forEach((approval, approvalIndex) => {
-      approval.details.changedProducts?.forEach((product, productIndex) => {
-        const key = `${approvalIndex}-${productIndex}`;
-        const editedQuantity = editedApprovalQuantities[key];
-        const editedPrice = editedApprovalPrices[key];
-        const reason = approvalQtyReasons[key] ?? approvalReasons[key];
-  
-        const hasQuantityChange = editedQuantity !== undefined && editedQuantity !== product.newQuantity;
-        const hasPriceChange = editedPrice !== undefined && editedPrice !== product.pricePerWp;
-        const hasValidReason = reason && reason.trim() !== "";
-  
-        if ((hasQuantityChange || hasPriceChange) && hasValidReason) {
-          let requestType = approval.requestType;
-  
-          if (hasPriceChange && !hasQuantityChange) {
-            requestType = "PRICE CHANGE";
-          } else if (hasQuantityChange && !hasPriceChange) {
-            requestType = approval.requestType === "LINE ITEM" ? "LINE ITEM" : "LINE ITEM UPDATE";
-          } else if (hasQuantityChange && hasPriceChange) {
-            requestType = product.isNew ? "LINE ITEM" : "PRICE CHANGE";
-          }
-  
-          const finalQuantity = editedQuantity ?? product.newQuantity ?? product.quantity;
-          const finalPrice = editedPrice ?? product.pricePerWp;
-  
-          // FIX: For LINE ITEM UPDATE, update the existing main product (salesOrderItem "000010")
-          if (requestType === "LINE ITEM UPDATE" && !product.isNew) {
-            setEditData(prev => {
-              if (!prev) return prev;
-              
-              const updatedProducts = [...prev.subOrder.products];
-              let productUpdated = false;
-  
-              // For LINE ITEM UPDATE, we should update the main product line (salesOrderItem "000010")
-              // Find the existing product in the main products array
-              const existingProductIndex = updatedProducts.findIndex(
-                p => p.code === product.materialCode && 
-                     (p.salesOrderItem === "000010" || p.salesOrderItem === product.salesOrderItem) &&
-                     !p.isNew
-              );
-              
-              if (existingProductIndex !== -1) {
-                // Update existing main product
-                updatedProducts[existingProductIndex] = {
-                  ...updatedProducts[existingProductIndex],
-                  quantity: finalQuantity,
-                  totalValue: finalQuantity * (editedPrice ?? updatedProducts[existingProductIndex].pricePerWp),
-                  oldQuantity: product.oldQuantity,
-                  reason: reason,
-                  // Preserve the salesOrderItem as "000010" for main products
-                  salesOrderItem: "000010"
-                };
-                productUpdated = true;
-                console.log(`✅ Updated existing line item: ${product.materialCode}, new quantity: ${finalQuantity}`);
-              } else {
-                console.log(`❌ Could not find existing product to update: ${product.materialCode}`);
-              }
-  
-              if (productUpdated) {
-                const totalValue = updatedProducts
-                  .filter(p => !p.isRemoved)
-                  .reduce((sum, p) => sum + p.totalValue, 0);
-  
-                return {
-                  ...prev,
-                  subOrder: {
-                    ...prev.subOrder,
-                    products: updatedProducts,
-                    totalValue,
-                  },
-                  payment: {
-                    ...prev.payment,
-                    totalAmount: totalValue,
-                  },
-                };
-              }
-              
-              return prev;
-            });
-          }
-  
-          // For new LINE ITEM requests, they should create new line items with their salesOrderItem
-          if (requestType === "LINE ITEM" && product.isNew) {
-            setEditData(prev => {
-              if (!prev) return prev;
-              
-              const updatedProducts = [...prev.subOrder.products];
-              
-              // Check if this new line item already exists to avoid duplicates
-              const existingProductIndex = updatedProducts.findIndex(
-                p => p.code === product.materialCode && p.salesOrderItem === product.salesOrderItem
-              );
-              
-              if (existingProductIndex === -1) {
-                // Create new product entry for this salesOrderItem
-                const newProduct: Product = {
-                  code: product.materialCode,
-                  name: product.materialDescription,
-                  wattPeak: product.wattPeak?.toString() || "",
-                  quantity: finalQuantity,
-                  oldQuantity: product.oldQuantity,
-                  pricePerWp: finalPrice,
-                  oldPricePerWp: product.oldPricePerWp,
-                  totalValue: finalQuantity * finalPrice,
-                  reason: reason,
-                  salesOrderItem: product.salesOrderItem,
-                  isNew: true,
-                  isRemoved: false
-                };
-                updatedProducts.push(newProduct);
-                
-                const totalValue = updatedProducts
-                  .filter(p => !p.isRemoved)
-                  .reduce((sum, p) => sum + p.totalValue, 0);
-  
-                return {
-                  ...prev,
-                  subOrder: {
-                    ...prev.subOrder,
-                    products: updatedProducts,
-                    totalValue,
-                  },
-                  payment: {
-                    ...prev.payment,
-                    totalAmount: totalValue,
-                  },
-                };
-              }
-              
-              return prev;
-            });
-          }
-  
-          approvalsToSend.push({
-            orderSplitId,
-            requestType,
-            requestedBy: user.id,
-            status: "Pending",
-            customer: subOrderData.subOrder.customer,
-            orderAmount: finalPrice.toString(),
-            orderId: subOrderData.subOrder.id,
-            details: {
-              soNumber: subOrderData.subOrder.id,
-              customer: subOrderData.subOrder.customer,
-              orderDate: subOrderData.subOrder.orderDate,
-              totalValue: subOrderData.subOrder.totalValue,
-              opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-              salesPerson: selectedOrder.salesPerson || "N/A",
-              crdd: subOrderData.subOrder.requestedDeliveryDate,
-              quantity: finalQuantity,
-              changedProducts: [
-                {
-                  materialCode: product.materialCode,
-                  materialDescription: product.materialDescription,
-                  wattPeak: product.wattPeak,
-                  oldQuantity: product.oldQuantity,
-                  newQuantity: finalQuantity,
-                  oldPricePerWp: product.pricePerWp,
-                  pricePerWp: finalPrice,
-                  total: finalQuantity * finalPrice,
-                  reason,
-                  salesOrderItem: product.salesOrderItem,
-                  isNew: product.isNew,
-                },
-              ],
-            },
-          });
-        }
-      });
-    });
-  
-    // 4️⃣ Edited SAP line items (existing) - QUANTITY CHANGES ONLY
-    const editedLineItems = editData?.subOrder.products
-      .filter(p => !p.isNew && !p.isRemoved && p.quantity !== p.oldQuantity && p.reason)
-      .map(p => ({
-        materialCode: p.code,
-        materialDescription: p.name,
-        wattPeak: p.wattPeak,
-        oldQuantity: p.oldQuantity,
-        newQuantity: p.quantity,
-        oldPricePerWp: p.pricePerWp,
-        pricePerWp: p.pricePerWp,
-        total: p.quantity * p.pricePerWp,
-        reason: p.reason,
-        salesOrderItem: p.salesOrderItem,
-      }));
-  
-    if (editedLineItems.length > 0) {
-      approvalsToSend.push({
-        orderSplitId,
-        requestType: "LINE ITEM UPDATE",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-        details: {
-          soNumber: subOrderData.subOrder.id,
-          customer: subOrderData.subOrder.customer,
-          orderDate: subOrderData.subOrder.orderDate,
-          totalValue: subOrderData.subOrder.totalValue,
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          salesPerson: selectedOrder.salesPerson || "N/A",
-          crdd: subOrderData.subOrder.requestedDeliveryDate,
-          quantity: editedLineItems.reduce((sum, p) => sum + p.newQuantity, 0),
-          changedProducts: editedLineItems,
-        },
-      });
-    }
-  
-    // 5️⃣ Newly added line items
-    const newLineItems = editData?.subOrder.products
-      .filter(p => p.isNew && !p.isRemoved && p.reason)
-      .map(p => ({
-        materialCode: p.code,
-        materialDescription: p.name,
-        wattPeak: p.wattPeak,
-        oldQuantity: p.oldQuantity || 0,
-        newQuantity: p.quantity,
-        oldPricePerWp: p.oldPricePerWp,
-        pricePerWp: p.pricePerWp,
-        total: p.totalValue,
-        reason: p.reason || "N/A",
-        isNew: p.isNew,
-        salesOrderItem: p.salesOrderItem,
-      }));
-  
-    if (newLineItems.length > 0) {
-      approvalsToSend.push({
-        orderSplitId,
-        requestType: "LINE ITEM",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-        details: {
-          soNumber: subOrderData.subOrder.id,
-          customer: subOrderData.subOrder.customer,
-          orderDate: subOrderData.subOrder.orderDate,
-          totalValue: subOrderData.subOrder.totalValue,
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          salesPerson: selectedOrder.salesPerson || "N/A",
-          crdd: subOrderData.subOrder.requestedDeliveryDate,
-          quantity: newLineItems.reduce((sum, p) => sum + p.newQuantity, 0),
-          changedProducts: newLineItems,
-        },
-      });
-    }
-  
-    // 6️⃣ Payment approvals
-    if (isNonEmptyObject(editExtractedData)) {
-      approvalsToSend.push({
-        orderSplitId,
-        requestType: "PAYMENT",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-        details: {
-          subOrder: {
-            customer: subOrderData.subOrder.customer,
-            orderDate: subOrderData.subOrder.orderDate,
-            totalValue: subOrderData.subOrder.totalValue,
-            quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-            expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
-          },
-          masterOrder: {
-            opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-            customer: subOrderData.masterOrder.customer,
-            salesPerson: selectedOrder.salesPerson || "N/A",
-            totalValue: subOrderData.masterOrder.totalValue,
-            quantity: subOrderData.masterOrder.quantity,
-            crdd: subOrderData.masterOrder.orderDate,
-          },
-          extractedData: editExtractedData,
-        },
-      });
-  
-      setEditExtractedData(null);
-      setShowExtractedData(false);
-      setIsEditingExtracted(false);
-      useDocumentStore.getState().clearExtractedData();
-    }
-  
-    // 7️⃣ Delivery edits
-    const deliveryApprovals = pendingApprovals.filter(a => a.requestType === "DELIVERY_EDIT");
-    if (deliveryApprovals.length > 0) approvalsToSend.push(...deliveryApprovals);
-  
-    // Remove duplicates
-    const uniqueApprovals = approvalsToSend.reduce((acc, current) => {
-      const key = current.details.changedProducts
-        ?.map(product => `${product.materialCode}-${product.salesOrderItem}-${current.requestType}`)
-        .join('|') || current.requestType;
-  
-      if (!acc[key]) {
-        acc[key] = current;
-      } else {
-        console.log(`Removing duplicate approval: ${key}`);
-      }
-      return acc;
-    }, {} as Record<string, any>);
-  
-    const finalApprovalsToSend = Object.values(uniqueApprovals);
-  
-    console.log("Total approvals to send:", finalApprovalsToSend.length);
-    if (finalApprovalsToSend.length === 0) {
-      toast.warn("No changes to send for approval");
-      return;
-    }
-  
-    console.log('finalApprovalsToSend', finalApprovalsToSend);
-  
-    const hasLineItemChanges = finalApprovalsToSend.some(approval =>
-      approval.requestType === "LINE ITEM" || approval.requestType === "LINE ITEM UPDATE"
-    );
-  
-    if (hasLineItemChanges && totalQuantity !== originalTotalQuantity) {
-      toast.error(
-        `Total quantity mismatch! Expected ${originalTotalQuantity}, but got ${totalQuantity}.`
-      );
-      return;
-    }
-  
-    // 🔄 Send all approvals
-    try {
-      for (const req of finalApprovalsToSend) {
-        const updateExistingLineItems = async (subOrderId: string, changedProducts: any[], orderSplitId: string) => {
-          if (!changedProducts || changedProducts.length === 0) return;
-          console.log(`Updating LINE_ITEMs for subOrder ${subOrderId}`);
-          console.log("Products to update:", JSON.stringify(changedProducts, null, 2));
-          for (const product of changedProducts) {
-            if (product.salesOrderItem && !product.isNew) {
-              console.log(`Updating salesOrderItem=${product.salesOrderItem}, newQuantity=${product.newQuantity}, materialCode=${product.materialCode}`);
-              await updateLineItem(subOrderId, product.salesOrderItem, product.newQuantity, orderSplitId);
-            } else {
-              console.log(`Sending NEW line item for approval: materialCode=${product.materialCode}, newQuantity=${product.newQuantity}`);
-            }
-          }
-        };
-        await sendApprovalRequest(req);
-        
-        await addActivityComment("Approval Sent", `${req.requestType} approval sent for sub-order ${subOrderData.subOrder.id}`);
-        toast.success(`${req.requestType} approval request sent!`);
-      }
-  
-      // ✅ Reset states
-      setEditExtractedData(null);
-      setPendingApprovals([]);
-      setShowLineItemInputs(false);
-      setEditedApprovalPrices({});
-      setEditedApprovalQuantities({});
-      setApprovalReasons({});
-      setApprovalQtyReasons({});
-      setEditingApprovalPrice(null);
-      setIsPriceEditingMode(false);
-      setIsEditingExtracted(false);
-      setShowExtractedData(false);
-  
-      setEditData(prev => ({
-        ...prev,
-        subOrder: {
-          ...prev.subOrder,
-          products: prev.subOrder.products.map(p => ({
-            ...p,
-            oldQuantity: p.quantity,
-            oldPricePerWp: p.pricePerWp,
-            reason: "",
-          })),
-        },
-      }));
-  
-      await fetchApprovals();
-    } catch (error: any) {
-      console.error("Error sending approval request:", error);
-      toast.error(error.response?.data?.message || error.message || "Failed to send approval requests");
-    }
-  };*/
 
-  const handleSendAllApprovals = async () => {
+
+ const handleSendAllApprovals = async () => {
     if (!orderSplitId || !user?.id || !subOrderData) {
       toast.error("Missing order or user information");
       return;
@@ -1584,26 +1027,6 @@ export default function SubOrderFullDetails() {
       }
     }
 
- /*   if (isSendingPaymentApproval && !isSendingLineItemChanges && !isSendingPriceChanges) {
-      console.log("Sending only PAYMENT approval - skipping line item/price validation");
-    }
-
-    // 🔴 FIX: Only run quantity validation when there are actual line item changes
-    let totalQuantity = 0;
-    let shouldValidateQuantity = false;
-
-    console.log("Total quantity including approvals:", totalQuantity);
-    if (isSendingPriceChanges && !validatePriceChanges()) {
-      toast.error("For Price Change requests, the Price Per Wp entered should be greater than the Min Price Per Wp");
-      return;
-    }
-
-    console.log('editExtractedData', editExtractedData);
-
-    if (editExtractedData === null) {
-      console.log("No extracted data — skipping PAYMENT approval.");
-    }*/
-
     const approvalsToSend: any[] = [];
     const processedLineItems = new Set();
 
@@ -1621,7 +1044,10 @@ export default function SubOrderFullDetails() {
           const reason = approvalQtyReasons[key] ?? approvalReasons[key];
 
           const hasQuantityChange = editedQuantity !== undefined && editedQuantity !== product.newQuantity;
-          const hasPriceChange = editedPrice !== undefined && editedPrice !== product.pricePerWp;
+         const hasPriceChange =
+  editedPrice !== undefined &&
+  editedPrice !== (product.oldPricePerWp ?? product.pricePerWp);
+
           const hasValidReason = reason && reason.trim() !== "";
 
           if ((hasQuantityChange || hasPriceChange) && hasValidReason) {
@@ -1888,7 +1314,13 @@ export default function SubOrderFullDetails() {
         const lineItemKey = `${p.code}-${p.salesOrderItem || "000010"}`;
         return { ...p, lineItemKey };
       })
-      .filter(p => !processedLineItems.has(p.lineItemKey))
+     .filter(p => {
+    const isPriceChange = isPriceEditMode && 
+      p.pricePerWp !== p.oldPricePerWp && 
+      p.reason?.trim();
+    
+    return !processedLineItems.has(p.lineItemKey) && !isPriceChange;
+  })
       .map(p => ({
         materialCode: p.code,
         materialDescription: p.name,
@@ -2134,6 +1566,8 @@ if (isPriceEditMode || (hasFinalPriceChanges && !hasFinalLineItemChanges)) {
       toast.error(error.response?.data?.message || error.message || "Failed to send approval requests");
     }
   };
+
+
 
   const handleApprovalQuantityChange = (
     groupIndex: number,
@@ -2990,7 +2424,6 @@ const approvalGroups = Object.values(groupedApprovals);
                                   </div>
                                 )}
                               <div className="mt-2">
-                               {/*
                                 <input
                                   type="text"
                                   value={product.reason || ""}
@@ -3001,7 +2434,7 @@ const approvalGroups = Object.values(groupedApprovals);
                                   disabled={hasPendingApprovals(product.code, product.salesOrderItem || "000010") &&
                                     !hasApprovedPriceChange(product.code, product.salesOrderItem || "000010")}
                                 />
-                                */}
+                                
                                 {priceValidationErrors[`price-${globalIndex}`] && (
                                   <div className="text-red-500 text-xs mt-1">
                                     {priceValidationErrors[`price-${globalIndex}`]}
