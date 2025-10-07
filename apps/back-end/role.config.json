@@ -1,6 +1,6 @@
 [
     {
-        "role": "admin",
+        "role": "Admin",
         "access": [
             {
                 "frontEndRoute": "/",
@@ -87,17 +87,12 @@
                 ]
             },
             {
-                "frontEndRoute": "/bom/:id",
+                "frontEndRoute": "/Bom/:materialCode",
                 "backEndRoute": [
                     "/solar-application",
                     "/solar-application/:id"
                 ]
             }
-
-//https://sales-portal-uat.viki.ai/bom/200100053800
-
-
-
             
         ]
     },
