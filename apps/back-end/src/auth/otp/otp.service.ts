@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OtpEntity } from './otp.entity';
 import { ConfigService } from '@nestjs/config';
+import * as path from 'path';
  
 import { EventEmitter2, EventEmitterReadinessWatcher } from '@nestjs/event-emitter';
 import { events } from 'src/config/enum/events.enum';
@@ -22,8 +23,12 @@ export class OtpService {
     private configService: ConfigService,
     private eventEmitter: EventEmitter2,
   ) {
-         this.rawData = fs.readFileSync('./role.config.json', 'utf-8');
-         this.jsonData = JSON.parse(this.rawData);
+       // this.rawData = fs.readFileSync('./role.config.json', 'utf-8');
+    // this.jsonData = JSON.parse(this.rawData);
+    const filePath = path.resolve(process.cwd(), 'role.config.json');
+    this.rawData = fs.readFileSync(filePath, 'utf-8');
+    this.jsonData = JSON.parse(this.rawData);
+
  
   }
  
