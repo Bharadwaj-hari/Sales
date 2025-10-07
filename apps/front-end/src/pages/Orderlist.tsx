@@ -49,7 +49,7 @@ import { useNavigate } from 'react-router-dom';
       width: '110px', // Reduced width
       format: (value: string) => {
         if (!value) return "";
-        const parts = value.split("|");
+        const parts = value?.split("|");
         return parts[parts.length - 1].trim();
       }
     },
@@ -67,7 +67,7 @@ import { useNavigate } from 'react-router-dom';
       id: 'expectedDeliveryDate',
       label: 'CRDD',
       width: '100px', // Reduced width
-      format: (value: string) => new Date(value).toLocaleDateString("en-GB", {
+      format: (value: string) => new Date(value)?.toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "2-digit",
         year: "numeric"
@@ -79,7 +79,7 @@ import { useNavigate } from 'react-router-dom';
       align: 'right' as const,
       width: '120px', // Reduced width
       format: (value: number) => (
-        <span className="font-mono">Rs {value.toLocaleString()}</span>
+        <span className="font-mono">Rs {value?.toLocaleString()}</span>
       ),
     },
     {

@@ -20,12 +20,14 @@ import * as fs from 'fs';
 import { plainToClass } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { AccessConfigDto } from './access.dto';
+import * as path from 'path';
 
 @Public()
 @Controller('auth')
 export class AuthController {
   accessConfig: AccessConfigDto;
   private  jsonData;
+   private rawData;
   constructor(
 
     private authService: AuthService,
@@ -33,8 +35,10 @@ export class AuthController {
      private readonly userService: UserService,
      private readonly configService: ConfigService,
 
-  ) {const rawData = fs.readFileSync('./role.config.json', 'utf-8');
-     this.jsonData = JSON.parse(rawData);
+  ) { const filePath = path.resolve(process.cwd(), 'role.config.json');
+      this.rawData = fs.readFileSync(filePath, 'utf-8');
+      this.jsonData = JSON.parse(this.rawData);
+  
  
     // Validate JSON against DTO
     const validatedConfig = plainToClass(AccessConfigDto, { config: this.jsonData });
@@ -102,6 +106,7 @@ export class AuthController {
 
     
       const userData = encodeURIComponent(JSON.stringify({...data,access}));
+      console.log('userData',userData);
 
 
       return res.redirect(302,
