@@ -205,6 +205,7 @@ function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData
 
 
 export default function SubOrderFullDetails() {
+  const [isPriceEditMode, setIsPriceEditMode] = useState(false);
   const { uploadFile, uploading, extractedData, updateExtractedData } = useDocumentStore();
   const [isEditing, setIsEditing] = useState(false);
   const selectedOrder = useSalesStore((state) => state.orderSelected);
@@ -1562,7 +1563,7 @@ export default function SubOrderFullDetails() {
     );
 
     // Check if we're sending PRICE changes
-    const isSendingPriceChanges = editData?.subOrder.products.some(p => {
+    const isSendingPriceChanges = isPriceEditMode || editData?.subOrder.products.some(p => {
       const priceChanged = p.pricePerWp !== p.oldPricePerWp;
       const hasQuantityChange = salesOrderItemsWithQuantityChange.has(p.salesOrderItem);
       return priceChanged && !hasQuantityChange;
@@ -1800,10 +1801,24 @@ export default function SubOrderFullDetails() {
     const newPrice = editedApprovalPrices[key] ?? product.pricePerWp;
     const reason = approvalReasons[key] ?? product.reason;
     const hasQuantityChange = salesOrderItemsWithQuantityChange.has(product.salesOrderItem);
-    if (reason && newPrice !== product.oldPricePerWp && !hasQuantityChange) {
+
+       const shouldCreatePriceChange = 
+      (isPriceEditMode && reason && reason.trim() !== "" && newPrice !== product.oldPricePerWp) ||
+      (reason && reason.trim() !== "" && newPrice !== product.oldPricePerWp && !hasQuantityChange && !product.isNew);
+
+    if (shouldCreatePriceChange) {
+      const lineItemKey = `${product.code}-${product.salesOrderItem}`;
+      
+      if (processedLineItems.has(lineItemKey)) {
+        return;
+      }
+      processedLineItems.add(lineItemKey);
+
+      console.log(`Creating PRICE CHANGE approval for: ${product.code}, Price Edit Mode: ${isPriceEditMode}`);
+
       approvalsToSend.push({
         orderSplitId,
-        requestType: "PRICE CHANGE",
+        requestType: "PRICE CHANGE", // Always PRICE CHANGE when in price edit mode
         requestedBy: user.id,
         status: "Pending",
         customer: subOrderData.subOrder.customer,
@@ -1824,7 +1839,7 @@ export default function SubOrderFullDetails() {
               materialDescription: product.name,
               wattPeak: product.wattPeak,
               oldQuantity: product.oldQuantity || product.quantity,
-              newQuantity: product.quantity,
+              newQuantity: product.quantity, // Quantity remains same for pure price change
               oldPricePerWp: product.oldPricePerWp,
               pricePerWp: newPrice,
               total: product.quantity * newPrice,
@@ -1836,6 +1851,7 @@ export default function SubOrderFullDetails() {
       });
     }
   });
+
 
 
     // 4️⃣ COMBINED LINE ITEM REQUEST - NEW AND UPDATED ITEMS TOGETHER
@@ -2003,14 +2019,11 @@ const hasFinalPriceChanges = finalApprovalsToSend.some(
 
 // === VALIDATION LOGIC ===
 
-// 1️⃣ If we only have PRICE CHANGE approvals → skip quantity validation
-if (hasFinalPriceChanges && !hasFinalLineItemChanges) {
-  console.log("✅ Pure PRICE CHANGE approval, skipping quantity validation");
-}
-
-// 2️⃣ If we have LINE ITEM changes → perform quantity validation
-// Only validate quantity if there are line item changes in final approvals
-if (hasFinalLineItemChanges) {
+// ✅ If we're in Price Edit Mode, or only have price changes, skip quantity validation
+if (isPriceEditMode || (hasFinalPriceChanges && !hasFinalLineItemChanges)) {
+  console.log("✅ Price Edit Mode or Pure PRICE CHANGE approval — skipping quantity validation");
+} else if (hasFinalLineItemChanges) {
+  // ✅ Only perform quantity validation for line item changes
   let totalQuantity = 0;
 
   const mainProductQuantities: Record<string, number> = {};
@@ -2053,7 +2066,7 @@ if (hasFinalLineItemChanges) {
 
   console.log("✅ Quantity validation passed");
 } else {
-  console.log("✅ No LINE ITEM changes — skipping quantity validation");
+  console.log("✅ No LINE ITEM or PRICE CHANGE — skipping quantity validation");
 }
 
 
@@ -2088,6 +2101,7 @@ if (hasFinalLineItemChanges) {
       }
 
       // ✅ Reset states
+        setIsPriceEditMode(false);
       setEditExtractedData(null);
       setPendingApprovals([]);
       setShowLineItemInputs(false);
@@ -2300,6 +2314,7 @@ if (hasFinalLineItemChanges) {
 
 
     setIsPriceEditingMode(true);
+     setIsPriceEditMode(true);
     setPricePerWp(true);
 
     setEditData(prev => {
@@ -2329,7 +2344,7 @@ if (hasFinalLineItemChanges) {
     });
   };
 
-  const validatePriceChangeReasons = (): boolean => {
+ /* const validatePriceChangeReasons = (): boolean => {
     const errors: { [key: string]: string } = {};
 
     // Check main product price changes
@@ -2360,12 +2375,57 @@ if (hasFinalLineItemChanges) {
 
     setPriceValidationErrors(prev => ({ ...prev, ...errors }));
     return Object.keys(errors).length === 0;
-  };
+  };*/
+
+  const validatePriceChangeReasons = (): boolean => {
+  const errors: { [key: string]: string } = {};
+
+  if (editData) {
+    editData.subOrder.products.forEach((product, index) => {
+      const priceChangedNow =
+        editedApprovalPrices[`main-${index}`] !== undefined &&
+        editedApprovalPrices[`main-${index}`] !== product.oldPricePerWp;
+
+      // ✅ Only check for products whose price was actually changed now
+      if (priceChangedNow && !product.reason?.trim()) {
+        errors[`price-${index}`] = "Reason is required for price change";
+      }
+    });
+  }
+
+  // Check approval section price changes
+  approvals
+    .filter(
+      a =>
+        (a.requestType === "PRICE CHANGE" ||
+          a.requestType === "LINE ITEM") &&
+        a.orderSplitId === splitId
+    )
+    .forEach((approval, approvalIndex) => {
+      approval.details.changedProducts?.forEach((product, productIndex) => {
+        const key = `${approvalIndex}-${productIndex}`;
+        const editedPrice = editedApprovalPrices[key];
+        const reason = approvalReasons[key];
+
+        const priceChanged =
+          editedPrice !== undefined && editedPrice !== product.pricePerWp;
+
+        // ✅ Only validate those edited in this session
+        if (priceChanged && !reason?.trim()) {
+          errors[`approval-price-${key}`] = "Reason is required for price change";
+        }
+      });
+    });
+
+  setPriceValidationErrors(prev => ({ ...prev, ...errors }));
+  return Object.keys(errors).length === 0;
+};
 
   // Modify the handleCancelAllPrices function:
   const handleCancelAllPrices = () => {
     setIsPriceEditingMode(false);
     setPricePerWp(false);
+     setIsPriceEditMode(false);
     setEditData(prev => {
       if (!prev) return prev;
 

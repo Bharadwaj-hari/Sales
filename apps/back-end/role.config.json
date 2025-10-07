@@ -1,6 +1,6 @@
 [
     {
-        "role": "admin",
+        "role": "Admin",
         "access": [
             {
                 "frontEndRoute": "/",
@@ -87,7 +87,7 @@
                 ]
             },
             {
-                "frontEndRoute": "/bom/:id",
+                "frontEndRoute": "/Bom/:materialCode",
                 "backEndRoute": [
                     "/solar-application",
                     "/solar-application/:id"
