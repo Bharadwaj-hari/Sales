@@ -93,7 +93,7 @@ import { useNavigate } from 'react-router-dom';
           rejected: 'bg-red-100 text-red-800',
           processing: 'bg-blue-100 text-blue-800',
           completed: 'bg-purple-100 text-purple-800',
-        }[value.toLowerCase()] || 'bg-gray-100 text-gray-800';
+        }[value?.toLowerCase()] || 'bg-gray-100 text-gray-800';
 
         return (
           <span
