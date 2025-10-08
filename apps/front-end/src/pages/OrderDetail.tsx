@@ -726,7 +726,12 @@ const handleExtractedSave = async () => {
       </div>
 
       {orderData.splitOrders.length > 0 && 
-        <SubOrdersDashboard subOrders={orderData.splitOrders}></SubOrdersDashboard>
+        <SubOrdersDashboard 
+  subOrders={orderData?.splitOrders || []} 
+  masterStatus={orderData?.status}
+  approvals={orderData?.approvals}
+/>
+
       }
 
       {/* Delivery Details */}

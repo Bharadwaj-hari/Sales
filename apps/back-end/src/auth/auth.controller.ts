@@ -101,7 +101,7 @@ export class AuthController {
 
       // Redirect to frontend with tokens
 
-    let access=this.jsonData.filter((v)=>v.role==user.role)[0]
+    let access=this.jsonData.filter((v)=>v.role==data.role)[0]
 
 
     

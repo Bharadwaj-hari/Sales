@@ -55,6 +55,10 @@ export class OrderSplit {
   @Column({ nullable: true })
   soNumber:string;
 
+  @Column({ default: false })
+isDoCreated: boolean;
+
+
   // src/entity/sub.order.entity.ts
 @Column({ type: 'date', nullable: true })
 requestedDeliveryDate?: string;
@@ -64,5 +68,8 @@ requestedDeliveryDate?: string;
 
   @Column({ type: 'jsonb', nullable: true })
   accountInfo?: any; 
+
+   @OneToMany(() => Approval, approval => approval.salesOrder)
+  approvals: Approval[];
 
 }
