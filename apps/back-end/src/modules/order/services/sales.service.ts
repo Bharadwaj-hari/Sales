@@ -15,6 +15,10 @@ import { editHeader, editItemQuantitySAP, editShipToPartySAP } from 'src/util/ex
 import { getSoDetails } from 'src/util/extended/SalesOrder/api.getSo';
 import { createDoFromSAP, getDoFromSAP } from 'src/util/extended/SalesOrder/api.createDo';
 import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
+import { Approval } from '../entity/approval.entity';
+import { In } from 'typeorm';
+import { OrderSplit } from '../entity/sub.order.entity';
+
 
 
 @Injectable()
@@ -24,8 +28,10 @@ export class SalesService {
     private accountRepository: Repository<Account>,
     @InjectRepository(Opportunity)
     private opportunityRepository: Repository<Opportunity>,
-    @InjectRepository(Quote)
-    private quoteRepository: Repository<Quote>,
+      @InjectRepository(Quote)
+  private quoteRepository: Repository<Quote>,       
+  @InjectRepository(Approval)
+  private approvalRepository: Repository<Approval>,   
     @InjectRepository(QuoteLineItem)
     private lineItemRepository: Repository<QuoteLineItem>,
     private dataSource: DataSource,
@@ -195,7 +201,7 @@ if (quote) {
 }
 
  // sales.service.ts
-  async getSalesTableData(queryDto: SalesQueryDto) {
+  /*async getSalesTableData(queryDto: SalesQueryDto) {
     const {
       page = 1,
       limit = 10,
@@ -227,7 +233,7 @@ if (quote) {
         'quote.status AS "status"',
         'quote.total_price AS "totalOrderValue"',
         'quote.quote_Id AS "quoteId"',
-      ]);*/
+      ]);
       const queryBuilder = this.accountRepository
   .createQueryBuilder('account')
   .innerJoin('account.opportunities', 'opportunity')
@@ -320,7 +326,97 @@ const rawItems = await queryBuilder
       hasNextPage: pageNum <= Math.ceil(total / limitNum),
       hasPrevPage: pageNum >= 1,
     };
+  }*/
+
+
+    async getSalesTableData(queryDto: SalesQueryDto) {
+  const {
+    page = 1,
+    limit = 10,
+    search = '',
+    startDate,
+    endDate,
+    status,
+  } = queryDto;
+
+  const pageNum = Number(page);
+  const limitNum = Number(limit);
+  const offset = (pageNum - 1) * limitNum;
+
+  // Fetch quotes with related data
+const [quotes, total] = await this.quoteRepository
+  .createQueryBuilder('quote')
+  .leftJoinAndSelect('quote.opportunity', 'opportunity')
+  .leftJoinAndSelect('opportunity.account', 'account')
+  .leftJoinAndSelect('quote.lineItems', 'lineItems')
+  .leftJoinAndSelect('quote.splitOrders', 'splitOrders')
+  .leftJoinAndSelect('splitOrders.approvals', 'approvals')
+  .orderBy('opportunity.opportunity_owner', 'DESC')
+  .skip(offset)
+  .take(limitNum)
+  .getManyAndCount();
+
+  // Filter based on search / date / status
+  let filteredQuotes = quotes;
+
+  if (search) {
+    const searchLower = search.toLowerCase();
+    filteredQuotes = filteredQuotes.filter(q =>
+      q.quote_Id.toLowerCase().includes(searchLower) ||
+      q.opportunity.account.account_name.toLowerCase().includes(searchLower) ||
+      q.lineItems.some(li => li.material_code.toLowerCase().includes(searchLower))
+    );
   }
+
+  if (startDate) {
+    filteredQuotes = filteredQuotes.filter(q =>
+      new Date(q.opportunity.opportunity_owner) >= new Date(startDate)
+    );
+  }
+
+  if (endDate) {
+    filteredQuotes = filteredQuotes.filter(q =>
+      new Date(q.opportunity.opportunity_owner) <= new Date(endDate)
+    );
+  }
+
+  if (status) {
+    filteredQuotes = filteredQuotes.filter(q => q.status === status);
+  }
+
+  // Map to desired structure
+  const items = filteredQuotes.map(q => ({
+    orderNo: q.opportunity.opportunity_id,
+    productName: q.lineItems.map(li => li.material_code).join(', '),
+    quantity: q.opportunity.opportunity_name,
+    customer: q.opportunity.account.account_name,
+    orderDate: q.opportunity.opportunity_owner,
+    expectedDeliveryDate: q.requested_delivery_date,
+    status: q.status,
+    totalOrderValue: q.total_price,
+    quoteId: q.quote_Id,
+    splitOrders: q.splitOrders.map(split => ({
+      id: split.id,
+       soNumber: split.soNumber,
+      isDoCreated: split.isDoCreated,
+      approvals: split.approvals?.map(a => ({
+        requestId: a.requestId,
+        status: a.status,
+        requestType: a.requestType,
+        customer: a.customer,
+      })) || [],
+    })),
+  }));
+
+  return {
+    items,
+    total,
+    totalPages: Math.ceil(total / limitNum),
+    currentPage: pageNum,
+    hasNextPage: pageNum < Math.ceil(total / limitNum),
+    hasPrevPage: pageNum > 1,
+  };
+}
 
   async getStatusValues(): Promise<string[]> {
     const statusValues = await this.accountRepository
@@ -345,18 +441,80 @@ const rawItems = await queryBuilder
 
 
 
-async getDataPerOrder(orderId:string){
+/*async getDataPerOrder(orderId: string) {
+  const data = await this.quoteRepository.findOne({
+    where: { opportunity: { opportunity_id: orderId } },
+    relations: [
+      'lineItems',
+      'opportunity',
+      'opportunity.account',
+      'approvals', // <-- fetch approval status
+    ],
+  });
+
+  if (!data) return null;
+
+  // Map to include approval status only
+  return {
+    ...data,
+    approvals: data.approvals.map(a => ({
+      id: a.id,
+      status: a.status,
+      createdAt: a.created_at,
+      approvedTechInfoCount: a.approved_techinfo_count,
+    })),
+  };
+}*/
+
+
+/*async getDataPerOrder(orderId:string){
     let data= await this.quoteRepository.findOne({
         where: { opportunity: {opportunity_id:orderId} },
         relations: ['lineItems','opportunity','opportunity.account'],
       });
-
       // let soDetails=await getSoDetails('10001710');
       if(data){
         return data;
       } else{
         return null;
       }
+}*/
+
+async getDataPerOrder(orderId: string) {
+  // Fetch Quote with split orders
+  const quote = await this.quoteRepository.findOne({
+    where: { opportunity: { opportunity_id: orderId } },
+    relations: [
+      'lineItems',
+      'opportunity',
+      'opportunity.account',
+      'splitOrders',      // fetch split orders
+      'splitOrders.paymentDetails', // optional if needed
+      'splitOrders.documents',      // optional if needed
+      'splitOrders.approvals',      // fetch approvals separately
+    ],
+  });
+
+  if (!quote) return null;
+
+
+
+  // Transform split orders to separate approvals
+ const splitOrdersMapped = quote.splitOrders.map(split => ({
+  ...split,
+    isDoCreated: split.isDoCreated,
+  approvalData: split.approvals?.map(app => ({
+    requestId: app.requestId,
+    status: app.status,
+    requestType: app.requestType,
+    customer: app.customer,
+  })) || [],
+}));
+
+  return {
+    ...quote,
+    splitOrdersMapped,
+  };
 }
 
 
@@ -451,11 +609,53 @@ async getSubOrderDetailsForSo(suborderId: string) {
         }
 
       }
+ await this.dataSource
+  .getRepository(OrderSplit)
+  .update({ soNumber }, { isDoCreated: true });
 
     let response=await createDoFromSAP(data);
     return response;
 
   }
 
+  // In sales.service.ts - add this method
+// In sales.service.ts - fix the syncApprovalStatusToQuote method
+async syncApprovalStatusToQuote(approvalId: number): Promise<void> {
+  // Use the correct relation name 'salesOrder' instead of 'orderSplit'
+  const approval = await this.approvalRepository.findOne({
+    where: { requestId: approvalId },
+    relations: ['salesOrder'], // ✅ Correct relation name
+  });
+
+  if (!approval || !approval.orderSplitId) {
+    console.warn(`[syncApprovalStatusToQuote] No approval or orderSplit found for approvalId: ${approvalId}`);
+    return;
+  }
+
+  // Find the quote associated with this orderSplit
+  const quote = await this.quoteRepository.findOne({
+    where: { splitOrders: { id: approval.orderSplitId } },
+    relations: ['splitOrders'],
+  });
+
+  if (!quote) {
+    console.warn(`[syncApprovalStatusToQuote] No quote found for orderSplitId: ${approval.orderSplitId}`);
+    return;
+  }
+
+  // Map approval status to quote status
+  let quoteStatus = quote.status;
+  if (approval.status === 'APPROVED') {
+    quoteStatus = 'Approved';
+  } else if (approval.status === 'REJECTED') {
+    quoteStatus = 'Rejected';
+  }
+
+  // Update quote status if changed
+  if (quoteStatus !== quote.status) {
+    await this.quoteRepository.update(quote.id, { status: quoteStatus });
+    console.log(`[syncApprovalStatusToQuote] Updated quote ${quote.quote_Id} status from ${quote.status} to ${quoteStatus}`);
+  }
+}
 
 }
