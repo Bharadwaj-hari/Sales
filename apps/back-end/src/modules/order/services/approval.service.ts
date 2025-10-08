@@ -252,6 +252,8 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
     await this.approvalRepo.save( { ...approval,status });
     console.log('Fetched approval from DB:', approval);
 
+    await this.salesService.syncApprovalStatusToQuote(requestId);
+
     // 2️⃣ Normalize requestType
     const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
     console.log('Normalized requestType:', requestType);
@@ -420,38 +422,41 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
 
                 await this.approvalRepo.update({ requestId }, { status: 'APPROVED'});  
           },
+// In approval.service.ts - update the MAIN_ORDER handler
+MAIN_ORDER: async () => {
+  const existingQuote = await this.salesService.getDataPerOrder(orderId);
 
-          MAIN_ORDER: async () => {
-            const existingQuote = await this.salesService.getDataPerOrder(orderId);
+  // fallback to approval.details.quote_Id if getDataPerOrder returns null
+  const quoteIdToUse = existingQuote?.quote_Id || approval.details.quote_Id;
 
-// fallback to approval.details.quote_Id if getDataPerOrder returns null
-const quoteIdToUse = existingQuote?.quote_Id || approval.details.quote_Id;
+  if (!quoteIdToUse) {
+    console.warn(`[MAIN_ORDER] No quote available for orderId ${orderId}`);
+    return;
+  }
 
-if (!quoteIdToUse) {
-  console.warn(`[MAIN_ORDER] No quote available for orderId ${orderId}`);
-  return;
-}
+  // ✅ Set the quote status based on approval status
+  const quoteStatus = status === 'APPROVED' ? 'Approved' : 
+                     status === 'REJECTED' ? 'Rejected' : 
+                     existingQuote?.status || 'Pending';
 
-// Build the update payload
-const normalizedQuote: CreateQuoteDto = {
-  ...existingQuote,
-  quote_Id: quoteIdToUse,
-  status: approval.status,
-  document_date: existingQuote?.document_date ? new Date(existingQuote.document_date).toISOString() : undefined,
-  production_start_date: existingQuote?.production_start_date ? new Date(existingQuote.production_start_date).toISOString() : undefined,
-  dispatch_date: existingQuote?.dispatch_date ? new Date(existingQuote.dispatch_date).toISOString() : undefined,
-  production_end_date: existingQuote?.production_end_date ? new Date(existingQuote.production_end_date).toISOString() : undefined,
-  requested_delivery_date: existingQuote?.requested_delivery_date ? new Date(existingQuote.requested_delivery_date).toISOString() : undefined,
-  valid_from: existingQuote?.valid_from ? new Date(existingQuote.valid_from).toISOString() : undefined,
-  valid_to: existingQuote?.valid_to ? new Date(existingQuote.valid_to).toISOString() : undefined,
-};
+  // Build the update payload
+  const normalizedQuote: CreateQuoteDto = {
+    ...existingQuote,
+    quote_Id: quoteIdToUse,
+    status: quoteStatus, // ✅ This is the key fix
+    document_date: existingQuote?.document_date ? new Date(existingQuote.document_date).toISOString() : undefined,
+    production_start_date: existingQuote?.production_start_date ? new Date(existingQuote.production_start_date).toISOString() : undefined,
+    dispatch_date: existingQuote?.dispatch_date ? new Date(existingQuote.dispatch_date).toISOString() : undefined,
+    production_end_date: existingQuote?.production_end_date ? new Date(existingQuote.production_end_date).toISOString() : undefined,
+    requested_delivery_date: existingQuote?.requested_delivery_date ? new Date(existingQuote.requested_delivery_date).toISOString() : undefined,
+    valid_from: existingQuote?.valid_from ? new Date(existingQuote.valid_from).toISOString() : undefined,
+    valid_to: existingQuote?.valid_to ? new Date(existingQuote.valid_to).toISOString() : undefined,
+  };
 
-const updateData: Partial<CreateSalesDataDto> = { quote: normalizedQuote };
-const updateResponse = await this.salesService.updateSalesData(orderId, updateData as CreateSalesDataDto);
-console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
-
-      
-        },
+  const updateData: Partial<CreateSalesDataDto> = { quote: normalizedQuote };
+  const updateResponse = await this.salesService.updateSalesData(quoteIdToUse, updateData as CreateSalesDataDto);
+  console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
+},
       };
 
       
