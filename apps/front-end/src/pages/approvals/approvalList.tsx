@@ -172,7 +172,7 @@ const handleRowClick = (row: any) => {
   }
 
   return (
-    <div className="p-6 bg-[#E3E3E3] rounded-lg shadow-md">
+    <div className="p-6 ">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold text-gray-800">Approvals</h2>
         

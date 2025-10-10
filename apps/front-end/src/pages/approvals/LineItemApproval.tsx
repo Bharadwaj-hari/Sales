@@ -264,7 +264,7 @@ function formatDate(dateString?: string) {
       setCustomer(selectedApproval.customer || '');
       setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
       setTotalValue(selectedApproval.details.totalValue || '');
-      setMasterOrderQuantity(selectedApproval.details.quantity || '')
+       setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '')
       setExpectedDeliveryDate(selectedApproval.requestedDate);
       setOpportunityId(selectedApproval?.details.opportunityId || '');
        setSalesPerson(selectedApproval.salesPerson || '');
