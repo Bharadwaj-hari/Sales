@@ -89,11 +89,11 @@ const TableCell: React.FC<{
   const formattedValue = formatValue(value, row, column);
 
   return (
-    <td
-      ref={cellRef}
-      className={`px-3 py-4 whitespace-nowrap overflow-hidden text-ellipsis hover:cursor-pointer text-sm text-gray-900 ${getAlignmentClass(
-        column.align
-      )}`}
+   <td
+  ref={cellRef}
+  className={`px-3 py-4 text-sm text-gray-900 ${getAlignmentClass(column.align)} ${
+    column.id === 'progress' ? 'overflow-visible whitespace-normal' : 'whitespace-nowrap overflow-hidden text-ellipsis'
+  }`}
       onClick={() => onRowClick?.(row)}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -225,6 +225,9 @@ export const OrderServerTable: React.FC<OrderServerTableProps> = ({
     
     return pages;
   };
+
+  console.log("Pagination debug => total:", total, "pageSize:", pageSize, "totalPages:", totalPages, "current page:", page);
+
 
   return (
     <div className={`bg-white rounded-lg shadow-sm border border-gray-200 ${className}`}>
