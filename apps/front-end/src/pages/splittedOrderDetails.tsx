@@ -300,6 +300,11 @@ export default function SubOrderFullDetails() {
   const [lineItemValidationErrors, setLineItemValidationErrors] = useState<{ [key: string]: string }>({});
   const [isPriceEditingDisabled, setIsPriceEditingDisabled] = useState(false);
   const [isSendingApprovals, setIsSendingApprovals] = useState(false);
+  const [deliveryValidationErrors, setDeliveryValidationErrors] = useState<{
+  incoterm?: string;
+  shipFrom?: string;
+  shipTo?: string;
+}>({});
 
   // NEW: State to track latest approved values for display
   const [latestApprovedValuesMap, setLatestApprovedValuesMap] = useState<Map<string, LatestApprovedValues>>(new Map());
@@ -430,44 +435,118 @@ const updateLatestApprovedValues = () => {
     }
   }, [subOrderData]);
 
-  const handleDeliverySave = () => {
-    if (!editData) return;
-    const deliveryChanges = {
-      incoterm: editData.delivery.incoterm !== subOrderData?.delivery.incoterm ? editData.delivery.incoterm : undefined,
-      shipFrom: editData.delivery.shipFrom !== subOrderData?.delivery.shipFrom ? editData.delivery.shipFrom : undefined,
-      shipTo: editData.delivery.shipTo !== subOrderData?.delivery.shipTo ? editData.delivery.shipTo : undefined,
-    };
-
-    if (Object.values(deliveryChanges).every(v => v === undefined)) {
-      toast.warn("No changes in delivery details");
-      setEditingDelivery(false);
-      return;
-    }
-
-    const approval = {
-      orderSplitId,
-      requestType: "DELIVERY_EDIT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: editData.subOrder.customer,
-      orderAmount: editData.subOrder.totalValue.toString(),
-      orderId: editData.subOrder.id,
-      details: {
-        soNumber: editData.subOrder.id,
-        customer: editData.subOrder.customer,
-        orderDate: editData.subOrder.orderDate,
-        totalValue: editData.subOrder.totalValue,
-        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-        salesPerson: selectedOrder.salesPerson || "N/A",
-        crdd: editData.subOrder.requestedDeliveryDate,
-        deliveryChanges,
-      },
-    };
-    setPendingApprovals(prev => [...prev, approval]);
-    toast.success("DELIVERY_EDIT approval saved! Will be sent when you click 'Send for Approval'.");
-    setEditingDelivery(false);
+ /* handleDeliverySave = () => {
+  if (!editData) return;
+  const deliveryChanges = {
+    incoterm: editData.delivery.incoterm !== subOrderData?.delivery.incoterm ? editData.delivery.incoterm : undefined,
+    shipFrom: editData.delivery.shipFrom !== subOrderData?.delivery.shipFrom ? editData.delivery.shipFrom : undefined,
+    shipTo: editData.delivery.shipTo !== subOrderData?.delivery.shipTo ? editData.delivery.shipTo : undefined,
   };
 
+  if (Object.values(deliveryChanges).every(v => v === undefined)) {
+    toast.warn("No changes in delivery details");
+    setEditingDelivery(false);
+    return;
+  }
+
+  const approval = {
+    orderSplitId,
+    requestType: "DELIVERY_EDIT",
+    requestedBy: user.id,
+    status: "Pending", // Make sure this is "Pending"
+    customer: editData.subOrder.customer,
+    orderAmount: editData.subOrder.totalValue.toString(),
+    orderId: editData.subOrder.id,
+    details: {
+      soNumber: editData.subOrder.id,
+      customer: editData.subOrder.customer,
+      orderDate: editData.subOrder.orderDate,
+      totalValue: editData.subOrder.totalValue,
+      opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+      salesPerson: selectedOrder.salesPerson || "N/A",
+      crdd: editData.subOrder.requestedDeliveryDate,
+      deliveryChanges,
+    },
+  };
+  
+  setPendingApprovals(prev => [...prev, approval]);
+  toast.success("Delivery edit saved! Click 'Send for Approval' to submit.");
+  setEditingDelivery(false);
+};*/
+
+const handleDeliverySave = () => {
+  if (!editData) return;
+  const errors: { incoterm?: string; shipFrom?: string; shipTo?: string } = {};
+
+   if (!editData.delivery.incoterm?.trim()) {
+    errors.incoterm = "Incoterm is required";
+  }
+  
+  if (!editData.delivery.shipFrom?.trim()) {
+    errors.shipFrom = "Ship From is required";
+  }
+  
+  if (!editData.delivery.shipTo?.trim()) {
+    errors.shipTo = "Ship To is required";
+  }
+
+    if (Object.keys(errors).length > 0) {
+    setDeliveryValidationErrors(errors);
+    toast.error("Please fill in all delivery details");
+    return;
+  }
+  
+   setDeliveryValidationErrors({});
+  
+  // Capture ALL delivery changes, not just the ones that are different
+  const deliveryChanges = {
+    incoterm: editData.delivery.incoterm,
+    shipFrom: editData.delivery.shipFrom,
+    shipTo: editData.delivery.shipTo,
+  };
+
+  // Get the latest approved values to compare against
+  const latestApproved = getLatestApprovedDeliveryValues();
+  const currentDisplayValues = latestApproved || subOrderData?.delivery;
+
+  // Check if there are actual changes from what's currently displayed
+  const hasActualChanges = 
+    deliveryChanges.incoterm !== currentDisplayValues?.incoterm ||
+    deliveryChanges.shipFrom !== currentDisplayValues?.shipFrom ||
+    deliveryChanges.shipTo !== currentDisplayValues?.shipTo;
+
+  if (!hasActualChanges) {
+    toast.warn("No changes in delivery details");
+    setEditingDelivery(false);
+    return;
+  }
+
+  const approval = {
+    orderSplitId,
+    requestType: "DELIVERY_EDIT",
+    requestedBy: user.id,
+    status: "Pending",
+    customer: editData.subOrder.customer,
+    orderAmount: editData.subOrder.totalValue.toString(),
+    orderId: editData.subOrder.id,
+    details: {
+      soNumber: editData.subOrder.id,
+      customer: editData.subOrder.customer,
+      orderDate: editData.subOrder.orderDate,
+      totalValue: editData.subOrder.totalValue,
+      opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+      salesPerson: selectedOrder.salesPerson || "N/A",
+      crdd: editData.subOrder.requestedDeliveryDate,
+      deliveryChanges,
+      // Include original values for reference
+      originalDelivery: latestApproved || subOrderData?.delivery
+    },
+  };
+  
+  setPendingApprovals(prev => [...prev, approval]);
+  toast.success("Delivery edit saved! Click 'Send for Approval' to submit.");
+  setEditingDelivery(false);
+};
   useEffect(() => {
     if (orderSplitId) {
       fetchActivities(orderSplitId)
@@ -536,6 +615,7 @@ const updateLatestApprovedValues = () => {
   const handleDeliveryCancel = () => {
     setEditData(subOrderData);
     setEditingDelivery(false);
+     setDeliveryValidationErrors({}); 
     toast.info("Delivery changes discarded");
   };
 
@@ -1058,9 +1138,17 @@ const updateLatestApprovedValues = () => {
         approval.status === "Pending"
     );
 
+     const hasPendingDeliveryApprovals = approvals.some(
+    approval => 
+      approval.requestType === "DELIVERY_EDIT" && 
+      approval.orderSplitId === splitId && 
+      approval.status === "Pending"
+  );
+
     return hasPendingPaymentApprovals || 
            hasPendingLineItemApprovals || 
-           hasPendingExceptionApprovals;
+           hasPendingExceptionApprovals||
+            hasPendingDeliveryApprovals;
   };
 
   const debugQuantityCalculation = () => {
@@ -1200,6 +1288,7 @@ const hasApprovalSectionPriceChanges = (): boolean => {
 const getPendingApprovalNames = (): string[] => {
   const pendingNames: string[] = [];
 
+  // Check for pending payment approvals
   const pendingPaymentApprovals = paymentApprovals.filter(
     approval => approval.status === "Pending"
   );
@@ -1207,6 +1296,7 @@ const getPendingApprovalNames = (): string[] => {
     pendingNames.push("Payment Approval");
   }
 
+  // Check for pending line item approvals
   const pendingLineItemApprovals = approvals.filter(
     approval => 
       (approval.requestType === "LINE ITEM" || 
@@ -1231,6 +1321,7 @@ const getPendingApprovalNames = (): string[] => {
     });
   }
 
+  // Check for pending exception approvals
   const pendingExceptionApprovals = approvals.filter(
     approval => 
       approval.requestType === "EXCEPTION" && 
@@ -1241,9 +1332,14 @@ const getPendingApprovalNames = (): string[] => {
     pendingNames.push("Exception Approval");
   }
 
-  const pendingDeliveryApprovals = pendingApprovals.filter(
-    approval => approval.requestType === "DELIVERY_EDIT" && approval.status === "Pending"
+  // Check for pending delivery approvals (both backend and local)
+ const pendingDeliveryApprovals = approvals.filter(
+    approval => 
+      approval.requestType === "DELIVERY_EDIT" && 
+      approval.orderSplitId === splitId && 
+      approval.status === "Pending"
   );
+  
   if (pendingDeliveryApprovals.length > 0) {
     pendingNames.push("Delivery Edit Approval");
   }
@@ -1790,6 +1886,42 @@ if (isNonEmptyObject(editExtractedData) && !hasExistingPaymentApproval) {
   }
 };*/
 
+// Function to get latest approved delivery values from approvals
+const getLatestApprovedDeliveryValues = (): { incoterm: string; shipFrom: string; shipTo: string } | null => {
+  if (!approvals || !subOrderData) return null;
+
+  // Find the latest APPROVED DELIVERY_EDIT approval for this order
+  const deliveryApprovals = approvals
+    .filter(approval => 
+      approval.requestType === "DELIVERY_EDIT" && 
+      approval.orderSplitId === splitId && 
+      approval.status === "Approved"
+    )
+    .sort((a, b) => new Date(b.requestedDate || b.createdAt).getTime() - new Date(a.requestedDate || a.createdAt).getTime());
+
+  if (deliveryApprovals.length === 0) return null;
+
+  const latestApprovedDelivery = deliveryApprovals[0];
+  const deliveryChanges = latestApprovedDelivery.details?.deliveryChanges;
+
+  if (!deliveryChanges) return null;
+
+  // Return the approved delivery values, falling back to original values if specific fields weren't changed
+  return {
+    incoterm: deliveryChanges.incoterm || subOrderData.delivery.incoterm,
+    shipFrom: deliveryChanges.shipFrom || subOrderData.delivery.shipFrom,
+    shipTo: deliveryChanges.shipTo || subOrderData.delivery.shipTo
+  };
+};
+
+// Function to check if there's a pending delivery approval
+const hasPendingDeliveryApproval = (): boolean => {
+  return approvals.some(approval => 
+    approval.requestType === "DELIVERY_EDIT" && 
+    approval.orderSplitId === splitId && 
+    approval.status === "Pending"
+  );
+};
 
 const handleSendAllApprovals = async () => {
   const pendingApprovalNames = getPendingApprovalNames();
@@ -1860,15 +1992,6 @@ const handleSendAllApprovals = async () => {
     }) ||
     hasApprovalSectionPriceChanges;
 
-  console.log("📊 Change detection summary:", {
-    isSendingPaymentApproval,
-    isSendingLineItemChanges,
-    isSendingPriceChanges,
-    hasApprovalSectionPriceChanges,
-    editedApprovalPricesCount: Object.keys(editedApprovalPrices).length,
-    editedApprovalQuantitiesCount: Object.keys(editedApprovalQuantities).length
-  });
-
   if (isSendingLineItemChanges && !validateLineItemChanges()) {
     toast.error("Please provide reasons for all line item changes");
     setIsSendingApprovals(false);
@@ -1908,15 +2031,7 @@ const handleSendAllApprovals = async () => {
         const hasPriceChange = editedPrice !== undefined && editedPrice !== product.pricePerWp;
         const hasQuantityChange = editedApprovalQuantities[key] !== undefined;
 
-        console.log(`Checking approval ${approvalIndex}-${productIndex}:`, {
-          materialCode: product.materialCode,
-          editedPrice,
-          originalPrice: product.pricePerWp,
-          hasPriceChange,
-          hasQuantityChange,
-          reason
-        });
-
+       
         if (hasPriceChange && !hasQuantityChange && reason?.trim()) {
           const lineItemKey = `${product.salesOrderItem || "000010"}-${product.materialCode}-price-${approvalIndex}-${productIndex}`;
 
@@ -1927,13 +2042,6 @@ const handleSendAllApprovals = async () => {
 
           processedLineItems.add(lineItemKey);
 
-          console.log(`💰 Creating PRICE CHANGE approval from approval section:`, {
-            materialCode: product.materialCode,
-            salesOrderItem: product.salesOrderItem,
-            newPrice: editedPrice,
-            originalPrice: product.pricePerWp,
-            reason
-          });
 
           approvalsToSend.push({
             orderSplitId,
@@ -2090,14 +2198,6 @@ const handleSendAllApprovals = async () => {
   });
 
   if (allLineItemChanges.length > 0) {
-    console.log("🎯 Creating combined LINE ITEM approval with changes:", allLineItemChanges.length);
-    console.log("📋 Line item changes details:", allLineItemChanges.map(item => ({
-      materialCode: item.materialCode,
-      salesOrderItem: item.salesOrderItem,
-      oldQuantity: item.oldQuantity,
-      newQuantity: item.newQuantity,
-      source: item.source
-    })));
 
     const combinedLineItemApproval = {
       orderSplitId,
@@ -2144,8 +2244,6 @@ const handleSendAllApprovals = async () => {
         return;
       }
       processedLineItems.add(lineItemKey);
-
-      console.log(`Creating PRICE CHANGE approval for main product: ${product.code} with salesOrderItem: ${product.salesOrderItem}`);
 
       approvalsToSend.push({
         orderSplitId,
@@ -2227,17 +2325,8 @@ const handleSendAllApprovals = async () => {
     approvalsToSend.push(...deliveryApprovals);
   }
 
-  console.log("✅ Final approvalsToSend count:", approvalsToSend.length);
-  console.log("✅ Approval types to send:", approvalsToSend.map(a => a.requestType));
 
   if (approvalsToSend.length === 0) {
-    console.log("❌ No approvals to send. Reasons:", {
-      hasPriceChanges: isSendingPriceChanges,
-      hasLineItemChanges: isSendingLineItemChanges,
-      hasPaymentApproval: isSendingPaymentApproval,
-      hasDeliveryApprovals: deliveryApprovals.length > 0,
-      approvalSectionPriceChanges: hasApprovalSectionPriceChanges
-    });
     toast.warn("No changes to send for approval");
     setIsSendingApprovals(false);
     return;
@@ -2257,15 +2346,15 @@ const handleSendAllApprovals = async () => {
 
   const finalApprovalsToSend = Object.values(uniqueApprovals);
 
-  console.log("🚀 Sending approvals:", finalApprovalsToSend.length);
-  console.log("📋 Approval details:", finalApprovalsToSend.map(a => ({
+
+  /*console.log("📋 Approval details:", finalApprovalsToSend.map(a => ({
     type: a.requestType,
     products: a.details.changedProducts?.map(p => ({
       materialCode: p.materialCode,
       salesOrderItem: p.salesOrderItem,
       isNew: p.isNew
     })) || []
-  })));
+  })));*/
 
   const hasFinalLineItemChanges = finalApprovalsToSend.some(
     approval => approval.requestType === "LINE ITEM" || approval.requestType === "LINE ITEM UPDATE"
@@ -2276,19 +2365,16 @@ const handleSendAllApprovals = async () => {
   );
 
   if (isPriceEditMode || (hasFinalPriceChanges && !hasFinalLineItemChanges)) {
-    console.log("✅ Price Edit Mode or Pure PRICE CHANGE approval — skipping quantity validation");
+   
   } else if (hasFinalLineItemChanges) {
     const totalQuantity = calculateTotalQuantityWithApprovals();
-    console.log("=== QUANTITY VALIDATION ===");
-    console.log("Original Total Quantity:", originalTotalQuantity);
-    console.log("Current Total Quantity:", totalQuantity);
-
+   
     if (Math.abs(totalQuantity - originalTotalQuantity) > 0.001) {
       toast.error(`Total quantity mismatch! Expected ${originalTotalQuantity}, but got ${totalQuantity}. Please ensure the total quantity matches the original.`);
       setIsSendingApprovals(false);
       return;
     }
-    console.log("✅ Quantity validation passed");
+    
   }
 
   try {
@@ -2345,8 +2431,6 @@ const handleSendAllApprovals = async () => {
         setEditData(output);
       }
     }
-
-    toast.success("All approvals sent successfully!");
     
   } catch (error: any) {
     console.error("Error sending approval request:", error);
@@ -3840,54 +3924,143 @@ const getProductDisplayValues = (product: Product) => {
         </div>
       </div>
 
-      {/* Delivery Details */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-blue-800">Delivery Details</h3>
-          {editingDelivery ? (
-            <div className="flex gap-2">
-              <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
-                Save
-              </button>
-              <button onClick={handleDeliveryCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button onClick={handleDeliveryEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
-              Edit
-            </button>
-          )}
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">Incoterm</div>
-            {editingDelivery ? (
-              <input
-                type="text"
-                value={editData?.delivery.incoterm || ""}
-                onChange={(e) => handleInputChange('delivery', 'incoterm', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div>{subOrderData.delivery.incoterm}</div>
-            )}
-          </div>
-          <div>
-            <div className="text-gray-500">Ship To</div>
-            {editingDelivery ? (
-              <input
-                type="text"
-                value={editData?.delivery.shipTo || ""}
-                onChange={(e) => handleInputChange('delivery', 'shipTo', e.target.value)}
-                className="border rounded p-1 w-full"
-              />
-            ) : (
-              <div className="text-[#000000]-500">{subOrderData.delivery.shipTo}</div>
-            )}
-          </div>
-        </div>
+   
+   {/* Delivery Details */}
+<div className="bg-white p-4 rounded-md shadow-sm">
+  <div className="flex justify-between items-center mb-4">
+    <h3 className="font-medium text-blue-800">Delivery Details</h3>
+    {editingDelivery ? (
+      <div className="flex gap-2">
+        <button onClick={handleDeliverySave} className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
+          Save
+        </button>
+        <button onClick={handleDeliveryCancel} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
+          Cancel
+        </button>
       </div>
+    ) : (
+      <button 
+        onClick={handleDeliveryEdit} 
+        className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+        disabled={hasPendingDeliveryApproval()}
+      >
+        {hasPendingDeliveryApproval() ? "Edit Disabled - Pending Approval" : "Edit"}
+      </button>
+    )}
+  </div>
+  
+  {/* Show approval status banner if there's a pending or approved delivery approval */}
+  {hasPendingDeliveryApproval() && (
+    <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+      <div className="flex items-center text-yellow-800">
+        <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+        </svg>
+        <span className="font-medium">Delivery Edit Approval Pending</span>
+      </div>
+    </div>
+  )}
+
+ <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
+  <div>
+    <div className="text-gray-500">Incoterm</div>
+    {editingDelivery ? (
+      <div>
+        <input
+          type="text"
+          value={editData?.delivery.incoterm || ""}
+          onChange={(e) => handleInputChange('delivery', 'incoterm', e.target.value)}
+          className={`border rounded p-1 w-full ${deliveryValidationErrors.incoterm ? 'border-red-500' : ''}`}
+        />
+        {deliveryValidationErrors.incoterm && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
+        )}
+      </div>
+    ) : (
+      <div className="flex items-center gap-2">
+        <span>{getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}</span>
+      </div>
+    )}
+  </div>
+  
+  <div>
+    <div className="text-gray-500">Ship From</div>
+    {editingDelivery ? (
+      <div>
+        <input
+          type="text"
+          value={editData?.delivery.shipFrom || ""}
+          onChange={(e) => handleInputChange('delivery', 'shipFrom', e.target.value)}
+          className={`border rounded p-1 w-full ${deliveryValidationErrors.shipFrom ? 'border-red-500' : ''}`}
+        />
+        {deliveryValidationErrors.shipFrom && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
+        )}
+      </div>
+    ) : (
+      <div className="flex items-center gap-2">
+        <span>{getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}</span>
+      </div>
+    )}
+  </div>
+  
+  <div>
+    <div className="text-gray-500">Ship To</div>
+    {editingDelivery ? (
+      <div>
+        <input
+          type="text"
+          value={editData?.delivery.shipTo || ""}
+          onChange={(e) => handleInputChange('delivery', 'shipTo', e.target.value)}
+          className={`border rounded p-1 w-full ${deliveryValidationErrors.shipTo ? 'border-red-500' : ''}`}
+        />
+        {deliveryValidationErrors.shipTo && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
+        )}
+      </div>
+    ) : (
+      <div className="flex items-center gap-2">
+        <span>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</span>
+      </div>
+    )}
+  </div>
+</div>
+
+  {/* Show approval history 
+  {approvals.filter(a => a.requestType === "DELIVERY_EDIT" && a.orderSplitId === splitId).length > 0 && (
+    <div className="mt-4 pt-4 border-t border-gray-200">
+      <h4 className="text-sm font-medium text-gray-700 mb-2">Delivery Approval History</h4>
+      <div className="space-y-2">
+        {approvals
+          .filter(a => a.requestType === "DELIVERY_EDIT" && a.orderSplitId === splitId)
+          .sort((a, b) => new Date(b.requestedDate || b.createdAt).getTime() - new Date(a.requestedDate || a.createdAt).getTime())
+          .map((approval) => (
+            <div key={approval.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+              <div className="flex items-center gap-3">
+                <span className={`px-2 py-1 text-xs rounded ${
+                  approval.status === "Approved" 
+                    ? "bg-green-100 text-green-800" 
+                    : approval.status === "Pending"
+                    ? "bg-yellow-100 text-yellow-800"
+                    : "bg-red-100 text-red-800"
+                }`}>
+                  {approval.status}
+                </span>
+                <span className="text-sm text-gray-600">
+                  {approval.details?.deliveryChanges?.incoterm && `Incoterm: ${approval.details.deliveryChanges.incoterm}`}
+                  {approval.details?.deliveryChanges?.shipFrom && ` | Ship From: ${approval.details.deliveryChanges.shipFrom}`}
+                  {approval.details?.deliveryChanges?.shipTo && ` | Ship To: ${approval.details.deliveryChanges.shipTo}`}
+                </span>
+              </div>
+              <span className="text-xs text-gray-500">
+                {new Date(approval.requestedDate || approval.createdAt).toLocaleDateString()}
+              </span>
+            </div>
+          ))}
+      </div>
+    </div>
+  )}*/}
+</div>
 
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">

@@ -128,8 +128,8 @@ export const useSalesStore = create<SalesState>()(
       storage: createJSONStorage(() => sessionStorage), // 🔹 use sessionStorage
       partialize: (state) => ({
         filters: state.filters,
-        data:state.data,
-        orderSelected: state.orderSelected,
+       // data:state.data,
+       // orderSelected: state.orderSelected,
       }), // only persist what you want
     }
   )

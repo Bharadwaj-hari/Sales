@@ -82,7 +82,7 @@ async getApprovalById(id: string): Promise<Approval | null> {
     { status, lcData, orderId }
   );
 
-  return res.data ?? res;
+  return res?.data ?? res;
 },
 
 

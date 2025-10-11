@@ -121,13 +121,21 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
     updateFilters({ [field]: value });
   };
 
-  const handlePageChange = (newPage: number) => {
-    updateFilters({ page: newPage });
-  };
+const handlePageChange = (newPage: number) => {
+  updateFilters({ page: newPage });
+  fetchSalesData({ limit: filters.limit, page: newPage });
+};
+
+  /*const handlePageSizeChange = (newPageSize: number) => {
+    updateFilters({ limit: newPageSize });
+  };*/
 
   const handlePageSizeChange = (newPageSize: number) => {
-    updateFilters({ limit: newPageSize });
-  };
+  updateFilters({ limit: newPageSize, page: 1 }); // Reset to first page
+  fetchSalesData({ limit: newPageSize, page: 1 }); // Refetch with new limit
+};
+
+
   const navigate=useNavigate();
   const onRowClick=(row)=>{
     navigate(`/suborder/${row.orderNo}`);
