@@ -23,6 +23,20 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
     fetchStatusOptions();
   }, []);
 
+  useEffect(() => {
+  console.log("Filters changed:", filters);
+}, [filters]);
+
+
+  useEffect(() => {
+  if (data?.items?.length) {
+    data.items.forEach((row, i) => {
+      console.log(`Row ${i} orderNo=${row.orderNo}`, row.splitOrders);
+    });
+  }
+}, [data]);
+
+
     useEffect(() => {
     if (data) {
       console.log('Fetched sales data:', data);
@@ -31,6 +45,8 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
       console.log('Items:', data.items);
     }
   }, [data]); 
+
+  
 
  const columns = [
     {
@@ -74,7 +90,13 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
         year: "numeric"
       }),
     },
-    {
+{
+  id: 'progress',
+  label: 'Status',
+  width: '138px',
+  format: (_, row) => <MainOrderStatusBar key={row.orderNo} subOrders={row.splitOrders || []} />,
+},
+  {
       id: 'totalOrderValue',
       label: 'Total Value',
       align: 'right' as const,
@@ -82,16 +104,8 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
       format: (value: number) => (
         <span className="font-mono">Rs {value?.toLocaleString()}</span>
       ),
-    },
-  {
-  id: 'progress',
-  label: 'Order Progress',
-  width: '200px',
-  format: (_, row) => {
-   // console.log(`SplitOrders for order ${row.orderNo}:`, row.splitOrders);
-    return <MainOrderStatusBar subOrders={row.splitOrders || []} />;
-  }
-}
+    }
+
 
   ];
 
@@ -107,13 +121,21 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
     updateFilters({ [field]: value });
   };
 
-  const handlePageChange = (newPage: number) => {
-    updateFilters({ page: newPage });
-  };
+const handlePageChange = (newPage: number) => {
+  updateFilters({ page: newPage });
+  fetchSalesData({ limit: filters.limit, page: newPage });
+};
+
+  /*const handlePageSizeChange = (newPageSize: number) => {
+    updateFilters({ limit: newPageSize });
+  };*/
 
   const handlePageSizeChange = (newPageSize: number) => {
-    updateFilters({ limit: newPageSize });
-  };
+  updateFilters({ limit: newPageSize, page: 1 }); // Reset to first page
+  fetchSalesData({ limit: newPageSize, page: 1 }); // Refetch with new limit
+};
+
+
   const navigate=useNavigate();
   const onRowClick=(row)=>{
     navigate(`/suborder/${row.orderNo}`);
@@ -124,21 +146,30 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen p-6">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-2 flex flex-row justify-between p-2">
-          <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
-           
-          <button
-            type="button"
-            onClick={handleFilterClick}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-[#0080F7] hover:bg-[#0081F9] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-          >
-            {showFilters ? 'Filters' : ' Filters'}
-          </button>
-        
-        </div>
+       <div className="mb-2 flex items-center justify-between p-2">
+  <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
+
+  <div className="flex items-center gap-2">
+    <input
+      id="search"
+      type="text"
+      placeholder="Search orders, products, customers..."
+      value={filters.search}
+      onChange={handleSearch}
+      className="border bg-[#FFFFFF] border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+    />
+    <button
+      type="button"
+      onClick={handleFilterClick}
+      className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-[#0080F7] hover:bg-[#0081F9] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+    >
+      Filters
+    </button>
+  </div>
+</div>
 
         {/* Filter Toggle */}
        
@@ -148,19 +179,6 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Search */}
-              <div>
-                <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
-                  Search
-                </label>
-                <input
-                  id="search"
-                  type="text"
-                  placeholder="Search orders, products, customers..."
-                  value={filters.search}
-                  onChange={handleSearch}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-              </div>
 
               {/* Status */}
               <div>

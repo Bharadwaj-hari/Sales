@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 
 const SubOrdersTable = ({ subOrders = [], masterStatus }) => {
   const navigate = useNavigate();
-
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
 
   const getPaymentStatusStyle = (status: string) => {
@@ -44,7 +43,17 @@ const SubOrdersTable = ({ subOrders = [], masterStatus }) => {
     return 'Payment Pending';
   };
 
-  const getApprovalStatusLabel = (order: any) => {
+  // Define all stages in order
+  const getAllStages = () => {
+    return [
+      { stage: 'SO Created', color: '#F1C21B' },
+      { stage: 'Payment Received', color: '#F17400' },
+      { stage: 'In Production', color: '#0088FF' },
+      { stage: 'DO Created', color: '#65D764' }
+    ];
+  };
+
+  const getCurrentStage = (order: any) => {
     if (order.isDoCreated) return 'DO Created';
 
     const exceptionalApproved = order.approvals?.some(
@@ -65,17 +74,31 @@ const SubOrdersTable = ({ subOrders = [], masterStatus }) => {
     return 'SO Created';
   };
 
-  const getApprovalStatusColor = (status: string) => {
-    switch (status) {
+  const getStageProgress = (order: any) => {
+    const currentStage = getCurrentStage(order);
+    const allStages = getAllStages();
+    const currentStageIndex = allStages.findIndex(stage => stage.stage === currentStage);
+    
+    return {
+      currentStage,
+      currentStageIndex,
+      completedStages: allStages.slice(0, currentStageIndex + 1),
+      remainingStages: allStages.slice(currentStageIndex + 1),
+      allStages
+    };
+  };
+
+  const getStageColor = (stage: string) => {
+    switch (stage) {
       case 'In Production':
-        return '#0088FF'; // Blue
+        return '#0088FF';
       case 'Payment Received':
-        return '#F17400'; // Orange
+        return '#F17400';
       case 'DO Created':
-        return '#65D764'; // Green
+        return '#65D764';
       case 'SO Created':
       default:
-        return '#F1C21B'; // Gray
+        return '#F1C21B';
     }
   };
 
@@ -113,8 +136,8 @@ const SubOrdersTable = ({ subOrders = [], masterStatus }) => {
               );
 
               const paymentStatus = getPaymentStatusFromApprovals(order.approvals);
-              const approvalStatus = getApprovalStatusLabel(order);
-              const color = getApprovalStatusColor(approvalStatus);
+              const progress = getStageProgress(order);
+              const currentColor = getStageColor(progress.currentStage);
 
               return (
                 <tr
@@ -147,21 +170,37 @@ const SubOrdersTable = ({ subOrders = [], masterStatus }) => {
                   </td>
 
                   <td className="px-4 py-3 whitespace-nowrap text-sm relative">
-                    <div
-                      className="w-full h-1.5 rounded-full transition-all duration-300"
-                      style={{
-                        backgroundColor: color,
-                      }}
-                    />
+                    {/* Segmented Progress Bar with decreased width */}
+                    <div className="w-32 h-1.5 rounded-full bg-gray-200 flex overflow-hidden">
+                      {progress.allStages.map((stage, stageIndex) => {
+                        const isCompleted = stageIndex <= progress.currentStageIndex;
+                        const isCurrent = stageIndex === progress.currentStageIndex;
+                        
+                        return (
+                          <div
+                            key={stage.stage}
+                            className={`flex-1 transition-all duration-300 ${
+                              stageIndex < progress.allStages.length - 1 ? 'border-r border-white' : ''
+                            }`}
+                            style={{
+                              backgroundColor: isCompleted ? stage.color : '#E5E7EB',
+                              opacity: isCurrent ? 1 : isCompleted ? 0.7 : 1
+                            }}
+                            title={stage.stage}
+                          />
+                        );
+                      })}
+                    </div>
 
+                    {/* Hover Tooltip */}
                     {hoveredRow === order.id && (
                       <div
                         className="absolute left-1/2 transform -translate-x-1/2 -top-8 px-3 py-1 rounded text-white text-xs font-medium shadow-md whitespace-nowrap z-10"
                         style={{
-                          backgroundColor: color,
+                          backgroundColor: currentColor,
                         }}
                       >
-                        {approvalStatus}
+                        {progress.currentStage}
                       </div>
                     )}
                   </td>

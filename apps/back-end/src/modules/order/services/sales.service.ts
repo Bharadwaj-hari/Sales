@@ -329,7 +329,7 @@ const rawItems = await queryBuilder
   }*/
 
 
-    async getSalesTableData(queryDto: SalesQueryDto) {
+async getSalesTableData(queryDto: SalesQueryDto) {
   const {
     page = 1,
     limit = 10,
@@ -343,70 +343,41 @@ const rawItems = await queryBuilder
   const limitNum = Number(limit);
   const offset = (pageNum - 1) * limitNum;
 
-  // Fetch quotes with related data
-const [quotes, total] = await this.quoteRepository
-  .createQueryBuilder('quote')
-  .leftJoinAndSelect('quote.opportunity', 'opportunity')
-  .leftJoinAndSelect('opportunity.account', 'account')
-  .leftJoinAndSelect('quote.lineItems', 'lineItems')
-  .leftJoinAndSelect('quote.splitOrders', 'splitOrders')
-  .leftJoinAndSelect('splitOrders.approvals', 'approvals')
-  .orderBy('opportunity.opportunity_owner', 'DESC')
-  .skip(offset)
-  .take(limitNum)
-  .getManyAndCount();
+  const [quotes, total] = await this.quoteRepository
+    .createQueryBuilder('quote')
+    .leftJoinAndSelect('quote.opportunity', 'opportunity')
+    .leftJoinAndSelect('opportunity.account', 'account')
+    .leftJoinAndSelect('quote.lineItems', 'lineItems')
+    .leftJoinAndSelect('quote.splitOrders', 'splitOrders')
+    .leftJoinAndSelect('splitOrders.approvals', 'approvals')
+    // 🔽 show latest created first
+    .orderBy('quote.created_at', 'DESC')
+    .addOrderBy('opportunity.opportunity_id', 'DESC')
+    .getManyAndCount();
 
-  // Filter based on search / date / status
-  let filteredQuotes = quotes;
-
-  if (search) {
-    const searchLower = search.toLowerCase();
-    filteredQuotes = filteredQuotes.filter(q =>
-      q.quote_Id.toLowerCase().includes(searchLower) ||
-      q.opportunity.account.account_name.toLowerCase().includes(searchLower) ||
-      q.lineItems.some(li => li.material_code.toLowerCase().includes(searchLower))
-    );
+  const splitOrdersByOpportunity = new Map<string, any[]>();
+  for (const q of quotes) {
+    const oppId = q.opportunity.opportunity_id;
+    const existing = splitOrdersByOpportunity.get(oppId) || [];
+    splitOrdersByOpportunity.set(oppId, [...existing, ...(q.splitOrders || [])]);
   }
 
-  if (startDate) {
-    filteredQuotes = filteredQuotes.filter(q =>
-      new Date(q.opportunity.opportunity_owner) >= new Date(startDate)
-    );
-  }
+  const items = quotes.map(q => {
+    const oppId = q.opportunity.opportunity_id;
+    const aggregatedSplitOrders = splitOrdersByOpportunity.get(oppId) || [];
 
-  if (endDate) {
-    filteredQuotes = filteredQuotes.filter(q =>
-      new Date(q.opportunity.opportunity_owner) <= new Date(endDate)
-    );
-  }
-
-  if (status) {
-    filteredQuotes = filteredQuotes.filter(q => q.status === status);
-  }
-
-  // Map to desired structure
-  const items = filteredQuotes.map(q => ({
-    orderNo: q.opportunity.opportunity_id,
-    productName: q.lineItems.map(li => li.material_code).join(', '),
-    quantity: q.opportunity.opportunity_name,
-    customer: q.opportunity.account.account_name,
-    orderDate: q.opportunity.opportunity_owner,
-    expectedDeliveryDate: q.requested_delivery_date,
-    status: q.status,
-    totalOrderValue: q.total_price,
-    quoteId: q.quote_Id,
-    splitOrders: q.splitOrders.map(split => ({
-      id: split.id,
-       soNumber: split.soNumber,
-      isDoCreated: split.isDoCreated,
-      approvals: split.approvals?.map(a => ({
-        requestId: a.requestId,
-        status: a.status,
-        requestType: a.requestType,
-        customer: a.customer,
-      })) || [],
-    })),
-  }));
+    return {
+      orderNo: oppId,
+      quantity: q.opportunity.opportunity_name,
+      customer: q.opportunity.account.account_name,
+      orderDate: q.opportunity.opportunity_owner,
+      expectedDeliveryDate: q.requested_delivery_date,
+      status: q.status,
+      totalOrderValue: q.total_price,
+      productName: q.lineItems.map(li => li.material_code).join(', '),
+      splitOrders: aggregatedSplitOrders,
+    };
+  });
 
   return {
     items,
@@ -417,6 +388,7 @@ const [quotes, total] = await this.quoteRepository
     hasPrevPage: pageNum > 1,
   };
 }
+
 
   async getStatusValues(): Promise<string[]> {
     const statusValues = await this.accountRepository

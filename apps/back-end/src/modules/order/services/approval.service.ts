@@ -14,7 +14,7 @@ import { dummy } from './priceData';
 import { getLedgerBalance } from 'src/util/extended/SalesOrder/api.getLedgerbalance';
 import { API_ROUTES } from '../../../util/extended/api.constant';
 import { fetchPricingElements, updatePriceElement } from '../../../util/extended/SalesOrder/api.priceChange';
-import { EditLineItems} from 'src/util/extended/SalesOrder/api.lineitemEdit';
+import { EditLineItems } from 'src/util/extended/SalesOrder/api.lineitemEdit';
 import { Raw } from 'typeorm';
 import { SalesService } from '../../order/services/sales.service';
 import { CreateSalesDataDto } from '../dto/create-sales-data.dto';
@@ -51,7 +51,7 @@ export interface ApprovalResponse {
   requestType: string;
   requestedBy: string;
   requestedDate: string;
-  status: 'Approved' | 'Declined' | 'Pending';
+  status: 'Approved' | 'Declined' | 'Pending' | 'Partial Approved';
   // Payment Information
   paymentRefNo?: string;
   paymentMethod?: string;
@@ -157,22 +157,22 @@ export class ApprovalService {
     }
 
     const normalizedType = (approval.requestType || "").replace(/\s+/g, "_").toUpperCase();
-   if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
-  const updatedProducts = [];
+    if (normalizedType === "LINE_ITEM" && approval.details?.changedProducts) {
+      const updatedProducts = [];
 
-  for (const product of approval.details.changedProducts) {
-    // Always assign new salesOrderItem for new products
-    if (product.isNew) {
-      const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId, dto.orderId);
-      product.salesOrderItem = nextItem;
+      for (const product of approval.details.changedProducts) {
+        // Always assign new salesOrderItem for new products
+        if (product.isNew) {
+          const nextItem = await this.getNextSalesOrderItem(dto.orderSplitId, dto.orderId);
+          product.salesOrderItem = nextItem;
+        }
+        updatedProducts.push(product);
+      }
+
+      approval.details.changedProducts = updatedProducts;
     }
-    updatedProducts.push(product);
-  }
 
-  approval.details.changedProducts = updatedProducts;
-}
 
-    
     return this.approvalRepo.save(approval);
   }
 
@@ -184,7 +184,7 @@ export class ApprovalService {
       order: { requestedDate: 'DESC' },
       relations: ['requestedBy'],
     });
-  
+
     return approvals.map((approval) => ({
       id: approval.displayCode,   // ✅ return displayCode instead of requestId
       orderId: approval.orderId,
@@ -206,33 +206,33 @@ export class ApprovalService {
     }));
   }
 
-private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string): Promise<string> {
-  return await this.approvalRepo.manager.transaction(async (em) => {
-    const qb = em.createQueryBuilder(Approval, "approval")
-      .setLock("pessimistic_write"); // FOR UPDATE
+  private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string): Promise<string> {
+    return await this.approvalRepo.manager.transaction(async (em) => {
+      const qb = em.createQueryBuilder(Approval, "approval")
+        .setLock("pessimistic_write"); // FOR UPDATE
 
-    if (salesOrderId) {
-      qb.where("approval.orderId = :salesOrderId", { salesOrderId });
-    } else {
-      qb.where("approval.orderSplitId = :orderSplitId", { orderSplitId });
-    }
+      if (salesOrderId) {
+        qb.where("approval.orderId = :salesOrderId", { salesOrderId });
+      } else {
+        qb.where("approval.orderSplitId = :orderSplitId", { orderSplitId });
+      }
 
-    // Only select the changedProducts JSON to avoid joining relations
-    const approvals = await qb.getMany();
+      // Only select the changedProducts JSON to avoid joining relations
+      const approvals = await qb.getMany();
 
-    const usedItems = new Set<number>();
-    approvals.forEach(a => {
-      a.details?.changedProducts?.forEach((p: any) => {
-        if (p.salesOrderItem) usedItems.add(Number(p.salesOrderItem));
+      const usedItems = new Set<number>();
+      approvals.forEach(a => {
+        a.details?.changedProducts?.forEach((p: any) => {
+          if (p.salesOrderItem) usedItems.add(Number(p.salesOrderItem));
+        });
       });
+
+      let next = 20;
+      while (usedItems.has(next)) next += 10;
+
+      return String(next).padStart(6, "0");
     });
-
-    let next = 20;
-    while (usedItems.has(next)) next += 10;
-
-    return String(next).padStart(6, "0");
-  });
-}
+  }
 
 
 
@@ -242,14 +242,34 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
     payloadFromClient?: any,
     orderId?: string
   ) {
-  //  console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
+    //  console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
 
     // 1️⃣ Update status in DB
-    
+
     const approval = await this.approvalRepo.findOne({ where: { requestId } });
-    
+
     if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
-    await this.approvalRepo.save( { ...approval,status });
+
+   // 1️⃣ If this is the first approval triggered to R1 → mark as Partial Approved
+
+    if (status === 'APPROVED') {
+    if (approval.status === 'Pending') {
+      // First approval → R1
+      status = 'PARTIAL_APPROVED';
+      console.log(`[R1 TRIGGER] First approval for requestId=${requestId}`);
+    } else if (approval.status === 'PARTIAL_APPROVED') {
+      // Second approval → R2
+      status = 'APPROVED';
+      console.log(`[R2 TRIGGER] Second approval for requestId=${requestId}`);
+    }
+    // If already APPROVED, keep it as APPROVED
+  }
+approval.status = status;
+const updatedApproval = await this.approvalRepo.save(approval);
+
+  console.log(`Status updated in DB: ${updatedApproval.status}`);
+
+    await this.approvalRepo.save({ ...updatedApproval, status });
     console.log('Fetched approval from DB:', approval);
 
     await this.salesService.syncApprovalStatusToQuote(requestId);
@@ -259,7 +279,7 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
     console.log('Normalized requestType:', requestType);
 
     try {
-      if (status === 'APPROVED' || requestType === 'EXCEPTION' || status === 'PARTIAL_APPROVED'   ) {
+      if (status === 'APPROVED' || requestType === 'EXCEPTION' || status === 'PARTIAL_APPROVED') {
         // Map of handlers by requestType
         const handlers: Record<string, () => Promise<void>> = {
           PAYMENT: async () => {
@@ -272,77 +292,83 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
               Lc_currency: 'INR',
               Lc_expiry: "20250930",
             };
-           if(status==="PARTIAL_APPROVED"){
-            updateSoDetailsR2R3(orderId, 'X');
-           }else{
-             updateSoDetailsR2R3(orderId, ' ');
-           }
+            if (status === "PARTIAL_APPROVED") {
+              updateSoDetailsR2R3(orderId, 'X');
+            } else {
+              updateSoDetailsR2R3(orderId, ' ');
+            }
             console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
             const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
             console.log('SAP Update Response:', sapResponse);
           },
 
           LINE_ITEM: async () => {
-        const products = approval.details.changedProducts || [];
-        console.log('Handling LINE_ITEM approval. Products:', products);
+            const products = approval.details.changedProducts || [];
+            console.log('Handling LINE_ITEM approval. Products:', products);
 
-        // Fetch pricing info from API (optional, fallback to dummy if fails)
-        let pricingData: any[] = [];
-        try {
-          const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
-             const result = await apiRes.json();
-    pricingData = Array.isArray(result) ? result : result.data || [];
-        } catch (err) {
-          console.warn('Failed to fetch material prices, using dummy', err);
-          pricingData = dummy.data;
-        }
-      console.log('pricingData',pricingData);
-        for (const product of products) {
-          // Prepare pricing element
-          const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
-          const pricingElements = matchedProduct
-            ? [
-                {
-                  ConditionType: matchedProduct.Condition_Type || "ZEWP",
-                  ConditionRateValue: matchedProduct.Amount || "14.00",
-                  ConditionQuantity: "1",
-                  ConditionQuantityUnit: "W",
-                },
-                {
-                  ConditionType: "ZMDR",
-                  ConditionRateValue: product.Amount || "14.50",
-                  ConditionQuantity: "1",
-                  ConditionQuantityUnit: "W",
-                },
-              ]
-            : [
-                // Dummy fallback
-                { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-                { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-              ];
+            // Fetch pricing info from API (optional, fallback to dummy if fails)
+            let pricingData: any[] = [];
+            try {
+              const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
+              const result = await apiRes.json();
+              pricingData = Array.isArray(result) ? result : result.data || [];
+            } catch (err) {
+              console.warn('Failed to fetch material prices, using dummy', err);
+              pricingData = dummy.data;
+            }
+            console.log('pricingData', pricingData);
+            for (const product of products) {
+              // Prepare pricing element
+              const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
+              const pricingElements = matchedProduct
+                ? [
+                  {
+                    ConditionType: matchedProduct.Condition_Type || "ZEWP",
+                    ConditionRateValue: matchedProduct.Amount || "14.00",
+                    ConditionQuantity: "1",
+                    ConditionQuantityUnit: "W",
+                  },
+                  {
+                    ConditionType: "ZMDR",
+                    ConditionRateValue: product.Amount || "14.50",
+                    ConditionQuantity: "1",
+                    ConditionQuantityUnit: "W",
+                  },
+                ]
+                : [
+                  // Dummy fallback
+                  { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+                  { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+                ];
 
               const newProducts = approval.details.changedProducts.filter(p => p.isNew);
-              if (newProducts.length > 0) {
-  await addLineItemsSoNumber({
-  soNumber: approval.orderId,
-            salesOrderItem: product.salesOrderItem,
-            material: product.materialCode,
-            requestedQuantity: product.newQuantity,
-            shipFrom: product.shipFrom || "1015",
-            pricingElements,
-  });
-}
 
-           product.isNew = false;
-        }
-        approval.details = {
-          ...approval.details,
-          changedProducts: products,
-        };
-        approval.status = status; // <-- Important!
-        await this.approvalRepo.save(approval);
+              for (const product of newProducts) {
+                await addLineItemsSoNumber({
+                  soNumber: approval.orderId,
+                  salesOrderItem: product.salesOrderItem,
+                  material: product.materialCode,
+                  requestedQuantity: product.newQuantity,
+                  shipFrom: product.shipFrom || "1015",
+                  pricingElements: [
+                    { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+                    { ConditionType: "ZMDR", ConditionRateValue: product.Amount || "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" }
+                  ],
+                });
 
-        console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
+                // Mark it as no longer new
+                product.isNew = false;
+              }
+
+            }
+            approval.details = {
+              ...approval.details,
+              changedProducts: products,
+            };
+            approval.status = status; // <-- Important!
+            await this.approvalRepo.save(approval);
+
+            console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
           },
 
 
@@ -371,7 +397,7 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
                   salesOrderItem: product.salesOrderItem,
                   step: target.step!,
                   counter: target.counter!,
-                  newRate:  String(product.pricePerWp),   // frontend passes this
+                  newRate: String(product.pricePerWp),   // frontend passes this
                   newQuantity: '1', // frontend passes this
                 });
 
@@ -386,85 +412,85 @@ private async getNextSalesOrderItem(orderSplitId: string, salesOrderId?: string)
 
             // Save updated approval
             approval.details.changedProducts = products;
-            approval.status = status; 
+            approval.status = status;
             await this.approvalRepo.save(approval);
             console.log('Updated approval after PRICE_CHANGE:', approval);
           },
 
           EXCEPTION: async () => {
-            
-            if(status==="PARTIAL_APPROVED"){
-            updateSoDetailsR2R3(orderId, 'X');
-           }else{
-             updateSoDetailsR2R3(orderId, ' ');
-           }
+
+            if (status === "PARTIAL_APPROVED") {
+              updateSoDetailsR2R3(orderId, 'X');
+            } else {
+              updateSoDetailsR2R3(orderId, ' ');
+            }
           },
 
-          DELIVERY_EDIT:async() => {
-               console.log(requestId);
-               console.log(payloadFromClient)
-               if(payloadFromClient?.incoterm){
+          DELIVERY_EDIT: async () => {
+            console.log(requestId);
+            console.log(payloadFromClient)
+            if (payloadFromClient?.incoterm) {
 
 
-                console.log("icoterm",payloadFromClient.incoterm);
-                     await IncotermsClassification({
-                      IncotermsClassification:payloadFromClient.incoterm,
-                      SalesOrder:approval.orderId
-                     })     
-               }
+              console.log("icoterm", payloadFromClient.incoterm);
+              await IncotermsClassification({
+                IncotermsClassification: payloadFromClient.incoterm,
+                SalesOrder: approval.orderId
+              })
+            }
 
-                if(payloadFromClient?.shipTo){
-                     await editShipToParty({
-                      Customer:payloadFromClient.shipTo,
-                      SalesOrder:approval.orderId
-                     })     
-               }
+            if (payloadFromClient?.shipTo) {
+              await editShipToParty({
+                Customer: payloadFromClient.shipTo,
+                SalesOrder: approval.orderId
+              })
+            }
 
-                await this.approvalRepo.update({ requestId }, { status: 'APPROVED'});  
+            await this.approvalRepo.update({ requestId }, { status: 'APPROVED' });
           },
-// In approval.service.ts - update the MAIN_ORDER handler
-MAIN_ORDER: async () => {
-  const existingQuote = await this.salesService.getDataPerOrder(orderId);
+          // In approval.service.ts - update the MAIN_ORDER handler
+          MAIN_ORDER: async () => {
+            const existingQuote = await this.salesService.getDataPerOrder(orderId);
 
-  // fallback to approval.details.quote_Id if getDataPerOrder returns null
-  const quoteIdToUse = existingQuote?.quote_Id || approval.details.quote_Id;
+            // fallback to approval.details.quote_Id if getDataPerOrder returns null
+            const quoteIdToUse = existingQuote?.quote_Id || approval.details.quote_Id;
 
-  if (!quoteIdToUse) {
-    console.warn(`[MAIN_ORDER] No quote available for orderId ${orderId}`);
-    return;
-  }
+            if (!quoteIdToUse) {
+              console.warn(`[MAIN_ORDER] No quote available for orderId ${orderId}`);
+              return;
+            }
 
-  // ✅ Set the quote status based on approval status
-  const quoteStatus = status === 'APPROVED' ? 'Approved' : 
-                     status === 'REJECTED' ? 'Rejected' : 
-                     existingQuote?.status || 'Pending';
+            // ✅ Set the quote status based on approval status
+            const quoteStatus = status === 'APPROVED' ? 'Approved' :
+              status === 'REJECTED' ? 'Rejected' :
+                existingQuote?.status || 'Pending';
 
-  // Build the update payload
-  const normalizedQuote: CreateQuoteDto = {
-    ...existingQuote,
-    quote_Id: quoteIdToUse,
-    status: quoteStatus, // ✅ This is the key fix
-    document_date: existingQuote?.document_date ? new Date(existingQuote.document_date).toISOString() : undefined,
-    production_start_date: existingQuote?.production_start_date ? new Date(existingQuote.production_start_date).toISOString() : undefined,
-    dispatch_date: existingQuote?.dispatch_date ? new Date(existingQuote.dispatch_date).toISOString() : undefined,
-    production_end_date: existingQuote?.production_end_date ? new Date(existingQuote.production_end_date).toISOString() : undefined,
-    requested_delivery_date: existingQuote?.requested_delivery_date ? new Date(existingQuote.requested_delivery_date).toISOString() : undefined,
-    valid_from: existingQuote?.valid_from ? new Date(existingQuote.valid_from).toISOString() : undefined,
-    valid_to: existingQuote?.valid_to ? new Date(existingQuote.valid_to).toISOString() : undefined,
-  };
+            // Build the update payload
+            const normalizedQuote: CreateQuoteDto = {
+              ...existingQuote,
+              quote_Id: quoteIdToUse,
+              status: quoteStatus, // ✅ This is the key fix
+              document_date: existingQuote?.document_date ? new Date(existingQuote.document_date).toISOString() : undefined,
+              production_start_date: existingQuote?.production_start_date ? new Date(existingQuote.production_start_date).toISOString() : undefined,
+              dispatch_date: existingQuote?.dispatch_date ? new Date(existingQuote.dispatch_date).toISOString() : undefined,
+              production_end_date: existingQuote?.production_end_date ? new Date(existingQuote.production_end_date).toISOString() : undefined,
+              requested_delivery_date: existingQuote?.requested_delivery_date ? new Date(existingQuote.requested_delivery_date).toISOString() : undefined,
+              valid_from: existingQuote?.valid_from ? new Date(existingQuote.valid_from).toISOString() : undefined,
+              valid_to: existingQuote?.valid_to ? new Date(existingQuote.valid_to).toISOString() : undefined,
+            };
 
-  const updateData: Partial<CreateSalesDataDto> = { quote: normalizedQuote };
-  const updateResponse = await this.salesService.updateSalesData(quoteIdToUse, updateData as CreateSalesDataDto);
-  console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
-},
-      };
+            const updateData: Partial<CreateSalesDataDto> = { quote: normalizedQuote };
+            const updateResponse = await this.salesService.updateSalesData(quoteIdToUse, updateData as CreateSalesDataDto);
+            console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
+          },
+        };
 
-      
+
         // Execute the handler if it exists
         if (handlers[requestType]) {
           await handlers[requestType]();
 
-      
+
         } else {
           console.log(`No handler defined for requestType: ${approval.requestType}`);
         }
@@ -493,11 +519,12 @@ MAIN_ORDER: async () => {
       take: limit,
     });
 
-    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
+    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'| 'Partial Approved'> = {
       APPROVED: 'Approved',
       REJECTED: 'Declined',
       Pending: 'Pending',
       SENT_TO_SAP: 'Approved',
+      PARTIAL_APPROVED: 'Partial Approved',
     };
 
     const formattedApprovals = approvals.map((approval) => {
@@ -536,7 +563,7 @@ MAIN_ORDER: async () => {
         salesPerson: order?.salesPerson || null,
       };
     });
-  //  console.log('formattedApprovals',formattedApprovals);
+    //  console.log('formattedApprovals',formattedApprovals);
     return { approvals: formattedApprovals, count };
   }
 
@@ -562,18 +589,19 @@ MAIN_ORDER: async () => {
     // Find the payment document (assumes the first document is the payment file)
     const paymentDoc = order?.documents?.[0];
 
-    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'> = {
+    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending' | 'Partial Approved'> = {
       APPROVED: 'Approved',
       REJECTED: 'Declined',
       Pending: 'Pending',
+      PARTIAL_APPROVED: 'Partial Approved',
     };
-   // console.log('approval',approval)
+    // console.log('approval',approval)
 
     return {
       id: approval.requestId,
       orderId: approval.orderId,
-       orderSplitId: approval.orderSplitId,
-       opportunityId: approval.opportunityId,
+      orderSplitId: approval.orderSplitId,
+      opportunityId: approval.opportunityId,
       orderAmount:
         approval.orderAmount ||
         (order?.totalValue
@@ -590,13 +618,13 @@ MAIN_ORDER: async () => {
         ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
         : '',
       status: statusMap[approval.status] ?? 'Pending',
-        details: {
-      ...approval.details,
-      changedProducts: approval.details?.changedProducts?.map((p: any) => ({
-        ...p,
-        salesOrderItem: p.salesOrderItem || null,
-      })) || [],
-    },
+      details: {
+        ...approval.details,
+        changedProducts: approval.details?.changedProducts?.map((p: any) => ({
+          ...p,
+          salesOrderItem: p.salesOrderItem || null,
+        })) || [],
+      },
 
       // Payment details
       paymentRefNo: extracted.paymentRefNo || '',
@@ -615,13 +643,13 @@ MAIN_ORDER: async () => {
         ? new Date(extracted.paymentDate).toLocaleDateString('en-GB')
         : '',
       paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
-     /* details: {
-        ...approval.details,
-        changedProducts: approval.details?.changedProducts?.map((p: any) => ({
-          ...p,
-          salesOrderItem: p.salesOrderItem || null,
-        })) || [],
-      },*/
+      /* details: {
+         ...approval.details,
+         changedProducts: approval.details?.changedProducts?.map((p: any) => ({
+           ...p,
+           salesOrderItem: p.salesOrderItem || null,
+         })) || [],
+       },*/
 
       salesPerson: order?.salesPerson || null,
     };
@@ -629,34 +657,67 @@ MAIN_ORDER: async () => {
 
   // In approval.service.ts - add this method to the ApprovalService class
 
-/*async updateLineItemQuantity(
-  soNumber: string,
-  salesOrderItem: string, // optional
-  newQuantity: number,
-  requestedBy: string,
-  orderSplitId: string
-): Promise<any> {
-  try {
-    // 1️⃣ Generate salesOrderItem if not provided
-    if (!salesOrderItem) {
-      salesOrderItem = await this.getNextSalesOrderItem(orderSplitId, soNumber);
+  /*async updateLineItemQuantity(
+    soNumber: string,
+    salesOrderItem: string, // optional
+    newQuantity: number,
+    requestedBy: string,
+    orderSplitId: string
+  ): Promise<any> {
+    try {
+      // 1️⃣ Generate salesOrderItem if not provided
+      if (!salesOrderItem) {
+        salesOrderItem = await this.getNextSalesOrderItem(orderSplitId, soNumber);
+      }
+  
+      // 2️⃣ Check if a LINE_ITEM approval already exists for this salesOrderItem
+  const existingApproval = await this.approvalRepo.findOne({
+    where: {
+      orderSplitId,
+      requestType: 'LINE_ITEM',
+      
     }
-
-    // 2️⃣ Check if a LINE_ITEM approval already exists for this salesOrderItem
-const existingApproval = await this.approvalRepo.findOne({
-  where: {
-    orderSplitId,
-    requestType: 'LINE_ITEM',
-    
-  }
-});
-
-    if (existingApproval) {
-      this.logger.log(
-        `LINE_ITEM approval already exists for salesOrderItem=${salesOrderItem}, skipping DB creation`
-      );
-
-      // ✅ Directly send to SAP since approval exists
+  });
+  
+      if (existingApproval) {
+        this.logger.log(
+          `LINE_ITEM approval already exists for salesOrderItem=${salesOrderItem}, skipping DB creation`
+        );
+  
+        // ✅ Directly send to SAP since approval exists
+        const sapPayload = {
+          SalesOrder: soNumber,
+          SalesOrderItem: salesOrderItem,
+          RequestedQuantity: newQuantity
+        };
+        const sapResponse = await EditLineItems(sapPayload);
+        this.logger.log(`SAP update response: ${JSON.stringify(sapResponse)}`);
+  
+        return { existingApproval, sapResponse };
+      }
+  
+      // 3️⃣ Create LINE_ITEM approval in DB
+      const approval = this.approvalRepo.create({
+        orderId: soNumber,
+        orderSplitId,
+        requestType: "LINE_ITEM",
+        status: "Pending",
+        requestedBy: { id: requestedBy } as any,
+        requestedDate: new Date(),
+        details: {
+          changedProducts: [
+            {
+              salesOrderItem,
+              newQuantity,
+            },
+          ],
+        },
+      });
+  
+      await this.approvalRepo.save(approval);
+      this.logger.log(`New LINE_ITEM approval created with id=${approval.requestId}`);
+  
+      // 4️⃣ Send the update to SAP after DB creation
       const sapPayload = {
         SalesOrder: soNumber,
         SalesOrderItem: salesOrderItem,
@@ -664,197 +725,164 @@ const existingApproval = await this.approvalRepo.findOne({
       };
       const sapResponse = await EditLineItems(sapPayload);
       this.logger.log(`SAP update response: ${JSON.stringify(sapResponse)}`);
+  
+      return { approval, sapResponse };
+    } catch (error) {
+      this.logger.error(`Failed to update line item quantity: ${error.message}`);
+      throw new InternalServerErrorException(
+        "Failed to create LINE_ITEM approval or update SAP"
+      );
+    }
+  }*/
 
-      return { existingApproval, sapResponse };
+  /*async updateLineItemQuantity(
+    soNumber: string,
+    salesOrderItem: string,
+    payload: { newQuantity: string; orderSplitId: string; requestedBy?: string,approvalId?: number  }
+  ): Promise<any> {
+    const { newQuantity, orderSplitId, requestedBy } = payload;
+  
+    if (!/^\d+$/.test(newQuantity)) {
+      throw new Error('newQuantity must be a numeric string');
+    }
+  
+    try {
+      let existingApproval = null;
+  
+      // ✅ Proper DB check with query builder
+      try {
+        existingApproval = await this.approvalRepo
+          .createQueryBuilder('approval')
+          .where('approval.orderSplitId = :orderSplitId', { orderSplitId })
+          .andWhere('approval.requestType = :type', { type: 'LINE_ITEM' })
+          .andWhere(`approval.details->'changedProducts' @> :product`, {
+            product: JSON.stringify([{ salesOrderItem }]),
+          })
+          .getOne();
+          console.log('existingApproval',existingApproval);
+      } catch (err) {
+        this.logger.warn(
+          `Skipping DB check for LINE_ITEM ${salesOrderItem}: ${err.message}`
+        );
+      }
+  
+      // ✅ Skip SAP if already updated
+      if (existingApproval && existingApproval.status === 'SENT_TO_SAP') {
+        this.logger.log(
+          `SAP update already done for SalesOrderItem ${salesOrderItem}, skipping...`
+        );
+        return { existingApproval };
+      }
+  
+      // ✅ Build SAP payload
+      const sapPayload = {
+        SalesOrder: soNumber,
+        SalesOrderItem: salesOrderItem,
+        RequestedQuantity: newQuantity,
+      };
+  
+      this.logger.log('Payload for SAP quantity update:', sapPayload);
+  
+      // ✅ Call SAP
+      let sapResponse;
+      try {
+        sapResponse = await EditLineItems(sapPayload);
+  
+        if (!sapResponse || typeof sapResponse !== 'object') {
+          throw new Error(`SAP response is not JSON: ${sapResponse}`);
+        }
+      } catch (err) {
+        this.logger.error(
+          `Failed to update LINE_ITEM in SAP for ${soNumber}/${salesOrderItem}: ${err.message}`
+        );
+        throw new InternalServerErrorException(
+          `SAP update failed for SalesOrder ${soNumber}, item ${salesOrderItem}`
+        );
+      }
+  
+      // ✅ Update approval if exists
+      if (existingApproval) {
+        existingApproval.status = 'SENT_TO_SAP';
+        await this.approvalRepo.save(existingApproval);
+        return { existingApproval, sapResponse };
+      } else {
+        this.logger.log(
+          `LINE_ITEM approval does not exist for ${salesOrderItem}, sent payload directly to SAP`
+        );
+        return { sapResponse };
+      }
+    } catch (error) {
+      this.logger.error(
+        `Failed to update line item quantity: ${error.message}`
+      );
+      throw new InternalServerErrorException(
+        'Failed to create LINE_ITEM approval or update SAP'
+      );
+    }
+  }
+  */
+
+  async updateLineItemQuantity(
+    soNumber: string,
+    salesOrderItem: string,
+    payload: { newQuantity: string; orderSplitId: string; requestedId?: number }
+  ): Promise<any> {
+    const { newQuantity, orderSplitId, requestedId } = payload;
+
+    if (!/^\d+$/.test(newQuantity)) {
+      throw new Error('newQuantity must be numeric');
     }
 
-    // 3️⃣ Create LINE_ITEM approval in DB
-    const approval = this.approvalRepo.create({
-      orderId: soNumber,
-      orderSplitId,
-      requestType: "LINE_ITEM",
-      status: "Pending",
-      requestedBy: { id: requestedBy } as any,
-      requestedDate: new Date(),
-      details: {
-        changedProducts: [
-          {
-            salesOrderItem,
-            newQuantity,
-          },
-        ],
-      },
-    });
+    console.log(`[updateLineItemQuantity] Called for SO: ${soNumber}, Item: ${salesOrderItem}, New Qty: ${newQuantity}, RequestedId: ${requestedId}`);
 
-    await this.approvalRepo.save(approval);
-    this.logger.log(`New LINE_ITEM approval created with id=${approval.requestId}`);
+    // 1️⃣ Find existing approval by requestId
+    let approval: Approval | null = null;
+    if (requestedId) {
+      approval = await this.approvalRepo.findOne({ where: { requestId: requestedId } });
+      if (approval) {
+        console.log(`[updateLineItemQuantity] Approval fetched by requestedId:`, {
+          requestId: approval.requestId,
+          status: approval.status,
+          requestType: approval.requestType,
+          orderSplitId: approval.orderSplitId
+        });
+      } else {
+        console.log(`[updateLineItemQuantity] No approval found for requestedId: ${requestedId}`);
+      }
+    }
 
-    // 4️⃣ Send the update to SAP after DB creation
+    // 2️⃣ Fallback (optional)
+    if (!approval) {
+      console.log(`[updateLineItemQuantity] Skipping fallback search, only using requestedId`);
+    }
+
+    // 3️⃣ Prepare SAP payload
     const sapPayload = {
       SalesOrder: soNumber,
       SalesOrderItem: salesOrderItem,
       RequestedQuantity: newQuantity
     };
+    console.log(`[updateLineItemQuantity] Sending payload to SAP:`, sapPayload);
+
     const sapResponse = await EditLineItems(sapPayload);
-    this.logger.log(`SAP update response: ${JSON.stringify(sapResponse)}`);
+    console.log(`[updateLineItemQuantity] SAP Response:`, sapResponse);
 
-    return { approval, sapResponse };
-  } catch (error) {
-    this.logger.error(`Failed to update line item quantity: ${error.message}`);
-    throw new InternalServerErrorException(
-      "Failed to create LINE_ITEM approval or update SAP"
-    );
-  }
-}*/
-
-/*async updateLineItemQuantity(
-  soNumber: string,
-  salesOrderItem: string,
-  payload: { newQuantity: string; orderSplitId: string; requestedBy?: string,approvalId?: number  }
-): Promise<any> {
-  const { newQuantity, orderSplitId, requestedBy } = payload;
-
-  if (!/^\d+$/.test(newQuantity)) {
-    throw new Error('newQuantity must be a numeric string');
-  }
-
-  try {
-    let existingApproval = null;
-
-    // ✅ Proper DB check with query builder
-    try {
-      existingApproval = await this.approvalRepo
-        .createQueryBuilder('approval')
-        .where('approval.orderSplitId = :orderSplitId', { orderSplitId })
-        .andWhere('approval.requestType = :type', { type: 'LINE_ITEM' })
-        .andWhere(`approval.details->'changedProducts' @> :product`, {
-          product: JSON.stringify([{ salesOrderItem }]),
-        })
-        .getOne();
-        console.log('existingApproval',existingApproval);
-    } catch (err) {
-      this.logger.warn(
-        `Skipping DB check for LINE_ITEM ${salesOrderItem}: ${err.message}`
-      );
-    }
-
-    // ✅ Skip SAP if already updated
-    if (existingApproval && existingApproval.status === 'SENT_TO_SAP') {
-      this.logger.log(
-        `SAP update already done for SalesOrderItem ${salesOrderItem}, skipping...`
-      );
-      return { existingApproval };
-    }
-
-    // ✅ Build SAP payload
-    const sapPayload = {
-      SalesOrder: soNumber,
-      SalesOrderItem: salesOrderItem,
-      RequestedQuantity: newQuantity,
-    };
-
-    this.logger.log('Payload for SAP quantity update:', sapPayload);
-
-    // ✅ Call SAP
-    let sapResponse;
-    try {
-      sapResponse = await EditLineItems(sapPayload);
-
-      if (!sapResponse || typeof sapResponse !== 'object') {
-        throw new Error(`SAP response is not JSON: ${sapResponse}`);
-      }
-    } catch (err) {
-      this.logger.error(
-        `Failed to update LINE_ITEM in SAP for ${soNumber}/${salesOrderItem}: ${err.message}`
-      );
-      throw new InternalServerErrorException(
-        `SAP update failed for SalesOrder ${soNumber}, item ${salesOrderItem}`
-      );
-    }
-
-    // ✅ Update approval if exists
-    if (existingApproval) {
-      existingApproval.status = 'SENT_TO_SAP';
-      await this.approvalRepo.save(existingApproval);
-      return { existingApproval, sapResponse };
-    } else {
-      this.logger.log(
-        `LINE_ITEM approval does not exist for ${salesOrderItem}, sent payload directly to SAP`
-      );
-      return { sapResponse };
-    }
-  } catch (error) {
-    this.logger.error(
-      `Failed to update line item quantity: ${error.message}`
-    );
-    throw new InternalServerErrorException(
-      'Failed to create LINE_ITEM approval or update SAP'
-    );
-  }
-}
-*/
-
-async updateLineItemQuantity(
-  soNumber: string,
-  salesOrderItem: string,
-  payload: { newQuantity: string; orderSplitId: string; requestedId?: number }
-): Promise<any> {
-  const { newQuantity, orderSplitId, requestedId } = payload;
-
-  if (!/^\d+$/.test(newQuantity)) {
-    throw new Error('newQuantity must be numeric');
-  }
-
-  console.log(`[updateLineItemQuantity] Called for SO: ${soNumber}, Item: ${salesOrderItem}, New Qty: ${newQuantity}, RequestedId: ${requestedId}`);
-
-  // 1️⃣ Find existing approval by requestId
-  let approval: Approval | null = null;
-  if (requestedId) {
-    approval = await this.approvalRepo.findOne({ where: { requestId: requestedId } });
+    // 4️⃣ Update approval status in DB
     if (approval) {
-      console.log(`[updateLineItemQuantity] Approval fetched by requestedId:`, {
-        requestId: approval.requestId,
-        status: approval.status,
-        requestType: approval.requestType,
-        orderSplitId: approval.orderSplitId
+      console.log(`[updateLineItemQuantity] Previous approval status: ${approval.status}`);
+      approval.status = 'APPROVED';
+      const savedApproval = await this.approvalRepo.save(approval);
+      console.log(`[updateLineItemQuantity] Updated approval status successfully:`, {
+        requestId: savedApproval.requestId,
+        newStatus: savedApproval.status
       });
-    } else {
-      console.log(`[updateLineItemQuantity] No approval found for requestedId: ${requestedId}`);
+      return { existingApproval: savedApproval, sapResponse };
     }
+
+    // 5️⃣ No approval exists
+    console.log(`[updateLineItemQuantity] No approval record found, SAP updated successfully`);
+    return { message: 'SAP updated, but no approval record found', sapResponse };
   }
-
-  // 2️⃣ Fallback (optional)
-  if (!approval) {
-    console.log(`[updateLineItemQuantity] Skipping fallback search, only using requestedId`);
-  }
-
-  // 3️⃣ Prepare SAP payload
-  const sapPayload = {
-    SalesOrder: soNumber,
-    SalesOrderItem: salesOrderItem,
-    RequestedQuantity: newQuantity
-  };
-  console.log(`[updateLineItemQuantity] Sending payload to SAP:`, sapPayload);
-
-  const sapResponse = await EditLineItems(sapPayload);
-  console.log(`[updateLineItemQuantity] SAP Response:`, sapResponse);
-
-  // 4️⃣ Update approval status in DB
-  if (approval) {
-    console.log(`[updateLineItemQuantity] Previous approval status: ${approval.status}`);
-    approval.status = 'APPROVED';
-    const savedApproval = await this.approvalRepo.save(approval);
-    console.log(`[updateLineItemQuantity] Updated approval status successfully:`, {
-      requestId: savedApproval.requestId,
-      newStatus: savedApproval.status
-    });
-    return { existingApproval: savedApproval, sapResponse };
-  }
-
-  // 5️⃣ No approval exists
-  console.log(`[updateLineItemQuantity] No approval record found, SAP updated successfully`);
-  return { message: 'SAP updated, but no approval record found', sapResponse };
-}
 
 
 }

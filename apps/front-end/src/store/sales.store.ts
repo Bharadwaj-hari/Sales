@@ -82,12 +82,22 @@ export const useSalesStore = create<SalesState>()(
       },
 
       updateFilters: (newFilters) => {
-        const currentFilters = get().filters;
-        const updatedFilters = { ...currentFilters, ...newFilters, page: 1 }; // Reset to page 1 when filters change
+  const currentFilters = get().filters;
 
-        set({ filters: updatedFilters });
-        get().fetchSalesData(updatedFilters);
-      },
+  // Reset to page 1 only if a filter (not page) is changed
+  const filterKeys = ['search', 'status', 'startDate', 'endDate', 'sortBy', 'order'];
+  const shouldResetPage = Object.keys(newFilters).some(key => filterKeys.includes(key));
+
+  const updatedFilters = {
+    ...currentFilters,
+    ...newFilters,
+    page: shouldResetPage ? 1 : newFilters.page ?? currentFilters.page
+  };
+
+  set({ filters: updatedFilters });
+  get().fetchSalesData(updatedFilters);
+},
+
 
       getDataPerOrder: async (orderId: string) => {
         try {
@@ -118,8 +128,8 @@ export const useSalesStore = create<SalesState>()(
       storage: createJSONStorage(() => sessionStorage), // 🔹 use sessionStorage
       partialize: (state) => ({
         filters: state.filters,
-        data:state.data,
-        orderSelected: state.orderSelected,
+       // data:state.data,
+       // orderSelected: state.orderSelected,
       }), // only persist what you want
     }
   )

@@ -256,7 +256,7 @@ export const VikiTable: React.FC<TableProps> = ({
   };
 
   return (
-    <div className={`flex flex-col ${className} font-poppins border-2 border-gray-200 pt-4 rounded-2xl`}>
+    <div className={`flex flex-col ${className} font-poppins  border-gray-200 pt-4 rounded-2xl`}>
       <div className='flex flex-col'>
         <div className="mb-3 flex items-center justify-between pl-4 pr-4">
           {title && <div className="text-lg font-semibold text-gray-800 whitespace-nowrap">{title}</div>}
