@@ -129,7 +129,7 @@ export const useSalesStore = create<SalesState>()(
       partialize: (state) => ({
         filters: state.filters,
        // data:state.data,
-       // orderSelected: state.orderSelected,
+        orderSelected: state.orderSelected,
       }), // only persist what you want
     }
   )

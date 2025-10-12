@@ -74,12 +74,12 @@ const ExceptionFlow: React.FC = () => {
         if (isFirstApproval) {
           await addActivityComment(
             "Exception Partially Approved",
-            `Exceptional Approval partially approved for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `Exceptional Approval partially approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         } else if (isSecondApproval) {
           await addActivityComment(
             "Exception Approved",
-            `Exceptional Approval fully approved for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `Exceptional Approval fully approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         }
       }

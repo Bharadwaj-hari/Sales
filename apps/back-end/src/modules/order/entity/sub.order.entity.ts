@@ -22,6 +22,10 @@ export class OrderSplit {
   @Column()
   billTo: string;
 
+  @Column({ nullable: true })
+incotermsClassification: string;
+
+
   @Column()
   paymentTerm: string;
 
@@ -71,5 +75,7 @@ requestedDeliveryDate?: string;
 
    @OneToMany(() => Approval, approval => approval.salesOrder)
   approvals: Approval[];
+
+
 
 }
