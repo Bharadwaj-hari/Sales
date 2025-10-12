@@ -6,19 +6,16 @@ import {
   ManyToOne,
   JoinColumn,
   CreateDateColumn,
-  PrimaryColumn
+  UpdateDateColumn,
 } from 'typeorm';
 import { OrderSplit } from './sub.order.entity';
 import { UserEntity } from 'src/modules/user/user.entity';
 
 @Entity('approvals')
 export class Approval {
-  // 👉 Auto-generated UUID for DB
   @PrimaryGeneratedColumn({ type: 'int' })
-requestId: number;
+  requestId: number;
 
-
-  // 👉 Human-friendly 4-digit code for display
   @Column({ type: 'varchar', length: 10, nullable: true })
   displayCode: string;
 
@@ -47,7 +44,8 @@ requestId: number;
   @Column({ nullable: true })
   orderId: string;
 
-  @CreateDateColumn({ type: 'timestamp' })
+  // ✅ Use timestamp with timezone for accurate time tracking
+  @CreateDateColumn({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   requestedDate: Date;
 
   @Column({ type: 'jsonb', nullable: true })
@@ -57,9 +55,14 @@ requestId: number;
   @JoinColumn({ name: 'requestedBy' })
   requestedBy: UserEntity;
 
+  @CreateDateColumn({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
+  updatedAt: Date;
+
   @BeforeInsert()
   generateDisplayCode() {
-    // Generate a 4-digit display code
     this.displayCode = String(Math.floor(1000 + Math.random() * 9000));
   }
 }

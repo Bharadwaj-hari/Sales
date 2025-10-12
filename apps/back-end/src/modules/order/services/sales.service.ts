@@ -467,6 +467,8 @@ async getDataPerOrder(orderId: string) {
     ],
   });
 
+  console.log('quote',quote);
+
   if (!quote) return null;
 
 

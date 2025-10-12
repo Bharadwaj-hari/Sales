@@ -51,8 +51,9 @@ export interface ApprovalResponse {
   requestType: string;
   requestedBy: string;
   requestedDate: string;
+   createdAt: string; 
+  updatedAt: string; 
   status: 'Approved' | 'Declined' | 'Pending' | 'Partial Approved';
-  // Payment Information
   paymentRefNo?: string;
   paymentMethod?: string;
   lcNumber?: string;
@@ -124,6 +125,7 @@ export class ApprovalService {
       requestedBy: dto.requestedBy
         ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
         : undefined,
+      requestedDate: new Date(),
     });
 
 
@@ -171,9 +173,9 @@ export class ApprovalService {
 
       approval.details.changedProducts = updatedProducts;
     }
+ const savedApproval = await this.approvalRepo.save(approval);
 
-
-    return this.approvalRepo.save(approval);
+    return savedApproval;
   }
 
 
@@ -181,7 +183,7 @@ export class ApprovalService {
   async getApprovalsForOrder(orderSplitId: string) {
     const approvals = await this.approvalRepo.find({
       where: { orderSplitId },
-      order: { requestedDate: 'DESC' },
+      order: { createdAt: 'DESC' },
       relations: ['requestedBy'],
     });
 
@@ -193,6 +195,8 @@ export class ApprovalService {
       requestType: approval.requestType,
       requestedBy: approval.requestedBy?.email || '',
       requestedDate: approval.requestedDate,
+        createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include createdAt
+    updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', // ✅ Include updatedAt
       status: approval.status,
       details: {
         ...approval.details,
@@ -514,7 +518,7 @@ const updatedApproval = await this.approvalRepo.save(approval);
   } = {}): Promise<{ approvals: ApprovalResponse[]; count: number }> {
     const [approvals, count] = await this.approvalRepo.findAndCount({
       relations: ['salesOrder', 'salesOrder.paymentDetails', 'requestedBy'], // include user
-      order: { requestedDate: 'DESC' },
+       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });
@@ -556,6 +560,8 @@ const updatedApproval = await this.approvalRepo.save(approval);
         requestedDate: approval.requestedDate
           ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
           : '',
+         createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include
+      updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', 
         status: statusMap[approval.status] ?? 'Pending',
         details: approval.details || {},
         paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
@@ -617,6 +623,8 @@ const updatedApproval = await this.approvalRepo.save(approval);
       requestedDate: approval.requestedDate
         ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
         : '',
+         createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include
+    updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', // ✅ Include
       status: statusMap[approval.status] ?? 'Pending',
       details: {
         ...approval.details,

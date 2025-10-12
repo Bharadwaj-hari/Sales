@@ -92,7 +92,7 @@ const EditDeliveryItems: React.FC<LineItemApprovalProps> = ({
 
     await addActivityComment(
       "Delivery Edit Approved",
-      `Delivery Edit Approval ${approvalId} approved for sales order ${selectedApproval.orderId}`
+      `Delivery Edit Approval ${approvalId} approved for Sub-order ${selectedApproval.orderId}`
     );
 
     setStatus("APPROVED");
@@ -108,7 +108,7 @@ const EditDeliveryItems: React.FC<LineItemApprovalProps> = ({
         // ✅ Add activity log for line item rejection
         await addActivityComment(
           "Delivery Edit Rejected",
-          `Delivery Edit Approval ${approvalId} rejected for sales order ${selectedApproval.orderId}`
+          `Delivery Edit Approval ${approvalId} rejected for Sub-order ${selectedApproval.orderId}`
         );
 
         setStatus("REJECTED");
