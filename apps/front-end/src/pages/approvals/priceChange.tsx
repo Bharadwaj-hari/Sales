@@ -125,7 +125,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
     // ✅ Add activity log for line item approval
     await addActivityComment(
       "Price Change Approved",
-      `Price Change Approval ${approvalId} approved for sales order ${selectedApproval.orderId}`
+      `Price Change Approval ${approvalId} approved for  Sub-order ${selectedApproval.orderId}`
     );
 
     setStatus("Approved");
@@ -148,7 +148,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
       // ✅ Add activity log for line item rejection
       await addActivityComment(
         "Price Change Rejected",
-        `Price Change Approval ${approvalId} rejected for sales order ${selectedApproval.orderId}`
+        `Price Change Approval ${approvalId} rejected for Sub-order ${selectedApproval.orderId}`
       );
 
       setStatus("Rejected");
@@ -185,7 +185,7 @@ function formatDate(dateString?: string) {
         setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
         setTotalValue(selectedApproval.details.totalValue || '');
         setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '')
-        setExpectedDeliveryDate(selectedApproval.requestedDate);
+        setExpectedDeliveryDate(formatDate(selectedApproval.requestedDate));
         setOpportunityId(selectedApproval?.details.opportunityId || '');
          setSalesPerson(selectedApproval.salesPerson || '');
          setMaterialCode(selectedApproval?.details?.subOrder?.products[0]?.code|| '');

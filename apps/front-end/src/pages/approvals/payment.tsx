@@ -106,12 +106,12 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
         if (isFirstApproval) {
           await addActivityComment(
             "Payment Partially Approved",
-            `Payment Approval partially approved for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `Payment Approval partially approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         } else if (isSecondApproval) {
           await addActivityComment(
             "Payment Approved",
-            `Payment Approval fully approved for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `Payment Approval fully approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         }
       }

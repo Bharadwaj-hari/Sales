@@ -493,26 +493,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
           </div>
 
-          {/* Additional Details Toggle */}
-          <div className="mb-6">
-            <button
-              type="button"
-              onClick={() => setShowAdditionalDetails(!showAdditionalDetails)}
-              className="flex items-center text-blue-600 hover:text-blue-800 transition-colors"
-            >
-              <span className="mr-2 font-semibold">
-                {showAdditionalDetails ? 'Hide' : 'Show'} Additional Details
-              </span>
-              <svg
-                className={`w-4 h-4 transform transition-transform ${showAdditionalDetails ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-          </div>
+    
 
           {/* Additional Details Form */}
           {showAdditionalDetails && (
@@ -642,6 +623,27 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               </div>
             </div>
           )}
+
+                {/* Additional Details Toggle */}
+          <div className="mb-6">
+            <button
+              type="button"
+              onClick={() => setShowAdditionalDetails(!showAdditionalDetails)}
+              className="flex items-center text-blue-600 hover:text-blue-800 transition-colors"
+            >
+              <span className="mr-2 font-semibold">
+                {showAdditionalDetails ? 'Hide' : 'Show'} Additional Details
+              </span>
+              <svg
+                className={`w-4 h-4 transform transition-transform ${showAdditionalDetails ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+          </div>
 
           {/* Materials Section */}
           <div className="mb-6">

@@ -237,7 +237,7 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
     // ✅ Add a single activity log
     await addActivityComment(
       "Line Item Approved",
-      `Line Item ${approvalId} approved for sales order ${salesOrder}`
+      `Line Item ${approvalId} approved for Sub-order ${salesOrder}`
     );
 
     setStatus("Approved");
@@ -263,7 +263,7 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
         // ✅ Add activity log for line item rejection
         await addActivityComment(
           "Line Item Rejected",
-          `Line Item ${approvalId} rejected for sales order ${selectedApproval.orderId}`
+          `Line Item ${approvalId} rejected for Sub-order ${selectedApproval.orderId}`
         );
 
         setStatus("Rejected");
