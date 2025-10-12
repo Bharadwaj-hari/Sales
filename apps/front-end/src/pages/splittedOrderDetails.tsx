@@ -3319,7 +3319,7 @@ const handleDeliveryApprovalRequest = async () => {
       </div>
 
       {/* Product Details */}
-      <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
+    <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-blue-800">Product Details</h3>
           {/* NEW: Display latest approved values indicator */}
@@ -4300,6 +4300,7 @@ const handleDeliveryApprovalRequest = async () => {
       </div>
 
 
+    
       {/* Delivery Details */}
 {/* Delivery Details */}
 <div className="bg-white p-4 rounded-md shadow-sm">
