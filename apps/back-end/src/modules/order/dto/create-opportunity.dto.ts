@@ -15,6 +15,9 @@ export class CreateOpportunityDto {
 @IsOptional()
 opportunity_owner_id?: string;
 
+@IsString()
+@IsOptional()
+salesPersonCode?: string;
 
   @IsDateString()
   close_date: string;
