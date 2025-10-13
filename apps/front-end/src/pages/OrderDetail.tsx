@@ -181,7 +181,7 @@ export default function OrderDetailsCard() {
 
  
 
-   const addActivityComment = async (activityName: string, comment: string,soNumber: string) => {
+   const addActivityComment = async (activityName: string, comment: string,soNumber: string,splitOrderId?: string) => {
        if (!orderData?.opportunity?.opportunity_id || !user?.id) return;
         const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
     try {
@@ -191,6 +191,15 @@ export default function OrderDetailsCard() {
          comment: `SO Number: ${soNumber} created` ,
         relationId: orderData.opportunity.opportunity_id,
       });
+
+         if (splitOrderId) {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+        comment: `SO Number: ${soNumber} created`,
+        relationId: splitOrderId, // This will make it appear in suborder details
+      });
+    }
       fetchActivities(orderData.opportunity.opportunity_id);
     } catch (err) {
       console.error("Failed to add activity comment:", err);
@@ -592,7 +601,7 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Customer</p>
-            <p className="text-sm text-[#3D404A]">{orderData.opportunity.account.account_name}</p>
+            <p className="text-sm text-[#3D404A]">{orderData.opportunity.account.account_name}({(orderData.opportunity.account.sap_id)})</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
@@ -855,9 +864,18 @@ const handleExtractedSave = async () => {
                     {act?.comment || act?.activityName  || "No comment"}
                   </div>
                 </div>
-                <div className="text-xs text-gray-500 whitespace-nowrap">
-                  {act?.dateTime ? new Date(act.dateTime).toLocaleString() : "No date"}
-                </div>
+               <div className="text-xs text-gray-500 whitespace-nowrap">
+  {act?.dateTime
+    ? (() => {
+        const date = new Date(act.dateTime);
+        const day = String(date.getDate()).padStart(2, "0");
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const year = date.getFullYear();
+        return `${day}/${month}/${year}`;
+      })()
+    : "No date"}
+</div>
+
               </div>
             );
           })}
@@ -922,12 +940,13 @@ const handleExtractedSave = async () => {
           onClose={() => setShowModal(false)}
           accountInfo={account}
           isOpen={showModal}
-            onSuborderCreated={(soNumber: string) => {
+            onSuborderCreated={(soNumber: string, splitOrderId: string) => {
           addActivityComment(
             "Suborder Created",
            // `Suborder Sales Order ${suborderId} has been created.`
            "Suborder Sales Order",
-      soNumber
+      soNumber,
+      splitOrderId
           );
           setShowModal(false);
         }}

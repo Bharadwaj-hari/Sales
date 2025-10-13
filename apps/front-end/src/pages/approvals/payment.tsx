@@ -42,7 +42,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
   const [bgNumber, setBgNumber] = useState('');
   const [bgAmount, setBgAmount] = useState('');
   const [validFrom, setValidFrom] = useState('15/11/2025');
-  const [validTo, setValidTo] = useState('09/07/2025');
+  const [validTo, setValidTo] = useState('');
   const [orderDate, setOrderDate] = useState(' ');
   const [totalValue, setTotalValue] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -191,14 +191,14 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
       setCustomer(selectedApproval.customer || '');
       setOrderAmount(selectedApproval.orderAmount || '');
       setPaymentRefNo(selectedApproval.paymentRefNo || '');
-      setPaymentDate(selectedApproval.details.extractedData?.dateOfIssue || '');
+      setPaymentDate(formatDate(selectedApproval.details.extractedData?.dateOfIssue || ''));
       setPaymentMethod(docType || '');
       setLcNumber(selectedApproval.details.extractedData?.lcNumber);
       setLcAmount(selectedApproval.details.extractedData?.amount);
       setBgNumber(selectedApproval.bgNumber || '');
       setBgAmount(selectedApproval.bgAmount || '');
-      setValidFrom(selectedApproval.validFrom || '15/11/2025');
-      setValidTo(selectedApproval.validTo || '09/07/2025');
+      setValidFrom(formatDate(selectedApproval.details.extractedData?.dateOfIssue|| ''));
+      setValidTo(formatDate(selectedApproval.details.extractedData?.latestShipmentDate|| ''));
       setExpectedDeliveryDate(formatDate(selectedApproval.details.subOrder?.expectedDeliveryDate));
       setQuantity(selectedApproval?.details?.subOrder?.quantity || '');
       setMasterOrderQuantity(selectedApproval?.details?.masterOrder?.quantity || '');
@@ -305,27 +305,27 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
-            <p className="text-sm text-gray-600">SO Number</p>
+            <p className="text-sm text-[#3D404A]-600">SO Number</p>
             <p className="text-sm text-gray-600">{orderId}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Customer</p>
+            <p className="text-sm text-[#3D404A]-600">Customer</p>
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Order Date</p>
+            <p className="text-sm text-[#3D404A]-600">Order Date</p>
             <p className="text-sm text-gray-600">{orderDate}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{totalValue}</p>
+            <p className="text-sm text-[#3D404A]-600">Total Value</p>
+            <p className="text-sm text-gray-600">₹{totalValue}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Quantity</p>
+            <p className="text-sm text-[#3D404A]-600">Quantity</p>
             <p className="text-sm text-gray-600">{quantity}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Expected Delivery date</p>
+            <p className="text-sm text-[#3D404A]-600">Expected Delivery date</p>
             <p className="text-sm text-gray-600">{expectedDeliveryDate}</p>
           </div>
         </div>
@@ -345,27 +345,27 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
-            <p className="text-sm text-gray-600">Opportunity ID</p>
+            <p className="text-sm text-[#3D404A]-600">Opportunity ID</p>
             <p className="text-sm text-gray-600">{opportunityId}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Customer</p>
+            <p className="text-sm text-[#3D404A]-600">Customer</p>
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Sales Person</p>
+            <p className="text-sm text-[#3D404A]-600">Sales Person</p>
             <p className="text-sm text-gray-600">{salesPerson}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{masterOrderTotalValue}</p>
+            <p className="text-sm text-[#3D404A]-600">Total Value</p>
+            <p className="text-sm text-gray-600">₹{masterOrderTotalValue}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Quantity</p>
+            <p className="text-sm text-[#3D404A]-600">Quantity</p>
             <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">CRDD</p>
+            <p className="text-sm text-[#3D404A]-600">CRDD</p>
             <p className="text-sm text-gray-600">{CRDD}</p>
           </div>
         </div>
@@ -380,15 +380,15 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
           {/* Row 1 - Payment details */}
           <div className="flex divide-x divide-gray-300 rounded-md mb-2 ml-1">
             <div className="pl-4 pr-6">
-              <p className="text-sm text-gray-600">Payment Method</p>
+              <p className="text-sm text-[#3D404A]-600">Payment Method</p>
               <p className="text-sm text-gray-600 bg-[#E3E3E3] text-center">{paymentMethod}</p>
             </div>
             <div className="pl-4 pr-6">
-              <p className="text-sm text-gray-600">Payment Date</p>
+              <p className="text-sm text-[#3D404A]-600">Payment Date</p>
               <p className="text-sm text-gray-600">{paymentDate}</p>
             </div>
             <div className="pl-4 pr-6">
-              <p className="text-sm text-gray-600">Payment Document</p>
+              <p className="text-sm text-[#3D404A]-600">Payment Documents</p>
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <img src={Document} alt="Document" className="w-4 h-4" />
                 <span>Payment Receipt</span>
@@ -404,12 +404,15 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             {isLC && (
               <>
                 <div className="pl-4 pr-6">
-                  <p className="text-sm text-gray-600">LC Number</p>
-                  <p className="text-sm text-gray-600">{lcNumber}</p>
+                  <p className="text-sm text-[#3D404A]-600">LC Number</p>
+                  <p className="text-sm text-gray-500">{lcNumber}</p>
                 </div>
-                <div className="pl-4 pr-6">
-                  <p className="text-sm text-gray-600">LC Amount</p>
-                  <p className="text-sm text-gray-600">{lcAmount}</p>
+                <div className="pl-2 pr-6">
+                  <p className="text-sm text-[#3D404A]-600">LC Amount</p>
+                <p className="text-sm font-semibold text-[#3D404A] bg-[#E3F3E6] rounded-full px-3 py-1 inline-block">
+  ₹{lcAmount}
+</p>
+
                 </div>
               </>
             )}
@@ -418,11 +421,11 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             {isBG && (
               <>
                 <div className="pl-4 pr-6">
-                  <p className="text-sm text-gray-600">BG Number</p>
+                  <p className="text-sm text-[#3D404A]-600">BG Number</p>
                   <p className="text-sm text-gray-600">{bgNumber}</p>
                 </div>
                 <div className="pl-4 pr-6">
-                  <p className="text-sm text-gray-600">BG Amount</p>
+                  <p className="text-sm text-[#3D404A]-600">BG Amount</p>
                   <p className="text-sm text-gray-600">{bgAmount}</p>
                 </div>
               </>
@@ -431,7 +434,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             {/* Cash-specific field */}
             {isCash && (
               <div className="pl-4 pr-6">
-                <p className="text-sm text-gray-600">Payment Amount</p>
+                <p className="text-sm text-[#3D404A]-600">Payment Amount</p>
                 <p className="text-sm text-gray-600">{orderAmount}</p>
               </div>
             )}
@@ -440,11 +443,11 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             {(isLC || isBG) && (
               <>
                 <div className="pl-4 pr-6">
-                  <p className="text-sm text-gray-600">Valid To</p>
+                  <p className="text-sm text-[#3D404A]-600">Valid To</p>
                   <p className="text-sm text-gray-600">{validTo}</p>
                 </div>
                 <div className="pl-4 pr-6">
-                  <p className="text-sm text-gray-600">Valid From</p>
+                  <p className="text-sm text-[#3D404A]-600">Valid From</p>
                   <p className="text-sm text-gray-600">{validFrom}</p>
                 </div>
               </>
@@ -453,7 +456,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
         </div>
 
         {/* Comment Section */}
-        <h2 className="text-lg font-semibold text-gray-700 mb-3 pb-2">
+        <h2 className="text-lg font-semibold text-[#3D404A]-600 mb-3 pb-2">
           Comment
         </h2>
         <textarea
