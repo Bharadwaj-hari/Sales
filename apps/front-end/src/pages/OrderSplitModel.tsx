@@ -64,7 +64,7 @@ interface OrderSplitModalProps {
       salesOffice: string;
     }>;
     paymentTerms: Array<{ value: string; label: string }>;
-    onSuborderCreated?: (suborderId: string) => void;
+    onSuborderCreated?: (suborderId: string, splitOrderId: string) => void;
      salesPerson:string;
 
   };
@@ -346,7 +346,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
         if (onSuborderCreated && newSplitOrder.data.soNumber) {
           console.log('newSplitOrder.data.soNumber',newSplitOrder.data.soNumber);
-      onSuborderCreated(newSplitOrder.data.soNumber);
+      onSuborderCreated(newSplitOrder.data.soNumber,newSplitOrder.data.id);
     }
   
       
