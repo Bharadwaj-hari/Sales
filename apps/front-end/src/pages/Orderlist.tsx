@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { OrderServerTable } from '../components/common/Table/OrderServerTable';
 import { useSalesStore } from 'store/sales.store';
 import { useNavigate } from 'react-router-dom';
-import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
+import MainOrderStatusBar from '../pages/MainOrderStatusBar';
+import SubOrdersDashboard from './SubOrderList';
 
-
- const SalesTable: React.FC=()=> {
+const SalesTable: React.FC = () => {
   const {
     data,
     loading,
@@ -17,6 +17,19 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
   } = useSalesStore();
 
   const [showFilters, setShowFilters] = useState(false);
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+
+  const toggleRowExpansion = (orderNo: string) => {
+    const newExpandedRows = new Set(expandedRows);
+    if (newExpandedRows.has(orderNo)) {
+      newExpandedRows.delete(orderNo);
+    } else {
+      newExpandedRows.add(orderNo);
+    }
+    setExpandedRows(newExpandedRows);
+  };
 
   useEffect(() => {
     fetchSalesData();
@@ -24,46 +37,85 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
   }, []);
 
   useEffect(() => {
-  console.log("Filters changed:", filters);
-}, [filters]);
-
+    console.log("Filters changed:", filters);
+  }, [filters]);
 
   useEffect(() => {
-  if (data?.items?.length) {
-    data.items.forEach((row, i) => {
-      console.log(`Row ${i} orderNo=${row.orderNo}`, row.splitOrders);
-    });
-  }
-}, [data]);
+    if (data?.items?.length) {
+      data.items.forEach((row, i) => {
+        console.log(`Row ${i} orderNo=${row.orderNo}`, row.splitOrders);
+      });
+    }
+  }, [data]);
 
-
-    useEffect(() => {
+  useEffect(() => {
     if (data) {
       console.log('Fetched sales data:', data);
       console.log('Total items:', data.total);
       console.log('Current page items:', data.items.length);
       console.log('Items:', data.items);
     }
-  }, [data]); 
+  }, [data]);
 
-  
+  const paginatedData = React.useMemo(() => {
+  const startIndex = ((filters.page || 1) - 1) * (filters.limit || 10);
+  const endIndex = startIndex + (filters.limit || 10);
+  return (data?.items || []).slice(startIndex, endIndex);
+}, [data, filters.page, filters.limit]);
 
- const columns = [
+
+  const columns = [
+    {
+      id: 'actions',
+      label: '',
+      width: '60px',
+      format: (_, row) => {
+        const hasSuborders = row.splitOrders && row.splitOrders.length > 0;
+        const isExpanded = expandedRows.has(row.orderNo);
+        
+        return (
+          <div className="flex justify-center">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleRowExpansion(row.orderNo);
+              }}
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-gray-100 transition-colors ${
+                hasSuborders ? 'text-gray-600' : 'text-gray-300 cursor-not-allowed'
+              }`}
+              disabled={!hasSuborders}
+              title={hasSuborders ? `Show ${row.splitOrders.length} suborders` : 'No suborders'}
+            >
+              <svg
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  isExpanded ? 'rotate-90' : ''
+                }`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        );
+      },
+    },
     {
       id: 'orderNo',
       label: 'Opportunity ID',
-      width: '120px', // Reduced width
+      width: '120px',
     },
     {
       id: 'productName',
       label: 'MaterialCode',
-      width: '110px', // Reduced width
+      width: '110px',
     },
     {
       id: 'quantity',
       label: 'Quantity(MW)',
       align: 'right' as const,
-      width: '110px', // Reduced width
+      width: '110px',
       format: (value: string) => {
         if (!value) return "";
         const parts = value?.split("|");
@@ -73,40 +125,38 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
     {
       id: 'customer',
       label: 'Customer',
-      width: '100px', // Reduced width
+      width: '100px',
     },
     {  
       id: 'orderDate',
       label: 'Sales Person',
-      width: '120px', // Reduced width
+      width: '120px',
     },
     {
       id: 'expectedDeliveryDate',
       label: 'CRDD',
-      width: '100px', // Reduced width
+      width: '100px',
       format: (value: string) => new Date(value)?.toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "2-digit",
         year: "numeric"
       }),
     },
-{
-  id: 'progress',
-  label: 'Status',
-  width: '138px',
-  format: (_, row) => <MainOrderStatusBar key={row.orderNo} subOrders={row.splitOrders || []} />,
-},
-  {
+    {
+      id: 'progress',
+      label: 'Status',
+      width: '138px',
+      format: (_, row) => <MainOrderStatusBar key={row.orderNo} subOrders={row.splitOrders || []} />,
+    },
+    {
       id: 'totalOrderValue',
       label: 'Total Value',
       align: 'right' as const,
-      width: '120px', // Reduced width
+      width: '120px',
       format: (value: number) => (
         <span className="font-mono">Rs {value?.toLocaleString()}</span>
       ),
     }
-
-
   ];
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -121,55 +171,99 @@ import  MainOrderStatusBar from '../pages/MainOrderStatusBar'
     updateFilters({ [field]: value });
   };
 
-const handlePageChange = (newPage: number) => {
-  updateFilters({ page: newPage });
-  fetchSalesData({ limit: filters.limit, page: newPage });
-};
-
-  /*const handlePageSizeChange = (newPageSize: number) => {
-    updateFilters({ limit: newPageSize });
-  };*/
+  const handlePageChange = (newPage: number) => {
+    updateFilters({ page: newPage });
+    fetchSalesData({ limit: filters.limit, page: newPage });
+  };
 
   const handlePageSizeChange = (newPageSize: number) => {
-  updateFilters({ limit: newPageSize, page: 1 }); // Reset to first page
-  fetchSalesData({ limit: newPageSize, page: 1 }); // Refetch with new limit
-};
+    updateFilters({ limit: newPageSize, page: 1 });
+    fetchSalesData({ limit: newPageSize, page: 1 });
+  };
 
-
-  const navigate=useNavigate();
-  const onRowClick=(row)=>{
+  const navigate = useNavigate();
+  const onRowClick = (row) => {
     navigate(`/suborder/${row.orderNo}`);
-  }
+  };
 
   const handleFilterClick = () => {
     setShowFilters(!showFilters);
+  };
+
+  // Custom row renderer to handle expanded content
+  const renderRow = (row: any, rowIndex: number) => {
+    const isExpanded = expandedRows.has(row.orderNo);
+    
+    return (
+      <React.Fragment key={rowIndex}>
+        {/* Main Row */}
+        <tr
+          className="hover:bg-gray-50 transition-colors duration-150 cursor-pointer"
+          onClick={() => onRowClick(row)}
+        >
+          {columns.map((column) => (
+            <td
+              key={column.id}
+              className={`px-3 py-4 text-sm text-gray-900 ${
+                column.align === 'right' ? 'text-right' : 
+                column.align === 'center' ? 'text-center' : 'text-left'
+              } ${
+                column.id === 'progress' ? 'overflow-visible whitespace-normal' : 'whitespace-nowrap overflow-hidden text-ellipsis'
+              }`}
+              style={{ 
+                maxWidth: column.width || '200px',
+                width: column.width || 'auto'
+              }}
+            >
+              {column.format ? column.format(row[column.id], row) : row[column.id]}
+            </td>
+          ))}
+        </tr>
+        
+        {/* Expanded Content Row */}
+        {isExpanded && (
+          <tr className="bg-gray-50 border-b border-gray-200">
+            <td colSpan={columns.length} className="px-4 py-1">
+              <div className=" p-4">
+            
+                <SubOrdersDashboard 
+                  subOrders={row.splitOrders || []} 
+                  masterStatus={row.status}
+                  approvals={row.approvals || []}
+                />
+              </div>
+            </td>
+          </tr>
+        )}
+      </React.Fragment>
+    );
   };
 
   return (
     <div className="min-h-screen p-6">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-       <div className="mb-2 flex items-center justify-between p-2">
-  <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
+        <div className="mb-2 flex items-center justify-between p-2">
+          <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
 
-  <div className="flex items-center gap-2">
-    <input
-      id="search"
-      type="text"
-      placeholder="Search orders, products, customers..."
-      value={filters.search}
-      onChange={handleSearch}
-      className="border bg-[#FFFFFF] border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-    />
-    <button
-      type="button"
-      onClick={handleFilterClick}
-      className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-[#0080F7] hover:bg-[#0081F9] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-    >
-      Filters
-    </button>
-  </div>
-</div>
+          <div className="flex items-center gap-2">
+            <input
+              id="search"
+              type="text"
+              placeholder="Search orders, products, customers..."
+              value={filters.search}
+              onChange={handleSearch}
+              className="border bg-[#FFFFFF] border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <button
+              type="button"
+              onClick={handleFilterClick}
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-[#0080F7] hover:bg-[#0081F9] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+            >
+              Filters
+            </button>
+          </div>
+        </div>
 
         {/* Filter Toggle */}
        
@@ -178,27 +272,45 @@ const handlePageChange = (newPage: number) => {
         {showFilters && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Search */}
-
               {/* Status */}
-              <div>
-                <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
-                  Status
-                </label>
-                <select
-                  id="status"
-                  value={filters.status}
-                  onChange={handleStatusChange}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="">All Status</option>
-                  {statusOptions.map((status) => (
-                    <option key={status} value={status}>
-                      {status}
-                    </option>
-                  ))}
-                </select>
-              </div>
+           <div className="relative">
+  <label
+    htmlFor="status"
+    className="block text-sm font-medium text-gray-700 mb-1"
+  >
+    Status
+  </label>
+  <div className="relative">
+    <select
+      id="status"
+      value={filters.status}
+      onChange={handleStatusChange}
+      onFocus={() => setDropdownOpen(true)}
+      onBlur={() => setDropdownOpen(false)}
+      className="w-full border border-gray-300 rounded-md px-3 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none"
+    >
+      <option value="">All Status</option>
+      {statusOptions.map((status) => (
+        <option key={status} value={status}>
+          {status}
+        </option>
+      ))}
+    </select>
+
+    {/* Custom dropdown arrow */}
+    <svg
+      className={`absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500 transition-transform duration-300 ${
+        dropdownOpen ? 'rotate-180' : 'rotate-0'
+      }`}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+    </svg>
+  </div>
+</div>
+
 
               {/* Start Date */}
               <div>
@@ -234,7 +346,7 @@ const handlePageChange = (newPage: number) => {
         {/* Table */}
         <OrderServerTable
           columns={columns}
-          data={data?.items || []}
+          data={paginatedData}
           total={data?.total || 0}
           page={filters.page || 1}
           pageSize={filters.limit || 10}
@@ -244,16 +356,8 @@ const handlePageChange = (newPage: number) => {
           emptyMessage="No sales data found. Try adjusting your filters."
           className="mb-6"
           onRowClick={onRowClick}
+          renderRow={renderRow} // Pass the custom row renderer
         />
-
-        {/* Error Display */}
-        {/* {!loading && data?.items.length === 0 && filters.search && (
-          <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4">
-            <p className="text-yellow-800">
-              No results found for "<span className="font-medium">{filters.search}</span>". Try a different search term.
-            </p>
-          </div>
-        )} */}
       </div>
     </div>
   );

@@ -13,6 +13,8 @@ import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
 import { approvalService } from "Service/approval.service";
 import { useActivityStore } from "../store/activity.store";
+import Activity from "../../src/assets/Activity.png"
+import Comment from "../../src/assets/Comment.png"
 import _ from "lodash";
 
 interface Product {
@@ -841,66 +843,69 @@ const handleExtractedSave = async () => {
        
       </div>
 
-        <div className="bg-white rounded-md shadow-sm p-4">
-        <h2 className="font-medium text-[#0080F7]">
-          Activity
-        </h2>
-
-        <div className="space-y-4 bg-[#FFFFFF]">
-          {activities?.filter(Boolean).map((act) => {
-            const userEmail = act?.user?.email || "Unknown User";
-            let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
-            displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
-            return (
-              <div key={act?.id} className="flex items-start justify-between gap-3 relative">
-                <div className="flex items-start gap-3 flex-1">
-                  <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
-                    <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                  </div>
-                  <div className="font-medium text-[#868686]" >
-                    <span className="text-sm text-gray-600">{displayName}:</span>
-                    {act?.comment || act?.activityName  || "No comment"}
-                  </div>
-                </div>
-               <div className="text-xs text-gray-500 whitespace-nowrap">
-  {act?.dateTime
-    ? (() => {
-        const date = new Date(act.dateTime);
-        const day = String(date.getDate()).padStart(2, "0");
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const year = date.getFullYear();
-        return `${day}/${month}/${year}`;
-      })()
-    : "No date"}
-</div>
-
-              </div>
-            );
-          })}
-        </div>
-
-         <div className="mt-6 pt-4 border-t border-gray-200">
-          <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Type your comment..."
-              className="flex-1 border border-gray-300 bg-[#FFFFFF] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            <button onClick={handleSend} className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
-              Send
-            </button>
-          </div>
-        </div>
-
-
-        {/* Totals */}
-       
-      </div>
+       <div className="bg-white rounded-md shadow-sm p-4">
+     {/* Header */}
+     <div className="flex items-center gap-2 mb-4">
+       <img src={Activity} alt="Activity Icon" className="w-5 h-5" />
+       <h2 className="font-medium text-[#252C32] text-lg">Activity</h2>
+     </div>
+   
+     {/* Activity List */}
+     <div className="space-y-4 bg-[#FFFFFF]">
+       {activities?.filter(Boolean).map((act) => {
+         const userEmail = act?.user?.email || "Unknown User";
+         let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
+         displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+   
+         return (
+           <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+             <div className="flex items-start gap-3 flex-1">
+               <div className="rounded-full p-2 mt-1 z-10">
+                <img src={Comment}/>
+               </div>
+               <div className="font-medium text-[#6B757E] text-[17px]">
+                 <span className="text-[#000000] mr-2">{displayName}:</span>
+                 {act?.comment || act?.activityName || "No comment"}
+               </div>
+             </div>
+   
+             <div className="text-xs text-gray-500 whitespace-nowrap">
+               {act?.dateTime
+                 ? (() => {
+                     const date = new Date(act.dateTime);
+                     const day = String(date.getDate()).padStart(2, "0");
+                     const month = String(date.getMonth() + 1).padStart(2, "0");
+                     const year = date.getFullYear();
+                     return `${day}/${month}/${year}`;
+                   })()
+                 : "No date"}
+             </div>
+           </div>
+         );
+       })}
+     </div>
+   
+     {/* Comment Input */}
+     <div className="mt-6 pt-4  border-gray-200">
+      
+       <div className="flex gap-2">
+         <input
+           type="text"
+           value={comment}
+           onChange={(e) => setComment(e.target.value)}
+           placeholder="Type your comment..."
+           className="flex-1 border border-gray-300 bg-[#F6F6F6] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+         />
+         <button
+           onClick={handleSend}
+           className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+         >
+           Send
+         </button>
+       </div>
+     </div>
+   </div>
+   
 
       {/*<div className="flex justify-between py-1">
         <ActivityTimeline items={items} newestAtBottom className="bg-white p-4"/>
