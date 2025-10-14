@@ -16,6 +16,8 @@ import { getAccountInformation } from "../Service/sales.service";
 import { approvalService } from "Service/approval.service";
 import Delete from '../assets/icons/Delete.png';
 import { getSoDetails } from "Service/sales.service";
+import Activity from "../../src/assets/Activity.png"
+import Comment from "../../src/assets/Comment.png"
 
 interface Product {
   code: string;
@@ -3214,7 +3216,7 @@ export default function SubOrderFullDetails() {
       {/* Sub Order Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-blue-800">Sub order detail</h3>
+          <h3 className="font-medium text-[#0080F7]">Sub order detail</h3>
           <div className="flex gap-2">
             {isEditing ? (
               <>
@@ -3267,7 +3269,7 @@ export default function SubOrderFullDetails() {
           </div>
         </div>
 
-        <h3 className="font-medium text-blue-800 mb-4 mt-4">Master Order Detail</h3>
+        <h3 className="font-medium text-[#7D7D7D] mb-4 mt-4">Master Order Detail</h3>
         <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm">
           <div>
             <div className="text-gray-500">Opportunity ID</div>
@@ -3320,7 +3322,7 @@ export default function SubOrderFullDetails() {
       {/* Product Details */}
       <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-blue-800">Product Details</h3>
+          <h3 className="font-medium text-[#0080F7]">Product Details</h3>
           {/* NEW: Display latest approved values indicator
             <div className="flex items-center gap-2 text-sm">
             <div className="text-sm text-gray-600">
@@ -4339,7 +4341,7 @@ export default function SubOrderFullDetails() {
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-blue-800">Delivery Details</h3>
+          <h3 className="font-medium text-[#0080F7] ">Delivery Details</h3>
           {/*isDeliveryModified && (
       <div className="flex gap-2">
         <button 
@@ -4415,7 +4417,7 @@ export default function SubOrderFullDetails() {
       </div>
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
-        <h3 className="font-medium text-blue-800 mb-4">Payment Details</h3>
+        <h3 className="font-medium text-[#0080F7] mb-4">Payment Details</h3>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
           <div>
             <div className="text-gray-500">Payment Term</div>
@@ -4666,62 +4668,69 @@ export default function SubOrderFullDetails() {
       </div>
 
       {/* Activity Feed */}
-      <div className="bg-white rounded-md shadow-sm p-4">
-        <h2 className="font-medium text-[#0080F7]">
-          Activity
-        </h2>
+    <div className="bg-white rounded-md shadow-sm p-4">
+  {/* Header */}
+  <div className="flex items-center gap-2 mb-4">
+    <img src={Activity} alt="Activity Icon" className="w-5 h-5" />
+    <h2 className="font-medium text-[#252C32] text-lg">Activity</h2>
+  </div>
 
-        <div className="space-y-4 bg-[#FFFFFF]">
-          {activities?.filter(Boolean).map((act) => {
-            const userEmail = act?.user?.email || "Unknown User";
-            let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
-            displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
-            return (
-              <div key={act?.id} className="flex items-start justify-between gap-3 relative">
-                <div className="flex items-start gap-3 flex-1">
-                  <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
-                    <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                  </div>
-                  <div className="font-medium text-[#6B757E] text-[17px]" >
-                    <span className="text-[#000000] mr-2">{displayName}:</span>
-                    {act?.comment || act?.activityName || "No comment"}
-                  </div>
-                </div>
-             <div className="text-xs text-gray-500 whitespace-nowrap">
-  {act?.dateTime
-    ? (() => {
-        const date = new Date(act.dateTime);
-        const day = String(date.getDate()).padStart(2, "0");
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const year = date.getFullYear();
-        return `${day}/${month}/${year}`;
-      })()
-    : "No date"}
-</div>
+  {/* Activity List */}
+  <div className="space-y-4 bg-[#FFFFFF]">
+    {activities?.filter(Boolean).map((act) => {
+      const userEmail = act?.user?.email || "Unknown User";
+      let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
+      displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
 
-              </div>
-            );
-          })}
-        </div>
+      return (
+        <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+          <div className="flex items-start gap-3 flex-1">
+            <div className="rounded-full p-2 mt-1 z-10">
+             <img src={Comment}/>
+            </div>
+            <div className="font-medium text-[#6B757E] text-[17px]">
+              <span className="text-[#000000] mr-2">{displayName}:</span>
+              {act?.comment || act?.activityName || "No comment"}
+            </div>
+          </div>
 
-        <div className="mt-6 pt-4 border-t border-gray-200">
-          <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Type your comment..."
-              className="flex-1 border border-gray-300 bg-[#FFFFFF] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            <button onClick={handleSend} className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
-              Send
-            </button>
+          <div className="text-xs text-gray-500 whitespace-nowrap">
+            {act?.dateTime
+              ? (() => {
+                  const date = new Date(act.dateTime);
+                  const day = String(date.getDate()).padStart(2, "0");
+                  const month = String(date.getMonth() + 1).padStart(2, "0");
+                  const year = date.getFullYear();
+                  return `${day}/${month}/${year}`;
+                })()
+              : "No date"}
           </div>
         </div>
-      </div>
+      );
+    })}
+  </div>
+
+  {/* Comment Input */}
+  <div className="mt-6 pt-4  border-gray-200">
+   
+    <div className="flex gap-2">
+      <input
+        type="text"
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        placeholder="Type your comment..."
+        className="flex-1 border border-gray-300 bg-[#F6F6F6] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+      />
+      <button
+        onClick={handleSend}
+        className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+      >
+        Send
+      </button>
+    </div>
+  </div>
+</div>
+
 
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
         {hasApprovedPayment && !dispatchOrderCreated && (
