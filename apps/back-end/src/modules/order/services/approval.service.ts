@@ -593,7 +593,16 @@ const updatedApproval = await this.approvalRepo.save(approval);
     const extracted = payment?.extractedData || {};
 
     // Find the payment document (assumes the first document is the payment file)
-    const paymentDoc = order?.documents?.[0];
+ // Try to find a payment-related document
+const paymentDoc =
+  order?.documents?.find(
+    (doc) =>
+      doc.fileName.toLowerCase().includes('payment') ||
+      doc.fileName.toLowerCase().includes('receipt') ||
+      doc.fileName.toLowerCase().includes('lc') ||
+      doc.fileName.toLowerCase().includes('bg')
+  ) || order?.documents?.[0]; // fallback to first if none matched
+
 
     const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending' | 'Partial Approved'> = {
       APPROVED: 'Approved',

@@ -20,6 +20,7 @@ interface OrderServerTableProps {
   emptyMessage?: string;
   className?: string;
   onRowClick?: (row: any) => void;
+  renderRow?: (row: any, rowIndex: number) => React.ReactNode; // New prop for custom row rendering
 }
 
 // Tooltip component - Now outside the table flow
@@ -89,11 +90,11 @@ const TableCell: React.FC<{
   const formattedValue = formatValue(value, row, column);
 
   return (
-   <td
-  ref={cellRef}
-  className={`px-3 py-4 text-sm text-gray-900 ${getAlignmentClass(column.align)} ${
-    column.id === 'progress' ? 'overflow-visible whitespace-normal' : 'whitespace-nowrap overflow-hidden text-ellipsis'
-  }`}
+    <td
+      ref={cellRef}
+      className={`px-3 py-4 text-sm text-gray-900 ${getAlignmentClass(column.align)} ${
+        column.id === 'progress' ? 'overflow-visible whitespace-normal' : 'whitespace-nowrap overflow-hidden text-ellipsis'
+      }`}
       onClick={() => onRowClick?.(row)}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -130,7 +131,8 @@ export const OrderServerTable: React.FC<OrderServerTableProps> = ({
   onPageSizeChange,
   emptyMessage = 'No data available',
   className = '',
-  onRowClick
+  onRowClick,
+  renderRow // Destructure the new prop
 }) => {
   const totalPages = Math.ceil(total / pageSize);
   const [tooltip, setTooltip] = useState<{
@@ -228,7 +230,6 @@ export const OrderServerTable: React.FC<OrderServerTableProps> = ({
 
   console.log("Pagination debug => total:", total, "pageSize:", pageSize, "totalPages:", totalPages, "current page:", page);
 
-
   return (
     <div className={`bg-white rounded-lg shadow-sm border border-gray-200 ${className}`}>
       {/* Global Tooltip */}
@@ -241,7 +242,7 @@ export const OrderServerTable: React.FC<OrderServerTableProps> = ({
       
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full table-auto">
+      <table className="w-full table-auto text-sm [&_td]:py-2 [&_th]:py-2">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-200">
               {columns.map((column) => (
@@ -289,25 +290,29 @@ export const OrderServerTable: React.FC<OrderServerTableProps> = ({
                 </td>
               </tr>
             ) : (
-              data.map((row, rowIndex) => (
-                <tr
-                  key={rowIndex}
-                  className="hover:bg-gray-50 transition-colors duration-150"
-                >
-                  {columns.map((column) => (
-                    <TableCell
-                      key={column.id}
-                      value={row[column.id]}
-                      column={column}
-                      row={row}
-                      onRowClick={onRowClick}
-                      formatValue={formatValue}
-                      onCellHover={handleCellHover}
-                      onCellLeave={handleCellLeave}
-                    />
-                  ))}
-                </tr>
-              ))
+              // Use custom row renderer if provided, otherwise use default rendering
+              renderRow 
+                ? data.map((row, rowIndex) => renderRow(row, rowIndex))
+                : data.map((row, rowIndex) => (
+                    <tr
+                      key={rowIndex}
+                      className="hover:bg-gray-50 transition-colors duration-150"
+                      onClick={() => onRowClick?.(row)}
+                    >
+                      {columns.map((column) => (
+                        <TableCell
+                          key={column.id}
+                          value={row[column.id]}
+                          column={column}
+                          row={row}
+                          onRowClick={onRowClick}
+                          formatValue={formatValue}
+                          onCellHover={handleCellHover}
+                          onCellLeave={handleCellLeave}
+                        />
+                      ))}
+                    </tr>
+                  ))
             )}
           </tbody>
         </table>
