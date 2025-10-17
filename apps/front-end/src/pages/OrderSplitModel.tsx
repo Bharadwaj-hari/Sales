@@ -493,6 +493,39 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
           </div>
 
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Requested Delivery Date
+              </label>
+              <input
+                type="date"
+                value={additionalDetails.requestedDeliveryDate}
+                onChange={(e) => handleAdditionalDetailsChange('requestedDeliveryDate', e.target.value)}
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                disabled={isLoading}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Incoterms Classification
+              </label>
+              <select
+                value={additionalDetails.incotermsClassification}
+                onChange={(e) => handleAdditionalDetailsChange('incotermsClassification', e.target.value)}
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                disabled={isLoading}
+              >
+                {incotermsOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+
     
 
           {/* Additional Details Form */}
@@ -501,7 +534,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               <h4 className="text-lg font-semibold text-gray-800 mb-4">Additional Order Details</h4>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+              {/*  <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Requested Delivery Date
                   </label>
@@ -512,7 +545,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     disabled={isLoading}
                   />
-                </div>
+                </div> */}
 
                 {/* <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -531,7 +564,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     ))}
                   </select>
                 </div> */}
-
+{/*
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Incoterms Classification
@@ -548,7 +581,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                       </option>
                     ))}
                   </select>
-                </div>
+                </div> */}
 
                 {/* <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
