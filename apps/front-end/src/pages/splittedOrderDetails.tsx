@@ -3302,11 +3302,10 @@ console.groupEnd();
             <div className="text-gray-500">Expected Delivery</div>
 
             <div>
-              {subOrderData?.masterOrder?.orderDate
-                ? new Date(subOrderData.masterOrder.orderDate)
-                  .toLocaleDateString("en-GB")
-                  .replace(/\//g, "-")
-                : ""}
+              {currentSubOrder?.requestedDeliveryDate || subOrderData?.subOrder?.requestedDeliveryDate ?
+                new Date(currentSubOrder?.requestedDeliveryDate || subOrderData.subOrder.requestedDeliveryDate).toLocaleDateString("en-GB").replace(/\//g, "-")
+                : "N/A"
+              }
             </div>
 
           </div>
@@ -3342,13 +3341,11 @@ console.groupEnd();
 
           <div>
             <div className="text-gray-500">CRDD</div>
-            <div>
-              {console.log('currentSubOrder', currentSubOrder.requestedDeliveryDate)}
-              {currentSubOrder?.requestedDeliveryDate || subOrderData?.subOrder?.requestedDeliveryDate ?
-                new Date(currentSubOrder?.requestedDeliveryDate || subOrderData.subOrder.requestedDeliveryDate).toLocaleDateString("en-GB").replace(/\//g, "-")
-                : "N/A"
-              }
-            </div>
+            <div>  {subOrderData?.masterOrder?.orderDate
+                ? new Date(subOrderData.masterOrder.orderDate)
+                  .toLocaleDateString("en-GB")
+                  .replace(/\//g, "-")
+                : ""}</div>
           </div>
 
 
@@ -4757,7 +4754,7 @@ console.groupEnd();
 
 
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
-        {hasApprovedPayment && !dispatchOrderCreated && (
+        {hasApprovedPayment && !dispatchOrderCreated  && !isEditing && (
           <>
             <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown>
 

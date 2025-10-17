@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { FaChevronDown } from "react-icons/fa";
 import Logo from '../../../assets/SalesPortalLogo.png'
+import { useNavigate } from "react-router-dom";
 
 type DropdownOption = {
   label: string;
@@ -24,6 +25,7 @@ const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+    const navigate = useNavigate();
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -41,7 +43,7 @@ const Navbar: React.FC<NavbarProps> = ({
   return (
     <nav className="w-full h-16 bg-white shadow flex items-center justify-between px-6 relative">
       {/* Left: Logo */}
-      <div className="flex items-center py-2">
+     <div className="flex items-center py-2 cursor-pointer" onClick={() => navigate("/")}>
         <img src={Logo} alt="Logo" className="h-15 w-auto" />
       </div>
 
