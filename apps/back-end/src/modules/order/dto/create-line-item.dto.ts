@@ -6,6 +6,12 @@ export class CreateLineItemDto {
   @IsOptional()
   material_code?: string;
 
+  @IsOptional()
+  material_description:string;
+
+  @IsOptional()
+  wattPeak:string;
+
   @IsNumber()
   quantity: number;
 

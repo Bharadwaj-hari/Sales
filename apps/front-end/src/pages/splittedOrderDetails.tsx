@@ -709,6 +709,7 @@ export default function SubOrderFullDetails() {
 
       if (currentSubOrder) {
         const output = transformOrder(selectedOrder, currentSubOrder, prices);
+          console.log('output', output);
         setSubOrderData(output);
         setEditData(output);
         const totalQty = output.subOrder.products.reduce((sum, product) => sum + product.quantity, 0);
@@ -2187,7 +2188,7 @@ export default function SubOrderFullDetails() {
         oldPricePerWp: p.oldPricePerWp,
         pricePerWp: p.pricePerWp,
          originalWp: p.originalWp,
-        total: p.totalValue,
+        total:p.totalValue,
         reason: p.reason || "N/A",
         isNew: true,
         source: 'main_section_new'
@@ -2223,7 +2224,7 @@ export default function SubOrderFullDetails() {
         oldPricePerWp: p.pricePerWp,
         pricePerWp: p.pricePerWp,
         originalWp: p.originalWp,
-        total: p.quantity * p.pricePerWp,
+        total: p.totalValue,
         reason: p.reason,
         isNew: false,
         salesOrderItem: p.uniqueSalesOrderItem || "000010", // CRITICAL FIX: Use the product's actual salesOrderItem
@@ -3512,7 +3513,7 @@ console.groupEnd();
                               {hasPendingChanges ? (
                                 <div className="space-y-1">
                                   <div className="text-xs text-gray-500">
-                                    Old quantity: {approvalProduct.oldQuantity}
+                                 
                                   </div>
                                   <div>
                                     {approvalProduct.newQuantity}
@@ -3552,7 +3553,7 @@ console.groupEnd();
                         </div>
 
                            <div className="col-span-1 pr-4 border-r border-gray-300">
-          <div className="text-gray-500 mb-1">Original Wp</div>
+          <div className="text-gray-500 mb-1">Min Price Per WP</div>
           <div className="text-gray-600 font-medium">
             {product.originalWp}
           </div>
@@ -3585,7 +3586,7 @@ console.groupEnd();
                               {hasPendingChanges ? (
                                 <div className="space-y-1">
                                   <div className="text-xs text-gray-500">
-                                    Fixed {product.pricePerWp}
+                                    
                                   </div>
                                   <div className="text-gray-600 font-medium">
                                     {approvalProduct.pricePerWp}
@@ -4039,7 +4040,7 @@ console.groupEnd();
                                 {isPending ? (
                                   <div className="space-y-1">
                                     <div className="text-xs text-gray-500">
-                                      Old: {p.oldQuantity}
+                            
                                     </div>
                                     <div className="text-gray-600 font-medium">
                                       {p.newQuantity}
@@ -4150,9 +4151,7 @@ console.groupEnd();
                                         <div className="text-sm">
                                           {isPending ? (
                                             <div className="space-y-1">
-                                              <div className="text-xs text-gray-500">
-                                                Fixed: {product.oldPricePerWp}
-                                              </div>
+                                           
                                               <div className="text-gray-600 font-medium">
                                                 {product.pricePerWp}
                                               </div>
@@ -4215,7 +4214,7 @@ console.groupEnd();
                                     {isPending ? (
                                       <div className="space-y-1">
                                         <div className="text-xs text-gray-500">
-                                          Fixed: {p.oldPricePerWp}
+                                         
                                         </div>
                                         <div className="text-gray-600 font-medium">
                                           {p.pricePerWp}
@@ -4566,7 +4565,12 @@ console.groupEnd();
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                      <span>{editExtractedData?.dateOfIssue || "—"}</span>
+                     <span>
+  {editExtractedData?.dateOfIssue
+    ? new Date(editExtractedData.dateOfIssue).toLocaleDateString('en-GB')
+    : '—'}
+</span>
+
                     )}
                   </div>
                 </div>
@@ -4597,7 +4601,12 @@ console.groupEnd();
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                      <span>{editExtractedData?.latestShipmentDate || "—"}</span>
+                    <span>
+  {editExtractedData?.latestShipmentDate
+    ? new Date(editExtractedData.latestShipmentDate).toLocaleDateString('en-GB')
+    : '—'}
+</span>
+
                     )}
                   </div>
                   <div className="flex justify-between items-center">
