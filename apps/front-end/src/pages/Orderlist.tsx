@@ -57,11 +57,22 @@ const SalesTable: React.FC = () => {
     }
   }, [data]);
 
+
   const paginatedData = React.useMemo(() => {
+  const filtered = (data?.items || []).filter((item) => {
+    const searchTerm = (filters.search || '').toLowerCase();
+    return (
+      item.orderNo?.toLowerCase().includes(searchTerm) ||
+      item.productName?.toLowerCase().includes(searchTerm) ||
+      item.customer?.toLowerCase().includes(searchTerm)
+    );
+  });
+
   const startIndex = ((filters.page || 1) - 1) * (filters.limit || 10);
   const endIndex = startIndex + (filters.limit || 10);
-  return (data?.items || []).slice(startIndex, endIndex);
-}, [data, filters.page, filters.limit]);
+  return filtered.slice(startIndex, endIndex);
+}, [data, filters.page, filters.limit, filters.search]);
+
 
 
   const columns = [
@@ -258,7 +269,7 @@ const SalesTable: React.FC = () => {
             <button
               type="button"
               onClick={handleFilterClick}
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-[#0080F7] hover:bg-[#0081F9] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-[#0080F7] hover:bg-[#0081F9] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 cursor-pointer"
             >
               Filters
             </button>
@@ -322,7 +333,7 @@ const SalesTable: React.FC = () => {
                   type="date"
                   value={filters.startDate}
                   onChange={(e) => handleDateChange('startDate', e.target.value)}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full cursor-pointer border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
 
@@ -336,7 +347,7 @@ const SalesTable: React.FC = () => {
                   type="date"
                   value={filters.endDate}
                   onChange={(e) => handleDateChange('endDate', e.target.value)}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full cursor-pointer border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
             </div>

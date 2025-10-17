@@ -99,6 +99,13 @@
                     "/solar-application",
                     "/solar-application/:id"
                 ]
+            },
+            {
+                "frontEndRoute": "/Emails",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
             }
             
         ]

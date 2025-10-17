@@ -20,6 +20,8 @@ import { RbacService } from './auth/access/rabc.service';
 import { OrderModule } from './modules/order/order.module';
 import { ActivityModule } from './modules/activity.module';
 import { RolesGuard } from './auth/role.guard';
+import { ActionsModule } from '../src/modules/action.module';
+import { EmailConfigModule } from './modules/emailconfig.module';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { RolesGuard } from './auth/role.guard';
     FileUploadModule,
     DocumentsModule,
      ActivityModule,
+     ActionsModule,
+     EmailConfigModule,
     // ConfigurationModule,
     // SeedModule,
     /* 
