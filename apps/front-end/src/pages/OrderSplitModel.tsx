@@ -686,17 +686,20 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Price/Wp
                   </label>
-                  <input
-                    type="number"
-                    value={item.pricePerWp || ''}
-                    onChange={(e) => handleMaterialChange(index, 'pricePerWp', Number(e.target.value))}
-                    placeholder="Enter price"
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    required
-                    min="0"
-                    step="0.01"
-                    disabled={isLoading}
-                  />
+                <input
+  type="text"
+  value={
+    item.pricePerWp % 1 === 0
+      ? String(parseInt(item.pricePerWp.toString()))
+      : String(item.pricePerWp)
+  }
+  onChange={(e) => handleMaterialChange(index, 'pricePerWp', e.target.value ? Number(e.target.value) : 0)}
+  placeholder="Enter price"
+  className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+  required
+  disabled={isLoading}
+/>
+
                 </div>
 
                 <div className="col-span-2">

@@ -371,6 +371,7 @@ async getSalesTableData(queryDto: SalesQueryDto) {
       quantity: q.opportunity.opportunity_name,
       customer: q.opportunity.account.account_name,
       orderDate: q.opportunity.opportunity_owner,
+      salesPersonCode: q.opportunity.salesPersonCode, 
       expectedDeliveryDate: q.requested_delivery_date,
       status: q.status,
       totalOrderValue: q.total_price,
@@ -467,7 +468,7 @@ async getDataPerOrder(orderId: string) {
     ],
   });
 
-  console.log('quote',quote);
+ // console.log('quote',quote);
 
   if (!quote) return null;
 

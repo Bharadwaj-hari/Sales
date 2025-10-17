@@ -1,6 +1,6 @@
 import { authGetCSRFToken } from "./api.createSo";
 
-export async function EditLineItems(payload: { SalesOrder: string; SalesOrderItem: string; RequestedQuantity: string }) {
+export async function EditLineItems(payload: { SalesOrder: string; SalesOrderItem: string; RequestedQuantity: string}) {
   const SAP_BASE_URL = process.env.SAP_API;
   const url = `${SAP_BASE_URL}/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrderItem(SalesOrder='${payload.SalesOrder}',SalesOrderItem='${payload.SalesOrderItem}')`;
 

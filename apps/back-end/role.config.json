@@ -1,6 +1,6 @@
 [
     {
-        "role": "admin",
+        "role": "Admin",
         "access": [
             {
                 "frontEndRoute": "/",
@@ -95,6 +95,13 @@
             },
              {
                 "frontEndRoute": "/approvals/delivery-change/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/Emails",
                 "backEndRoute": [
                     "/solar-application",
                     "/solar-application/:id"

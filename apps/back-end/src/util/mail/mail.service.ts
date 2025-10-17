@@ -1,39 +1,58 @@
-// mailer.service.ts
 import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { Template } from 'src/config/enum/template.enum';
 
-export type MailRequest = {
-  to: string,
-  cc: string[],
-  subject: string,
-  template: Template,
-  dynamicData: any
-}
 @Injectable()
 export class MailService {
-  constructor(private mailerService: MailerService) { }
   private readonly logger = new Logger(MailService.name);
 
+  constructor(private readonly mailerService: MailerService) {}
 
-  async sendMail(request: Partial<MailRequest>) {
-    const { to, cc, subject, template, dynamicData } = request;
+  async sendMail({
+    to,
+    cc = [],
+    subject,
+    template,
+    dynamicData,
+    text,
+  }: {
+    to: string;
+    cc?: string[];
+    subject: string;
+    template?: Template | string;
+    dynamicData?: Record<string, any>;
+    text?: string;
+  }): Promise<void> {
+    this.logger.debug('📧 Starting sendMail');
+    this.logger.debug(`➡️ to: ${to}`);
+    this.logger.debug(`➡️ subject: ${subject}`);
+    this.logger.debug(`➡️ template: ${template}`);
+    this.logger.debug(`➡️ text: ${text}`);
+
+    // ✅ Fallback to plain text when no template
+    const mailOptions: any = { to, cc, subject };
+
+    if (template) {
+      this.logger.debug(`✅ Sending Handlebars template email`);
+      mailOptions.template = template;
+      mailOptions.context = dynamicData || {};
+    } else {
+      this.logger.debug(`⚠️ No template provided, sending plain text email`);
+      mailOptions.text = text || 'No content provided';
+      mailOptions.html = `<pre>${text || 'No content provided'}</pre>`; // optional HTML fallback
+      // ⬇️ Add this to bypass the handlebars adapter safely
+      mailOptions.context = {}; 
+    }
+
+    this.logger.debug(`📦 Final mailOptions: ${JSON.stringify(mailOptions, null, 2)}`);
 
     try {
-      await this.mailerService.sendMail({
-        to: to,
-        cc,
-        subject,
-        template,
-        context: {
-          ...dynamicData,
-        }
-      });
-    this.logger.log(`${subject} - Email sent successfully ${to}`);
-    } catch (ex) {
-      this.logger.error(`${subject} - Email sent failed ${to} - Error: ${ex.message}`);
+      await this.mailerService.sendMail(mailOptions);
+      this.logger.log(`✅ Email sent successfully to ${to}`);
+    } catch (error) {
+      this.logger.error(
+        `${subject} - Email failed to send to ${to} - Error: ${error.message}`,
+      );
     }
   }
-
-
 }

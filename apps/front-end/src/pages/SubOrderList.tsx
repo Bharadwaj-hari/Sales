@@ -172,25 +172,27 @@ const SubOrdersTable = ({ subOrders = [], masterStatus }) => {
                   <td className="px-4 py-3 whitespace-nowrap text-sm relative">
                     {/* Segmented Progress Bar with decreased width */}
                     <div className="w-32 h-1.5 rounded-full bg-gray-200 flex overflow-hidden">
-                      {progress.allStages.map((stage, stageIndex) => {
-                        const isCompleted = stageIndex <= progress.currentStageIndex;
-                        const isCurrent = stageIndex === progress.currentStageIndex;
-                        
-                        return (
-                          <div
-                            key={stage.stage}
-                            className={`flex-1 transition-all duration-300 ${
-                              stageIndex < progress.allStages.length - 1 ? 'border-r border-white' : ''
-                            }`}
-                            style={{
-                              backgroundColor: isCompleted ? stage.color : '#E5E7EB',
-                              opacity: isCurrent ? 1 : isCompleted ? 0.7 : 1
-                            }}
-                            title={stage.stage}
-                          />
-                        );
-                      })}
-                    </div>
+  {progress.allStages.map((stage, stageIndex) => {
+    const isCompleted = stageIndex <= progress.currentStageIndex;
+    const isCurrent = stageIndex === progress.currentStageIndex;
+
+    return (
+      <div
+        key={stage.stage}
+        className="flex-1 transition-all duration-300"
+        style={{
+          backgroundColor: isCompleted
+            ? getStageColor(progress.currentStage)
+            : '#E5E7EB',
+          opacity: isCurrent ? 1 : isCompleted ? 0.85 : 1
+        }}
+        title={stage.stage}
+      />
+    );
+  })}
+</div>
+
+    
 
                     {/* Hover Tooltip */}
                     {hoveredRow === order.id && (

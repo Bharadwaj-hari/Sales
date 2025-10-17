@@ -9,6 +9,8 @@ export async function addLineItemsSoNumber({
   requestedQuantity,
   shipFrom,
   pricingElements, // new
+   pricePerWp,
+  originalWp,
 }: {
   soNumber: string;
   salesOrderItem: string; 
@@ -16,23 +18,40 @@ export async function addLineItemsSoNumber({
   requestedQuantity: string | number;
   shipFrom: string;
   pricingElements?: any[]; // optional
+   pricePerWp?: number;
+  originalWp?: number;
 }) {
+    console.log(`[addLineItemsSoNumber] Incoming pricing:`, {
+    pricePerWp,
+    originalWp,
+  });
   const url = process.env.SAP_API + "/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrderItem";
 
   const { csrfToken, cookies } = await authGetCSRFToken();
 
-  const reqBody: any = {
-    SalesOrder: soNumber,
-    SalesOrderItem:salesOrderItem,
-    Material: material,
-    RequestedQuantity: String(requestedQuantity),
-    RequestedQuantityUnit: "EA",
-    ProductionPlant: "1001",
-    to_PricingElement: pricingElements || [
-      { ConditionType: "ZEWP", ConditionRateValue: "14.00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-      { ConditionType: "ZMDR", ConditionRateValue: "14.50", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-    ],
-  };
+const reqBody: any = {
+  SalesOrder: soNumber,
+  SalesOrderItem: salesOrderItem,
+  Material: material,
+  RequestedQuantity: String(requestedQuantity),
+  RequestedQuantityUnit: "EA",
+  ProductionPlant: "1001",
+  to_PricingElement: pricingElements || [
+    {
+      ConditionType: "ZEWP",
+      ConditionRateValue: originalWp?.toString() || " ", // <-- use originalWp
+      ConditionQuantity: "1",
+      ConditionQuantityUnit: "W",
+    },
+    {
+      ConditionType: "ZMDR",
+      ConditionRateValue: pricePerWp?.toString() || " ", // <-- use pricePerWp
+      ConditionQuantity: "1",
+      ConditionQuantityUnit: "W",
+    },
+  ],
+};
+
   const username = process.env.SAP_API_USERNAME;
   const password = process.env.SAP_API_PASSWORD;
   if (!username || !password) throw new Error("SAP credentials not configured");
