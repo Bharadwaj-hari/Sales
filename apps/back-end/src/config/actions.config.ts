@@ -1,6 +1,18 @@
+export interface UserEmail {
+  id: string;
+  email: string;
+}
+
+export interface LevelWithUsers {
+  id: string;
+  name: string;
+  users: UserEmail[];
+}
+
 export interface ActionItem {
   id: string;
   name: string;
+  levels?: LevelWithUsers[];
 }
 
 export const ACTIONS: ActionItem[] = [

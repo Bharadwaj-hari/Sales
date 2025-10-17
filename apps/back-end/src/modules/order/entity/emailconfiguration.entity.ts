@@ -1,6 +1,11 @@
 // email-configuration.entity.ts
-import { Entity, PrimaryGeneratedColumn, Column, ManyToMany, JoinTable } from 'typeorm';
-import { UserEntity } from '../../user/user.entity';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+} from 'typeorm';
+import { Level } from '../entity/level.entity';
 
 @Entity()
 export class EmailConfiguration {
@@ -8,9 +13,12 @@ export class EmailConfiguration {
   id: string;
 
   @Column({ unique: true })
-  action: string; // e.g. "DO_CREATED", "ORDER_APPROVED"
+  action: string;
 
-  @ManyToMany(() => UserEntity)
-  @JoinTable()
-  users: UserEntity[];
+  @OneToMany(() => Level, (level) => level.emailConfiguration, {
+  cascade: true,
+  orphanedRowAction: 'delete', // <-- automatically deletes removed levels
+})
+levels: Level[];
+
 }

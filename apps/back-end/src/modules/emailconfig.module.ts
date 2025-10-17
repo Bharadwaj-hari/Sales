@@ -9,9 +9,10 @@ import { EmailConfigController } from '../modules/order/controllers/emailConfig.
 import { ActionsService } from './order/services/actions.service';
 import { ActionsController } from './order/controllers/actions.controller';
 import { ActionsModule } from './action.module';
+import { Level } from './order/entity/level.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([EmailConfiguration, UserEntity,Action]), forwardRef(() => ActionsModule),],
+  imports: [TypeOrmModule.forFeature([EmailConfiguration, UserEntity,Action,Level]), forwardRef(() => ActionsModule),],
   controllers: [EmailConfigController,ActionsController],
   providers: [EmailConfigService,ActionsService],
   exports: [EmailConfigService,ActionsService], // <-- important to make it injectable elsewhere

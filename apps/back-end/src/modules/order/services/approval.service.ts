@@ -85,6 +85,12 @@ interface LCData {
   Lc_expiry: string;
 }
 
+interface EmailConfiguration {
+  action: string;
+  users?: { email: string }[];
+}
+
+
 @Injectable()
 export class ApprovalService {
   private readonly logger = new Logger(ApprovalService.name);
@@ -1011,55 +1017,48 @@ private async getActionByRequestType(requestType: string) {
     .getOne();
 }
 
+private async getUsersForApprovalAction(action: string): Promise<{ email: string }[]> {
+  const emailConfig = await this.emailConfigService.findByAction(action);
+
+  if (!emailConfig) return [];
+
+  // Flatten all users from all levels
+  const users = emailConfig.levels.flatMap(level => level.users || []);
+
+  // TypeScript type assertion
+  const typedUsers = users as { email: string }[];
+
+  // Remove duplicates by email
+  const uniqueUsers = Array.from(new Map(typedUsers.map(u => [u.email, u])).values());
+
+  return uniqueUsers.map(u => ({ email: u.email }));
+}
 
 private async sendEmailForAction(approval: Approval) {
   if (!approval.requestType) return;
 
-  const actions = await this.actionsSercice.getActions();
-  this.logger.log(`Available actions: ${JSON.stringify(actions, null, 2)}`);
+  const users = await this.getUsersForApprovalAction(approval.requestType);
 
-  let actionToUse: any;
-
-  const normalizedType = approval.requestType.toUpperCase().replace(/\s+/g, '_');
-
-  // Map approval status to action stage index
-  const statusStageMap: Record<string, RegExp> = {
-    PENDING: new RegExp(`${normalizedType}.*1`, 'i'),
-    PARTIAL_APPROVED: new RegExp(`${normalizedType}.*1`, 'i'),
-    APPROVED: new RegExp(`${normalizedType}.*2`, 'i'),
-  };
-
-  const regex = statusStageMap[approval.status] || new RegExp(normalizedType, 'i');
-
-  actionToUse = actions.find(a => regex.test(a.name));
-
-  if (!actionToUse) {
-    this.logger.warn(`No action found for requestType: ${approval.requestType}, status: ${approval.status}`);
+  if (users.length === 0) {
+    this.logger.warn(`No users found for action ${approval.requestType}`);
     return;
   }
 
-  const config = await this.emailConfigService.getConfig(actionToUse.action);
-  if (!config?.users?.length) return;
-
-  const emails = config.users.map(u => u.email);
-  const subject = `Approval Notification: ${approval.requestType}`;
-  const body = `
-Hello,
-
-A new ${approval.requestType} approval has been created.
-Order ID: ${approval.orderId}
-Amount: ${approval.orderAmount}
-Status: ${approval.status}
-
-You can view the details in the portal.
-`;
-
-  for (const email of emails) {
-    await this.mailService.sendMail({ to: email, subject, text: body });
+  for (const user of users) {
+    await this.mailService.sendMail({
+      to: user.email,
+      subject: `Action Required: ${approval.requestType}`,
+      template: Template.approval,
+      dynamicData: {
+        name: user.email,
+        requestType: approval.requestType,
+        orderId: approval.orderId,
+        orderAmount: approval.orderAmount,
+        status: approval.status,
+      },
+    });
+    this.logger.log(`Sent approval email to ${user.email}`);
   }
-
-  this.logger.log(`[Email] Sent for action ${actionToUse.action} to: ${emails.join(', ')}`);
 }
-
 
 }
