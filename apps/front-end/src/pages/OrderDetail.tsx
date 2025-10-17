@@ -633,7 +633,7 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
-            <p className="text-sm text-gray-600">{orderData.opportunity.opportunity_owner}</p>
+            <p className="text-sm text-gray-600">{orderData.opportunity.opportunity_owner}({orderData.opportunity.salesPersonCode})</p>
           </div>
         </div>
       </div>
@@ -811,7 +811,7 @@ const handleExtractedSave = async () => {
                 className="border rounded p-1 w-full"
               />
             ) : (
-              <p className="text-sm text-[#3D404A]">{orderData.payment_term_cost}</p>
+              <p className="text-sm text-[#3D404A]">{orderData.payment_term}</p>
             )}
           </div>
           <div className="pl-4 pr-6">

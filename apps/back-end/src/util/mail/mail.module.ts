@@ -5,6 +5,8 @@ import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handleba
 import { ConfigService } from '@nestjs/config';
 import { MailService } from './mail.service';
 import { EmailListener } from './mail.listener';
+import { join } from 'path';
+
 @Module({
   imports: [
     MailerModule.forRootAsync({
@@ -21,12 +23,11 @@ import { EmailListener } from './mail.listener';
         defaults: {
           from: `"No Reply" <${configService.get<string>('SMTP_FROM')}>`,
         },
-        template: {
-          dir:'./templates', // Path to your templates
-          adapter: new HandlebarsAdapter(),
-          options: {
-            strict: true,
-          },
+       template: {
+  dir: join(process.cwd(), 'src', 'util', 'mail', 'templates'), // points to your src folder
+  adapter: new HandlebarsAdapter(),
+  options: { strict: true },
+
         },
       }),
       inject: [ConfigService],

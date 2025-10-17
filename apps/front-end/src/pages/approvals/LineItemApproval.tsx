@@ -30,7 +30,6 @@ interface LineItemApprovalProps {
 const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   orderId = "ORD-502",
   requestedBy = "Mukesh M",
-  quantity = "50",
   customerName = "Green Energy Pvt Ltd",
   productCode = "97756989",
   productName = "Hypersol",
@@ -55,6 +54,7 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   const [materialDescription, setMaterialDescription] = useState('');
   const [wattPeak, setWattPeak] = useState('');
   const [oldQuantity, setOldQuantity] = useState('');
+  const [quantity,setQuantity] =useState('');
   const [newQuantity, setNewQuantity] = useState('');
   const [pricePerWP, setPricePerWP] = useState('');
   const [lineItemTotalValue, setlineItemTotalValue] = useState('');
@@ -73,6 +73,7 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
   const [isRejecting, setIsRejecting] = useState(false);
   const [approved, setApproved] = useState(false);
   const [rejected, setRejected] = useState(false);
+  const [masterOrderTotalvalue, setMasterOrderTotalvalue]=useState('');
 
 
   const addActivityComment = async (activityName: string, comment: string) => {
@@ -193,14 +194,18 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
         continue;
       }
 
-      console.log("Updating existing line item:", {
+       const payload = {
         salesOrder,
         salesOrderItem: p.salesOrderItem,
-        newQuantity: p.newQuantity,
+        newQuantity: Number(p.newQuantity),
         orderSplitId,
         materialCode: p.materialCode,
-        reason: p.reason
-      });
+        reason: p.reason || "Quantity update",
+        originalWp: p.originalWp ?? null,
+        pricePerWp: p.pricePerWp ?? null,
+      };
+
+      console.log("Updating existing line item with payload:", payload);
 
       await useApprovalStore.getState().updateLineItem(
         salesOrder,
@@ -209,7 +214,9 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
         orderSplitId,
         p.materialCode,
         p.reason || "Quantity update",
-        Number(approvalId)
+        Number(approvalId),
+        p.originalWp,
+        p.pricePerWp
       );
     }
 
@@ -221,6 +228,8 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
         RequestedQuantity: String(p.newQuantity || 0),
         RequestedQuantityUnit: "EA",
         ProductionPlant: plant,
+        originalWp: p.originalWp ?? null,
+        pricePerWp: p.pricePerWp ?? null,
       };
 
       console.log("Approving NEW line item:", payload);
@@ -300,8 +309,10 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
       setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
       setTotalValue(selectedApproval.details.totalValue || '');
       setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '')
+      setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
       setExpectedDeliveryDate(selectedApproval.requestedDate);
       setOpportunityId(selectedApproval?.details.opportunityId || '');
+      setQuantity(selectedApproval?.details.quantity || '');
       setSalesPerson(selectedApproval.salesPerson || '');
       setMaterialCode(selectedApproval?.details?.subOrder?.products[0]?.code || '');
       setMaterialDescription(selectedApproval?.details?.subOrder?.products[0]?.name || '');
@@ -386,11 +397,11 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{totalValue}</p>
+            <p className="text-sm text-gray-600">₹{totalValue}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
-            <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
+            <p className="text-sm text-gray-600">{quantity}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Expected Delivery date</p>
@@ -433,11 +444,11 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{totalValue}</p>
+            <p className="text-sm text-gray-600">₹{masterOrderTotalvalue}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
-            <p className="text-sm text-gray-600">{quantity}</p>
+            <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">CRDD</p>

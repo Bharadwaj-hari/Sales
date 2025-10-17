@@ -46,7 +46,7 @@ const Stepper: React.FC<StepperProps> = ({
               <div
                 className={`flex items-center justify-center w-7 h-7 rounded-full transition-all
                   ${isCompleted
-                    ? "bg-blue-600 text-white"
+                    ? "bg-[#0080F7] text-white"
                     : isCurrent
                     ? "bg-blue-100 text-coreColorOne"
                     : "bg-white border border-gray-300 text-gray-500"

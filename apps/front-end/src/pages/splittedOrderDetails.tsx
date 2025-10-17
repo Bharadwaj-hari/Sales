@@ -26,6 +26,7 @@ interface Product {
   quantity: number;
   oldQuantity?: number;
   pricePerWp: number;
+  originalWp: number; 
   oldPricePerWp?: number;
   totalValue: number;
   reason?: string;
@@ -119,6 +120,7 @@ function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData
       quantity: quantity,
       oldQuantity: quantity,
       pricePerWp: pricePerWp,
+       originalWp: pricePerWp,
       oldPricePerWp: pricePerWp,
       totalValue: totalValue,
       isRemoved: false,
@@ -320,6 +322,7 @@ export default function SubOrderFullDetails() {
     shipFrom?: string;
     shipTo?: string;
   }>({});
+  const[masterOrderTotalvalue,setMasterOrderTotalvalue]=useState('');
 
   // Add this state to track if delivery has been modified
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
@@ -353,7 +356,7 @@ export default function SubOrderFullDetails() {
         newMap.set(key, latestValues);
       }
     });
-
+    setMasterOrderTotalvalue(subOrderData.masterOrder.totalValue.toLocaleString("en-IN"));
     setLatestApprovedValuesMap(newMap);
   };
   // NEW: Effect to update latest approved values when approvals or subOrderData changes
@@ -937,6 +940,7 @@ export default function SubOrderFullDetails() {
         quantity: 0,
         oldPricePerWp: 0,
         pricePerWp: 0,
+          originalWp: 0,
         totalValue: 0,
         reason: "",
         isNew: true,
@@ -1958,7 +1962,7 @@ export default function SubOrderFullDetails() {
     if (pendingApprovalNames.length > 0) {
       toast.error(
         <div>
-          Cannot send new approvals while existing approvals are pending:
+          Approval request already in progress for this sub-order. Please wait until the current approval is completed
           <ul className="list-disc list-inside mt-1">
             {pendingApprovalNames.map((name, index) => (
               <li key={index} className="text-sm">{name}</li>
@@ -2090,6 +2094,7 @@ export default function SubOrderFullDetails() {
                 crdd: subOrderData.subOrder.requestedDeliveryDate,
                 quantity: product.newQuantity,
                 masterOrderQuantity: subOrderData.masterOrder.quantity,
+                masterOrderTotalvalue:subOrderData.masterOrder.totalValue,
                 changedProducts: [
                   {
                     materialCode: product.materialCode,
@@ -2099,6 +2104,7 @@ export default function SubOrderFullDetails() {
                     newQuantity: product.newQuantity,
                     oldPricePerWp: product.pricePerWp,
                     pricePerWp: editedPrice,
+                    originalWp: product.originalWp,
                     total: product.newQuantity * editedPrice,
                     reason: reason,
                     salesOrderItem: product.salesOrderItem, // Keep original salesOrderItem
@@ -2151,6 +2157,7 @@ export default function SubOrderFullDetails() {
               newQuantity: finalQuantity,
               oldPricePerWp: product.oldPricePerWp ?? product.pricePerWp,
               pricePerWp: finalPrice,
+              originalWp: product.originalWp, 
               total: finalQuantity * finalPrice,
               reason: reason || product.reason || "Quantity adjustment in approval section",
               salesOrderItem: product.salesOrderItem, // Keep original salesOrderItem
@@ -2179,6 +2186,7 @@ export default function SubOrderFullDetails() {
         newQuantity: p.quantity,
         oldPricePerWp: p.oldPricePerWp,
         pricePerWp: p.pricePerWp,
+         originalWp: p.originalWp,
         total: p.totalValue,
         reason: p.reason || "N/A",
         isNew: true,
@@ -2214,6 +2222,7 @@ export default function SubOrderFullDetails() {
         newQuantity: p.quantity,
         oldPricePerWp: p.pricePerWp,
         pricePerWp: p.pricePerWp,
+        originalWp: p.originalWp,
         total: p.quantity * p.pricePerWp,
         reason: p.reason,
         isNew: false,
@@ -2248,6 +2257,7 @@ export default function SubOrderFullDetails() {
           changedProducts: allLineItemChanges,
           changeType: "COMBINED",
           masterOrderQuantity: subOrderData.masterOrder.quantity,
+           masterOrderTotalvalue:subOrderData.masterOrder.totalValue,
         },
       };
 
@@ -2292,6 +2302,7 @@ export default function SubOrderFullDetails() {
             crdd: subOrderData.subOrder.requestedDeliveryDate,
             quantity: product.quantity,
             masterOrderQuantity: subOrderData.masterOrder.quantity,
+              masterOrderTotalvalue:subOrderData.masterOrder.totalValue,
             changedProducts: [
               {
                 materialCode: product.code,
@@ -2301,6 +2312,7 @@ export default function SubOrderFullDetails() {
                 newQuantity: product.quantity,
                 oldPricePerWp: product.oldPricePerWp,
                 pricePerWp: newPrice,
+                  originalWp: product.originalWp,
                 total: product.quantity * newPrice,
                 reason,
                 salesOrderItem: product.salesOrderItem || "000010", // Use actual salesOrderItem
@@ -2407,6 +2419,28 @@ export default function SubOrderFullDetails() {
     }
 
     try {
+
+      console.group("🧾 Final Approvals to Send");
+finalApprovalsToSend.forEach((approval, index) => {
+  console.log(`\n📦 [${index + 1}] Request Type: ${approval.requestType}`);
+  console.log("➡️ Approval Payload:", approval);
+
+  if (approval.details?.changedProducts?.length > 0) {
+    approval.details.changedProducts.forEach((p, i) => {
+      console.log(`   🔹 Product ${i + 1}:`);
+      console.log(`      - Material Code: ${p.materialCode}`);
+      console.log(`      - SalesOrderItem: ${p.salesOrderItem}`);
+      console.log(`      - Old Price/Wp: ${p.oldPricePerWp}`);
+      console.log(`      - New Price/Wp: ${p.pricePerWp}`);
+      console.log(`      - Original Wp: ${p.originalWp}`);
+      console.log(`      - Reason: ${p.reason}`);
+    });
+  } else {
+    console.log("   ⚠️ No changedProducts found for this request");
+  }
+});
+console.groupEnd();
+
       for (const req of finalApprovalsToSend) {
         await sendApprovalRequest(req);
         await fetchApprovals();
@@ -2433,6 +2467,7 @@ export default function SubOrderFullDetails() {
       useDocumentStore.getState().clearExtractedData();
       setIsDeliveryModified(false);
       setDeliveryChanges({});
+      setIsEditing(false);
 
       setEditData(prev => {
         if (!prev) return prev;
@@ -2659,6 +2694,7 @@ export default function SubOrderFullDetails() {
         // Use the price from the matched material
         const newPrice = Number(matchedPrice.price || 0);
         currentProduct.pricePerWp = newPrice;
+          currentProduct.originalWp = newPrice;
         currentProduct.oldPricePerWp = newPrice;
 
         // Calculate total value
@@ -3231,7 +3267,7 @@ export default function SubOrderFullDetails() {
             )}
           </div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-sm">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm">
           <div>
             <div className="text-gray-500">So Number</div>
             <div>{subOrderData.subOrder.id || "-"}</div>
@@ -3250,6 +3286,12 @@ export default function SubOrderFullDetails() {
                 : ""}
             </div>
           </div>
+
+          <div>
+            <div className="text-gray-500">Quantity</div>
+            <div>{originalTotalQuantity}</div>
+          </div>
+
           <div>
             <div className="text-gray-500">Total Value</div>
             <div>₹{totalAmount}</div>
@@ -3294,7 +3336,7 @@ export default function SubOrderFullDetails() {
 
           <div>
             <div className="text-gray-500">Total Value</div>
-            <div>₹{subOrderData.masterOrder.totalValue.toLocaleString("en-IN")}</div>
+            <div>₹{masterOrderTotalvalue}</div>
           </div>
 
           <div>
@@ -3336,7 +3378,7 @@ export default function SubOrderFullDetails() {
             </div>
           </div>
            */}
-        
+
           {isEditing && (
             <div className="flex gap-2">
               <button
@@ -3420,7 +3462,7 @@ export default function SubOrderFullDetails() {
                     const approvalInfo = displayValues.approvalInfo;
 
                     return (
-                      <div key={globalIndex} className="grid grid-cols-12 gap-4 text-sm mb-4 p-3 bg-white rounded-lg items-start relative">
+                      <div key={globalIndex} className="grid grid-cols-13 gap-4 text-sm mb-4 p-3 bg-white rounded-lg items-start relative">
                         {/* Material Code */}
                         <div className="col-span-2 pr-4 border-r border-gray-300">
                           <div className="text-gray-500 mb-1">Material Code</div>
@@ -3509,7 +3551,15 @@ export default function SubOrderFullDetails() {
                           </div>
                         </div>
 
-                          {/* Price Per Wp - UPDATED: Show latest approved values */}
+                           <div className="col-span-1 pr-4 border-r border-gray-300">
+          <div className="text-gray-500 mb-1">Original Wp</div>
+          <div className="text-gray-600 font-medium">
+            {product.originalWp}
+          </div>
+        </div>
+
+
+                        {/* Price Per Wp - UPDATED: Show latest approved values */}
                         <div className="col-span-2 pr-4 border-r border-gray-300">
                           <div className="text-gray-500 mb-1">Sales Price Per Wp</div>
                           {isPriceEditingMode ? (
@@ -3561,32 +3611,6 @@ export default function SubOrderFullDetails() {
                           )}
                         </div>
 
-                        {/* Total Value - UPDATED: Show latest approved values 
-                        <div className="w-[100px] border-r border-gray-300 pr-6">
-                          <div className="text-gray-500">Total Value</div>
-                          <div>
-                            {hasPendingChanges ? (
-                              <div className="space-y-1">
-                                <div className="text-xs text-gray-500">
-                                  Fixed ₹{product.totalValue.toLocaleString("en-IN")}
-                                </div>
-                                <div className="text-gray-600 font-medium">
-                                  ₹{approvalProduct.total?.toLocaleString("en-IN")}
-                                </div>
-                              </div>
-                            ) : hasLatestApproved ? (
-                              <div className="space-y-1">
-                      
-                                <div className="text-green-600 font-medium">
-                                  ₹{displayValues.totalValue.toLocaleString("en-IN")}
-                                  <span className="text-xs text-green-500 ml-1">✓</span>
-                                </div>
-                              </div>
-                            ) : (
-                              <div>₹{product.totalValue.toLocaleString("en-IN")}</div>
-                            )}
-                          </div>
-                        </div>*/}
 
                         {/* Reason - UPDATED: Show latest approved reason */}
                         <div>
@@ -3638,6 +3662,7 @@ export default function SubOrderFullDetails() {
                     );
                   })}
               </div>
+              
             );
           })}
         </div>
@@ -3647,187 +3672,193 @@ export default function SubOrderFullDetails() {
           style={{
             borderTop: "1px dotted #D0D3D9",
             borderImage:
-              "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1", 
-            }}
+              "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1",
+          }}
         />
 
 
 
 
-   {showLineItemInputs &&
-  editData?.subOrder.products
-    .filter((p) => !p.isRemoved && p.isNew)
-    .map((product, index) => {
-      const globalIndex = editData.subOrder.products.findIndex((p) => p === product);
-      const isDropdownOpen = materialDropdownOpen === globalIndex;
+        {showLineItemInputs &&
+          editData?.subOrder.products
+            .filter((p) => !p.isRemoved && p.isNew)
+            .map((product, index) => {
+              const globalIndex = editData.subOrder.products.findIndex((p) => p === product);
+              const isDropdownOpen = materialDropdownOpen === globalIndex;
 
-      return (
-        <div key={globalIndex}>
-          {/* === Product Entry Block === */}
-          <div className="relative grid grid-cols-12 gap-4 text-sm mb-4 p-4 rounded-md bg-white items-start">
-            {/* Material Code Dropdown */}
-            <div className="col-span-2 pr-4 border-r border-gray-300">
-              <div className="relative material-dropdown-container">
-                <input
-                  type="text"
-                  value={isDropdownOpen ? materialSearch : product.code}
-                  onChange={(e) => {
-                    if (isDropdownOpen) {
-                      setMaterialSearch(e.target.value);
-                    } else {
-                      handleInputChange("subOrder", `products.${globalIndex}.code`, e.target.value);
-                    }
-                  }}
-                  onFocus={() => {
-                    setMaterialDropdownOpen(globalIndex);
-                    setMaterialSearch("");
-                    setFilteredMaterials(getFilteredMaterials(""));
-                  }}
-                  placeholder="Select Code"
-                  className="border rounded p-2 w-full pr-8 leading-tight"
-                />
+              return (
+                <div key={globalIndex}>
+                  {/* === Product Entry Block === */}
+                  <div className="relative grid grid-cols-13 gap-4 text-sm mb-4 p-4 rounded-md bg-white items-start">
+                    {/* Material Code Dropdown */}
+                    <div className="col-span-2 pr-4 border-r border-gray-300">
+                      <div className="relative material-dropdown-container">
+                        <input
+                          type="text"
+                          value={isDropdownOpen ? materialSearch : product.code}
+                          onChange={(e) => {
+                            if (isDropdownOpen) {
+                              setMaterialSearch(e.target.value);
+                            } else {
+                              handleInputChange("subOrder", `products.${globalIndex}.code`, e.target.value);
+                            }
+                          }}
+                          onFocus={() => {
+                            setMaterialDropdownOpen(globalIndex);
+                            setMaterialSearch("");
+                            setFilteredMaterials(getFilteredMaterials(""));
+                          }}
+                          placeholder="Select Code"
+                          className="border rounded p-2 w-full pr-8 leading-tight"
+                        />
 
-                {/* Dropdown Arrow */}
-                <div className="absolute right-2 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                  <svg
-                    className={`w-4 h-4 text-gray-500 transition-transform ${isDropdownOpen ? "rotate-180" : ""
-                      }`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-
-                {isDropdownOpen && (
-                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                    {filteredMaterials.length > 0 ? (
-                      filteredMaterials.map((material) => (
-                        <div
-                          key={material.material}
-                          className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                          onClick={() => handleMaterialSelect(globalIndex, material.material)}
-                        >
-                          <div className="font-medium text-sm">{material.material}</div>
+                        {/* Dropdown Arrow */}
+                        <div className="absolute right-2 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                          <svg
+                            className={`w-4 h-4 text-gray-500 transition-transform ${isDropdownOpen ? "rotate-180" : ""
+                              }`}
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
                         </div>
-                      ))
-                    ) : (
-                      <div className="px-3 py-2 text-sm text-gray-500">
-                        No materials found for "{materialSearch}"
+
+                        {isDropdownOpen && (
+                          <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                            {filteredMaterials.length > 0 ? (
+                              filteredMaterials.map((material) => (
+                                <div
+                                  key={material.material}
+                                  className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                  onClick={() => handleMaterialSelect(globalIndex, material.material)}
+                                >
+                                  <div className="font-medium text-sm">{material.material}</div>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="px-3 py-2 text-sm text-gray-500">
+                                No materials found for "{materialSearch}"
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Material Description */}
+                    <div className="col-span-3 pr-4 border-r border-gray-300">
+                      <div className="min-h-[42px] flex items-center">{product.name}</div>
+                    </div>
+
+                    {/* Watt Peak */}
+                    <div className="col-span-1 pr-4 border-r border-gray-300">
+                      <div className="min-h-[42px] flex items-center">{product.wattPeak}</div>
+                    </div>
+
+                    {/* Quantity */}
+                    <div className="col-span-1 pr-4 border-r border-gray-300">
+                      <input
+                        type="number"
+                        value={product.quantity || " "}
+                        placeholder="Enter Quantity"
+                        onChange={(e) => {
+                          const newQuantity = Number(e.target.value);
+                          handleInputChange("subOrder", `products.${globalIndex}.quantity`, newQuantity);
+                          if (newQuantity !== product.oldQuantity) setEditingLineItemIndex(globalIndex);
+                        }}
+                        className="border rounded p-2 w-full bg-[#F2F2F2]"
+                      />
+                    </div>
+
+                    {/* Quantity in Watt */}
+                    <div className="col-span-2 pr-4 border-r border-gray-300">
+                      <div className="min-h-[42px] flex items-center">
+                        {(() => {
+                          const totalKw = Number(product.wattPeak) * Number(product.quantity);
+
+                          // ✅ Show empty if wattPeak or quantity is missing/zero
+                          if (!product.wattPeak || !product.quantity || totalKw === 0) return "";
+
+                          if (totalKw >= 1_000_000) return `${(totalKw / 1_000_000).toFixed(2)} MW`;
+                          if (totalKw >= 1_000) return `${(totalKw / 1_000).toFixed(2)} kW`;
+                          return `${totalKw} W`;
+                        })()}
+                      </div>
+                    </div>
+
+                    <div className="col-span-1 pr-4 border-r border-gray-300">
+              <div className="min-h-[42px] flex items-center text-gray-600 font-medium">
+                {product.originalWp || "0"}
+              </div>
+            </div>
+
+                    {/* Price Per Wp */}
+                    <div className="col-span-1 pr-4 border-r border-gray-300">
+                      <input
+                        type="number"
+                        value={product.pricePerWp || " "}
+                        placeholder="Enter value"
+                        onChange={(e) =>
+                          handleNewLineItemPriceChange(globalIndex, Number(e.target.value))
+                        }
+                        className={`border rounded bg-[#FBFBFB] p-2 w-full ${priceValidationErrors[`price-${globalIndex}`] ? "border-red-500" : ""
+                          }`}
+                      />
+                      {priceValidationErrors[`price-${globalIndex}`] && (
+                        <div className="text-red-500 text-xs mt-1">
+                          {priceValidationErrors[`price-${globalIndex}`]}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Reason */}
+                    <div className="col-span-2 pr-4">
+                      {(pricePerWp || product.isNew) && (
+                        <div className="space-y-1">
+                          <input
+                            type="text"
+                            value={product.reason || ""}
+                            onChange={(e) =>
+                              handleInputChange("subOrder", `products.${globalIndex}.reason`, e.target.value)
+                            }
+                            className={`border rounded p-2 w-full ${lineItemValidationErrors[`newlineitem-${globalIndex}`] ||
+                              priceValidationErrors[`price-${globalIndex}`]
+                              ? "border-red-500"
+                              : ""
+                              }`}
+                            placeholder="Reason for change"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Delete Button - Positioned absolutely at right corner */}
+                    {product.isNew && (
+                      <div className="absolute -right-2 -top-2">
+                        <img
+                          src={Delete}
+                          alt="Delete"
+                          className="w-8 h-8 cursor-pointer hover:opacity-70 transition-opacity"
+                          onClick={() => handleRemoveLineItem(globalIndex)}
+                        />
                       </div>
                     )}
                   </div>
-                )}
-              </div>
-            </div>
 
-            {/* Material Description */}
-            <div className="col-span-3 pr-4 border-r border-gray-300">
-              <div className="min-h-[42px] flex items-center">{product.name}</div>
-            </div>
-
-            {/* Watt Peak */}
-            <div className="col-span-1 pr-4 border-r border-gray-300">
-              <div className="min-h-[42px] flex items-center">{product.wattPeak}</div>
-            </div>
-
-            {/* Quantity */}
-            <div className="col-span-1 pr-4 border-r border-gray-300">
-              <input
-                type="number"
-                value={product.quantity || " "}
-                placeholder="Enter Quantity"
-                onChange={(e) => {
-                  const newQuantity = Number(e.target.value);
-                  handleInputChange("subOrder", `products.${globalIndex}.quantity`, newQuantity);
-                  if (newQuantity !== product.oldQuantity) setEditingLineItemIndex(globalIndex);
-                }}
-                className="border rounded p-2 w-full bg-[#F2F2F2]"
-              />
-            </div>
-
-            {/* Quantity in Watt */}
-            <div className="col-span-2 pr-4 border-r border-gray-300">
-              <div className="min-h-[42px] flex items-center">
-                {(() => {
-                  const totalKw = Number(product.wattPeak) * Number(product.quantity);
-
-                  // ✅ Show empty if wattPeak or quantity is missing/zero
-                  if (!product.wattPeak || !product.quantity || totalKw === 0) return "";
-
-                  if (totalKw >= 1_000_000) return `${(totalKw / 1_000_000).toFixed(2)} MW`;
-                  if (totalKw >= 1_000) return `${(totalKw / 1_000).toFixed(2)} kW`;
-                  return `${totalKw} W`;
-                })()}
-              </div>
-            </div>
-
-            {/* Price Per Wp */}
-            <div className="col-span-1 pr-4 border-r border-gray-300">
-              <input
-                type="number"
-                value={product.pricePerWp || " "}
-                placeholder="Enter value"
-                onChange={(e) =>
-                  handleNewLineItemPriceChange(globalIndex, Number(e.target.value))
-                }
-                className={`border rounded bg-[#FBFBFB] p-2 w-full ${priceValidationErrors[`price-${globalIndex}`] ? "border-red-500" : ""
-                  }`}
-              />
-              {priceValidationErrors[`price-${globalIndex}`] && (
-                <div className="text-red-500 text-xs mt-1">
-                  {priceValidationErrors[`price-${globalIndex}`]}
-                </div>
-              )}
-            </div>
-
-            {/* Reason */}
-            <div className="col-span-2 pr-4">
-              {(pricePerWp || product.isNew) && (
-                <div className="space-y-1">
-                  <input
-                    type="text"
-                    value={product.reason || ""}
-                    onChange={(e) =>
-                      handleInputChange("subOrder", `products.${globalIndex}.reason`, e.target.value)
-                    }
-                    className={`border rounded p-2 w-full ${lineItemValidationErrors[`newlineitem-${globalIndex}`] ||
-                        priceValidationErrors[`price-${globalIndex}`]
-                        ? "border-red-500"
-                        : ""
-                      }`}
-                    placeholder="Reason for change"
+                  {/* === Dotted Line Separator === */}
+                  <hr
+                    className="my-5 border-0"
+                    style={{
+                      borderTop: "1px dotted #D0D3D9",
+                      borderImage:
+                        "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1",
+                    }}
                   />
                 </div>
-              )}
-            </div>
-
-            {/* Delete Button - Positioned absolutely at right corner */}
-            {product.isNew && (
-              <div className="absolute -right-2 -top-2">
-                <img
-                  src={Delete}
-                  alt="Delete"
-                  className="w-8 h-8 cursor-pointer hover:opacity-70 transition-opacity"
-                  onClick={() => handleRemoveLineItem(globalIndex)}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* === Dotted Line Separator === */}
-          <hr
-            className="my-5 border-0"
-            style={{
-              borderTop: "1px dotted #D0D3D9",
-              borderImage:
-                "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1",
-            }}
-          />
-        </div>
-      );
-    })}
+              );
+            })}
 
         {/* Approval Groups - UPDATED: Show latest approved values in approval section */}
         {approvalsLoading ? (
@@ -3888,7 +3919,7 @@ export default function SubOrderFullDetails() {
 
                     return (
                       <div key={`${groupIndex}-${productIndex}`} className="mb-6 last:mb-0">
-                        <div className="grid grid-cols-12 gap-4 text-sm mb-4 p-3 bg-white rounded items-start">
+                        <div className="grid grid-cols-13 gap-4 text-sm mb-4 p-3 bg-white rounded items-start">
                           {/* Material Code */}
                           <div className="col-span-2 pr-4 border-r border-gray-300">
 
@@ -3964,8 +3995,8 @@ export default function SubOrderFullDetails() {
                             )}
                           </div>*/}
 
-                                 <div className="col-span-1 pr-4 border-r border-gray-300">
-                           
+                          <div className="col-span-1 pr-4 border-r border-gray-300">
+
                             {showLineItemInputs ? (
                               <div className="space-y-2">
 
@@ -3988,8 +4019,8 @@ export default function SubOrderFullDetails() {
                                 )}
 
                                 <div className="mt-2">
-                                 
-                                {/*   <input
+
+                                  {/*   <input
                                     type="text"
                                     value={approvalQtyReasons[`${groupIndex}-${productIndex}`] ?? ""}
                                     onChange={(e) => handleApprovalQtyReasonChange(groupIndex, productIndex, e.target.value)}
@@ -4044,6 +4075,12 @@ export default function SubOrderFullDetails() {
                             </div>
                           </div>
 
+                           <div className="col-span-1 pr-4 border-r border-gray-300">
+          <div className="text-gray-600 font-medium">
+            {p.originalWp || p.oldPricePerWp || "0"}
+          </div>
+        </div>
+
                           {/* Price Per Wp - UPDATED: Show latest approved values */}
                           <div className="col-span-2 pr-4 border-r border-gray-300">
 
@@ -4083,6 +4120,8 @@ export default function SubOrderFullDetails() {
                                               Price editing disabled - pending line item approval
                                             </div>
                                           )}
+
+
 
                                           <div className="mt-2">
                                             <input
@@ -4199,116 +4238,98 @@ export default function SubOrderFullDetails() {
                             )}
                           </div>
 
-                          {/* Total Value - UPDATED: Show latest approved values 
-                          <div className="w-[100px] pr-4 border-r border-gray-300">
-                            <div className="text-gray-500">Total Value</div>
-                            {hasDifferingTotal ? (
-                              <div className="space-y-1">
-                                {relatedProducts.map((product, idx) => (
-                                  <div key={idx} className="text-sm">
-                                    {isPending ? (
-                                      <div className="space-y-1">
-                                        <div className="text-xs text-gray-500">
-                                          Fixed: ₹{(product.oldQuantity * product.oldPricePerWp).toLocaleString("en-IN")}
-                                        </div>
-                                        <div className="text-gray-600 font-medium">
-                                          ₹{product.total?.toLocaleString("en-IN")}
-                                        </div>
-                                      </div>
-                                    ) : isApproved && latestApprovedValues ? (
-                                      <div className="space-y-1">
-                                        <div className="text-xs text-gray-500 line-through">
-                                          Was: ₹{(product.oldQuantity * product.oldPricePerWp).toLocaleString("en-IN")}
-                                        </div>
-                                        <div className="text-green-600 font-medium">
-                                          ₹{latestApprovedValues.totalValue.toLocaleString("en-IN")}
-                                          <span className="text-xs text-green-500 ml-1">✓</span>
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <>
-                                        <span className="text-xs text-gray-500">
-                                          {group.approvals[product.approvalIndex]?.type.split('_').join(' ')}:
-                                        </span>
-                                        <div>₹{product.total}</div>
-                                      </>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div>
-                                {isPending ? (
-                                  <div className="space-y-1">
-                                    <div className="text-xs text-gray-500">
-                                      Fixed: ₹{(p.oldQuantity * p.oldPricePerWp).toLocaleString("en-IN")}
-                                    </div>
-                                    <div className="text-gray-600 font-medium">
-                                      ₹{p.total?.toLocaleString("en-IN")}
-                                    </div>
-                                  </div>
-                                ) : isApproved && latestApprovedValues ? (
-                                  <div className="space-y-1">
-                                    <div className="text-xs text-gray-500 line-through">
-                                      Was: ₹{(p.oldQuantity * p.oldPricePerWp).toLocaleString("en-IN")}
-                                    </div>
-                                    <div className="text-green-600 font-medium">
-                                      ₹{latestApprovedValues.totalValue.toLocaleString("en-IN")}
-                                      <span className="text-xs text-green-500 ml-1">✓</span>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div>₹{p.total?.toLocaleString("en-IN")}</div>
-                                )}
-                              </div>
-                            )}
-                          </div>*/}
 
                           {/* Reason - UPDATED: Show latest approved reason */}
                           {showLineItemInputs && (
-  <div className="mt-2">
-    {/* Quantity Input */}
-  
+                            <div className="mt-2">
+                              {lineItemValidationErrors[`approval-quantity-${groupIndex}-${productIndex}`] && (
+                                <div className="text-red-500 text-xs mt-1">
+                                  {lineItemValidationErrors[`approval-quantity-${groupIndex}-${productIndex}`]}
+                                </div>
+                              )}
 
-    {/* Quantity Error Message */}
-    {lineItemValidationErrors[`approval-quantity-${groupIndex}-${productIndex}`] && (
-      <div className="text-red-500 text-xs mt-1">
-        {lineItemValidationErrors[`approval-quantity-${groupIndex}-${productIndex}`]}
-      </div>
-    )}
+                              {/* Reason Input */}
+                              <input
+                                type="text"
+                                value={approvalQtyReasons[`${groupIndex}-${productIndex}`] ?? ""}
+                                onChange={(e) =>
+                                  handleApprovalQtyReasonChange(groupIndex, productIndex, e.target.value)
+                                }
+                                placeholder="Reason for quantity change"
+                                className={`border rounded p-1 w-full text-xs mt-2 ${lineItemValidationErrors[`approval-lineitem-${groupIndex}-${productIndex}`]
+                                    ? "border-red-500"
+                                    : ""
+                                  }`}
+                              />
+                            </div>
+                          )}
 
-    {/* Reason Input */}
-    <input
-      type="text"
-      value={approvalQtyReasons[`${groupIndex}-${productIndex}`] ?? ""}
-      onChange={(e) =>
-        handleApprovalQtyReasonChange(groupIndex, productIndex, e.target.value)
-      }
-      placeholder="Reason for quantity change"
-      className={`border rounded p-1 w-full text-xs mt-2 ${
-        lineItemValidationErrors[`approval-lineitem-${groupIndex}-${productIndex}`]
-          ? "border-red-500"
-          : ""
-      }`}
-    />
 
-    {/* Reason Error Message 
-    {lineItemValidationErrors[`approval-lineitem-${groupIndex}-${productIndex}`] && (
-      <div className="text-red-500 text-xs mt-1">
-        {
-          lineItemValidationErrors[
-            `approval-lineitem-${groupIndex}-${productIndex}`
-          ]
-        }
-      </div>
-    )}
-    */}
-    
-  </div>
-)}
-
- 
-
+                          <div className="w-[100px] pr-4 border-r border-gray-300">
+                            {hasDifferingReason ? (
+                              <div className="space-y-2">
+                                {relatedProducts.map((product, idx) => {
+                                  const uniqueKey = `${groupIndex}-${productIndex}-${idx}`;
+                                  return (
+                                    <div key={uniqueKey}>
+                                      {isPriceEditingMode ? (
+                                        <div className="mb-2">
+                                          <div className="text-xs text-gray-500 mb-1">
+                                            {group.approvals[product.approvalIndex]?.type.split('_').join(' ')}
+                                          </div>
+                                          <input
+                                            type="text"
+                                            value={approvalReasons[uniqueKey] ?? product.reason}
+                                            onChange={(e) =>
+                                              handleApprovalReasonChange(
+                                                groupIndex,
+                                                productIndex,
+                                                e.target.value,
+                                                idx
+                                              )
+                                            }
+                                            className="border rounded p-1 w-full text-xs"
+                                            placeholder="Reason"
+                                          />
+                                        </div>
+                                      ) : (
+                                        <div className="text-sm">
+                                          <span className="text-xs text-gray-500">
+                                            {group.approvals[product.approvalIndex]?.type.split('_').join(' ')}:
+                                          </span>
+                                          <div>{product.reason || "No reason"}</div>
+                                    
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div>
+                                {isPriceEditingMode ? (
+                                  <input
+                                    type="text"
+                                    value={approvalReasons[`${groupIndex}-${productIndex}`] ?? p.reason}
+                                    onChange={(e) =>
+                                      handleApprovalReasonChange(
+                                        groupIndex,
+                                        productIndex,
+                                        e.target.value
+                                      )
+                                    }
+                                    className="border rounded p-1 w-full text-xs"
+                                    placeholder="Reason"
+                                  />
+                                ) : (
+                                  <div>
+                                 
+                                  
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
 
 
                         </div>
@@ -4336,85 +4357,79 @@ export default function SubOrderFullDetails() {
       </div>
 
 
+{/* Delivery Details */}
+<div className="bg-white p-4 rounded-md shadow-sm">
+  <div className="flex justify-between items-center mb-4">
+    <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
+  </div>
 
-      {/* Delivery Details */}
-      {/* Delivery Details */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-[#0080F7] ">Delivery Details</h3>
-          {/*isDeliveryModified && (
-      <div className="flex gap-2">
-        <button 
-          onClick={handleDeliveryApprovalRequest}
-          className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-        >
-          Send for Approval
-        </button>
-        <button 
-          onClick={handleDeliveryCancel}
-          className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-        >
-          Cancel
-        </button>
+  <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
+    <div>
+      <div className="text-gray-500">Incoterm</div>
+      <div>
+        {isEditing ? (
+          <input
+            type="text"
+              value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
+            onChange={(e) => handleDeliveryInputChange('incoterm', e.target.value)}
+            className={`border rounded p-1 w-full ${deliveryValidationErrors.incoterm ? 'border-red-500' : ''}`}
+            disabled={hasPendingDeliveryApproval()}
+            placeholder="Enter incoterm"
+          />
+        ) : (
+          <div>{getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}</div>
+        )}
+        {deliveryValidationErrors.incoterm && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
+        )}
       </div>
-    )*/}
-        </div>
+    </div>
 
-
-
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">Incoterm</div>
-            <div>
-              <input
-                type="text"
-                value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
-                onChange={(e) => handleDeliveryInputChange('incoterm', e.target.value)}
-                className={`border rounded p-1 w-full ${deliveryValidationErrors.incoterm ? 'border-red-500' : ''}`}
-                disabled={hasPendingDeliveryApproval()}
-                placeholder={getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}
-              />
-              {deliveryValidationErrors.incoterm && (
-                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-gray-500">Ship From</div>
-            <div>
-              <input
-                type="text"
-                value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
-                onChange={(e) => handleDeliveryInputChange('shipFrom', e.target.value)}
-                className={`border rounded p-1 w-full ${deliveryValidationErrors.shipFrom ? 'border-red-500' : ''}`}
-                disabled={hasPendingDeliveryApproval()}
-                placeholder={getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}
-              />
-              {deliveryValidationErrors.shipFrom && (
-                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-gray-500">Ship To</div>
-            <div>
-              <input
-                type="text"
-                value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
-                onChange={(e) => handleDeliveryInputChange('shipTo', e.target.value)}
-                className={`border rounded p-1 w-full ${deliveryValidationErrors.shipTo ? 'border-red-500' : ''}`}
-                disabled={hasPendingDeliveryApproval()}
-                placeholder={getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}
-              />
-              {deliveryValidationErrors.shipTo && (
-                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
-              )}
-            </div>
-          </div>
-        </div>
+    <div>
+      <div className="text-gray-500">Ship From</div>
+      <div>
+        {isEditing ? (
+          <input
+            type="text"
+            value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
+              onChange={(e) => handleDeliveryInputChange('shipFrom', e.target.value)}
+            className={`border rounded p-1 w-full ${deliveryValidationErrors.shipFrom ? 'border-red-500' : ''}`}
+             disabled={hasPendingDeliveryApproval()}
+              placeholder="Enter ship from location"
+          />
+        ) : (
+          <div>{getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}</div>
+        )}
+        {deliveryValidationErrors.shipFrom && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
+        )}
       </div>
+    </div>
+
+    <div>
+      <div className="text-gray-500">Ship To</div>
+      <div>
+        {isEditing ? (
+          <input
+            type="text"
+             value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
+             onChange={(e) => handleDeliveryInputChange('shipTo', e.target.value)}
+            className={`border rounded p-1 w-full ${deliveryValidationErrors.shipTo ? 'border-red-500' : ''}`}
+            disabled={hasPendingDeliveryApproval()}
+            placeholder="Enter ship to location"
+          />
+        ) : (
+          <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
+        )}
+        {deliveryValidationErrors.shipTo && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
+        )}
+      </div>
+    </div>
+  </div>
+
+</div>
+
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-[#0080F7] mb-4">Payment Details</h3>
@@ -4668,68 +4683,68 @@ export default function SubOrderFullDetails() {
       </div>
 
       {/* Activity Feed */}
-    <div className="bg-white rounded-md shadow-sm p-4">
-  {/* Header */}
-  <div className="flex items-center gap-2 mb-4">
-    <img src={Activity} alt="Activity Icon" className="w-5 h-5" />
-    <h2 className="font-medium text-[#252C32] text-lg">Activity</h2>
-  </div>
+      <div className="bg-white rounded-md shadow-sm p-4">
+        {/* Header */}
+        <div className="flex items-center gap-2 mb-4">
+          <img src={Activity} alt="Activity Icon" className="w-5 h-5" />
+          <h2 className="font-medium text-[#252C32] text-lg">Activity</h2>
+        </div>
 
-  {/* Activity List */}
-  <div className="space-y-4 bg-[#FFFFFF]">
-    {activities?.filter(Boolean).map((act) => {
-      const userEmail = act?.user?.email || "Unknown User";
-      let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
-      displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+        {/* Activity List */}
+        <div className="space-y-4 bg-[#FFFFFF]">
+          {activities?.filter(Boolean).map((act) => {
+            const userEmail = act?.user?.email || "Unknown User";
+            let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
+            displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
 
-      return (
-        <div key={act?.id} className="flex items-start justify-between gap-3 relative">
-          <div className="flex items-start gap-3 flex-1">
-            <div className="rounded-full p-2 mt-1 z-10">
-             <img src={Comment}/>
-            </div>
-            <div className="font-medium text-[#6B757E] text-[17px]">
-              <span className="text-[#000000] mr-2">{displayName}:</span>
-              {act?.comment || act?.activityName || "No comment"}
-            </div>
-          </div>
+            return (
+              <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+                <div className="flex items-start gap-3 flex-1">
+                  <div className="rounded-full p-2 mt-1 z-10">
+                    <img src={Comment} />
+                  </div>
+                  <div className="font-medium text-[#6B757E] text-[17px]">
+                    <span className="text-[#000000] mr-2">{displayName}:</span>
+                    {act?.comment || act?.activityName || "No comment"}
+                  </div>
+                </div>
 
-          <div className="text-xs text-gray-500 whitespace-nowrap">
-            {act?.dateTime
-              ? (() => {
-                  const date = new Date(act.dateTime);
-                  const day = String(date.getDate()).padStart(2, "0");
-                  const month = String(date.getMonth() + 1).padStart(2, "0");
-                  const year = date.getFullYear();
-                  return `${day}/${month}/${year}`;
-                })()
-              : "No date"}
+                <div className="text-xs text-gray-500 whitespace-nowrap">
+                  {act?.dateTime
+                    ? (() => {
+                      const date = new Date(act.dateTime);
+                      const day = String(date.getDate()).padStart(2, "0");
+                      const month = String(date.getMonth() + 1).padStart(2, "0");
+                      const year = date.getFullYear();
+                      return `${day}/${month}/${year}`;
+                    })()
+                    : "No date"}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Comment Input */}
+        <div className="mt-6 pt-4  border-gray-200">
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Type your comment..."
+              className="flex-1 border border-gray-300 bg-[#F6F6F6] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+            <button
+              onClick={handleSend}
+              className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              Send
+            </button>
           </div>
         </div>
-      );
-    })}
-  </div>
-
-  {/* Comment Input */}
-  <div className="mt-6 pt-4  border-gray-200">
-   
-    <div className="flex gap-2">
-      <input
-        type="text"
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        placeholder="Type your comment..."
-        className="flex-1 border border-gray-300 bg-[#F6F6F6] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-      />
-      <button
-        onClick={handleSend}
-        className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
-      >
-        Send
-      </button>
-    </div>
-  </div>
-</div>
+      </div>
 
 
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
