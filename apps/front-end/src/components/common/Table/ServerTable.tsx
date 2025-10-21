@@ -202,12 +202,11 @@ export const ServerTable: React.FC<ServerTableProps> = ({
       {/* Pagination */}
       <div className="px-6 py-4 border-t border-gray-200 bg-gray-50">
         <div className="flex flex-col sm:flex-row items-center justify-between space-y-4 sm:space-y-0">
-          {/* Items info */}
           <div className="text-sm text-gray-700">
-            Showing <span className="font-medium">{(page - 1) * pageSize + 1}</span> to{' '}
+            {/* Showing <span className="font-medium">{(page - 1) * pageSize + 1}</span> to{' '}
             <span className="font-medium">{(page - 1) * pageSize + data.length}</span> of{' '}
-            <span className="font-medium">{total}</span> items
-          </div>
+            <span className="font-medium">{total}</span> items */}
+          </div> 
 
           {/* Page controls */}
           <div className="flex items-center space-x-6">

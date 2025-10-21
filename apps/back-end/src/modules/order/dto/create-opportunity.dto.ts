@@ -1,16 +1,21 @@
 // create-opportunity.dto.ts
-import { IsString, IsNumber, IsDateString, IsOptional } from 'class-validator';
+import { IsString, IsNumber, IsDateString, IsOptional, IsNumberString } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class CreateOpportunityDto {
   @IsString()
   opportunity_name: string;
-
-
+  
   @IsString()
   opportunity_id: string;
 
+  @Transform(({ value }) => value !== undefined ? String(value) : undefined)
   @IsString()
-  opportunity_owner_id:string;
+  @IsOptional()
+  opportunity_owner_id?: string;
+
+  @IsString()
+  salesPersonCode: string;
 
   @IsDateString()
   close_date: string;

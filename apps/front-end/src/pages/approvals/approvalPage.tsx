@@ -5,6 +5,7 @@ import PaymentApproval from './payment';
 import LineItemApproval from './LineItemApproval';
 import PriceChangeApproval from './priceChange'; // You'll need to create this similarly
 import EditDeliveryItems from './editDelivery';
+import EditMainOrder from './EditMainOrder';
 
 const ApprovalPage: React.FC = () => {
   const { id, type } = useParams<{ id: string; type: string }>();
@@ -17,11 +18,14 @@ const ApprovalPage: React.FC = () => {
       case 'payment':
         return <PaymentApproval approvalId={id || ''} orderId={''} customer={''} orderAmount={''} paymentRefNo={''} paymentDate={''} paymentMethod={''} lcNumber={''} lcAmount={''} bgNumber={''} bgAmount={''} validFrom={''} validTo={''} />;
       case 'line-item':
+        case 'line-item-update':
         return <LineItemApproval approvalId={id || ''} orderId={''} customer={''} orderDate={''} totalValue={''} crdd={''} salesPerson={''} requestedBy={''} quantity={''} customerName={''} productCode={''} productName={''} oldQuantity={''} newQuantity={''} lcNumber={''} lcAmount={''} lcDate={''} lcExpiryDate={''} />;
       case 'price-change':
         return <PriceChangeApproval approvalId={id || ''} />;
        case 'delivery-change':
         return <EditDeliveryItems  />;
+         case 'mainOrder':
+        return <EditMainOrder/>;
       default:
         return <div>Unknown approval type</div>;
     }

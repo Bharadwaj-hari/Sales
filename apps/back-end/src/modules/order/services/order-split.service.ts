@@ -44,7 +44,9 @@ export class OrderSplitService {
          accountInfo,
        salesPerson,
       requestedDeliveryDate: additionalDetails?.requestedDeliveryDate,
+      incotermsClassification: additionalDetails?.incotermsClassification,
       originalOrder,
+      
     });
 
     

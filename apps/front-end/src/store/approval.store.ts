@@ -15,6 +15,7 @@ interface ApprovalState {
   fetchApprovalById: (id: string) => Promise<void>;
   fetchPrices: (orderId: string) => Promise<void>;  
   updateStatus: (id: number, status: "APPROVED" | "REJECTED",extraPayload?:any, orderId?:any) => Promise<void>;
+  updateLineItem: (soNumber: string, salesOrderItem: string, newQuantity: number, orderSplitId: string, materialCode?: string, reason?: string,approvalId?:number) => Promise<any>;
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
 }
@@ -97,6 +98,34 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
         };
         break;
 
+      case "MAIN_ORDER":
+         payloadToSend = {
+          incoterm: extraPayload?.incoterm,
+          shipTo: extraPayload?.shipTo,
+          shipFrom: extraPayload?.shipFrom,
+          paymentTerm: extraPayload?.paymentTerm,
+          billedTo: extraPayload?.billedTo,
+          totalOrder: extraPayload?.totalOrder,
+          materialCode: extraPayload?.materialCode,
+          materialDescription: extraPayload?.materialDescription,
+          wattPeak: extraPayload?.wattPeak,
+          pricePerWP: extraPayload?.pricePerWP,
+          lineItemTotalValue: extraPayload?.lineItemTotalValue,
+          oldQuantity: extraPayload?.oldQuantity,
+          newQuantity: extraPayload?.newQuantity,
+          masterOrderQuantity: extraPayload?.masterOrderQuantity,
+          customer: extraPayload?.customer,
+          orderDate: extraPayload?.orderDate,
+          totalValue: extraPayload?.totalValue,
+          masterTotalValue: extraPayload?.masterTotalValue,
+          crdd: extraPayload?.crdd,
+          salesPerson: extraPayload?.salesPerson,
+          opportunityId: extraPayload?.opportunityId,
+          orderId: extraPayload?.orderId,
+          orderSplitId: extraPayload?.orderSplitId
+        };
+        break;
+
       default:
         payloadToSend = extraPayload; // fallback
     }
@@ -128,9 +157,6 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
     set({ loading: false });
   }
 },
-
-
-
 
   fetchApprovalById: async (id: number) => {
     set({ loading: true });
@@ -167,6 +193,71 @@ export const useApprovalStore = create<ApprovalState>((set,get) => ({
   } catch (error) {
     console.error("Error fetching prices:", error);
     toast.error("Failed to fetch prices");
+  } finally {
+    set({ loading: false });
+  }
+},
+
+// src/store/approvalStore.ts (enhanced updateLineItem function)
+updateLineItem: async (
+  soNumber: string,
+  salesOrderItem: string,
+  newQuantity: number,
+  orderSplitId: string,
+  materialCode?: string,
+  reason?: string,
+  approvalId?:number
+) => {
+  set({ loading: true });
+  try {
+    const res = await approvalService.updateLineItemQuantity(
+      soNumber,
+      salesOrderItem,
+      
+       {
+    newQuantity: newQuantity.toString(), // SAP expects a string
+    orderSplitId,
+    approvalId,
+  }
+    
+    );
+    
+
+    // after SAP update, also send approval request
+    const { selectedApproval } = get();
+    const approvalPayload = {
+      orderSplitId,
+      requestType: "LINE_ITEM",
+      requestedBy: selectedApproval?.requestedBy || "system",
+      status: "PENDING",
+      customer: selectedApproval?.customer || "",
+      orderAmount: selectedApproval?.orderAmount || "",
+      orderId: soNumber,
+      details: {
+        salesOrderItem,
+        newQuantity,
+        materialCode,
+        reason: reason || "Quantity update",
+        changedProducts: [
+          {
+            materialCode,
+            salesOrderItem,
+            oldQuantity: selectedApproval?.details?.changedProducts?.[0]?.oldQuantity || newQuantity,
+            newQuantity,
+            reason: reason || "Quantity update"
+          }
+        ]
+      },
+    };
+    console.log('update approvalPayload',approvalPayload);
+    
+    await approvalService.sendApprovalRequest(approvalPayload);
+    toast.success("Line item updated and approval created");
+    return res;
+  } catch (err) {
+    console.error("❌ Failed to update line item:", err);
+    toast.error("Failed to update line item");
+    throw err;
   } finally {
     set({ loading: false });
   }

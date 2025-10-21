@@ -20,6 +20,9 @@ import { RbacService } from './auth/access/rabc.service';
 import { OrderModule } from './modules/order/order.module';
 import { ActivityModule } from './modules/activity.module';
 import { CustomersModule } from './modules/customer/customer.module';
+import { RolesGuard } from './auth/role.guard';
+import { ActionsModule } from '../src/modules/action.module';
+import { EmailConfigModule } from './modules/emailconfig.module';
 
 @Module({
   imports: [
@@ -31,6 +34,9 @@ import { CustomersModule } from './modules/customer/customer.module';
     DocumentsModule,
     ActivityModule,
   
+     ActivityModule,
+     ActionsModule,
+     EmailConfigModule,
     // ConfigurationModule,
     // SeedModule,
     /* 
@@ -75,7 +81,7 @@ import { CustomersModule } from './modules/customer/customer.module';
     },
     {
       provide: APP_GUARD,
-      useClass: RoleGuard,  // Register the Role Guard globally
+      useClass: RolesGuard,  // Register the Role Guard globally
     },
   ],
 })

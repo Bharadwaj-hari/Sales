@@ -13,6 +13,9 @@ import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
 import { approvalService } from "Service/approval.service";
 import { useActivityStore } from "../store/activity.store";
+import Activity from "../../src/assets/Activity.png"
+import Comment from "../../src/assets/Comment.png"
+import _ from "lodash";
 
 interface Product {
   code: string;
@@ -21,6 +24,7 @@ interface Product {
   quantity: number;
   pricePerWp: number;
   totalValue: number;
+  materialDescription: string;
 }
 
 interface OrderData {
@@ -47,11 +51,16 @@ interface OrderData {
   };
 }
 
-function transformOrder(master: any): OrderData {
+function transformOrder(master: any,prices: any[] = []): OrderData {
   const products = master.lineItems.map((item: any) => {
     const productCode = item?.material_code || "N/A";
     const productName = master.quote_name || "N/A";
-    const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
+     const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
+        console.log('prices', matchedPrice);
+    //const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
+    const wattPeak =  matchedPrice?.wattPeak;
+     const materialDescription = matchedPrice?.description || "N/A";
+    console.log('wattPeak',wattPeak);
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
     const totalValue = quantity * pricePerWp;
@@ -62,7 +71,8 @@ function transformOrder(master: any): OrderData {
       wattPeak: wattPeak,
       quantity: quantity,
       pricePerWp: pricePerWp,
-      totalValue: totalValue
+      totalValue: totalValue,
+      materialDescription: materialDescription
     };
   });
 //
@@ -116,7 +126,7 @@ export default function OrderDetailsCard() {
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const [totalValueChanged, setTotalValueChanged] = useState(false);
   const [approvalRequests, setApprovalRequests] = useState<any[]>([]);
-  const { approvals, loading, fetchApprovals } = useApprovalStore();
+  const { approvals, loading, fetchApprovals,fetchPrices,prices } = useApprovalStore();
     const { activities, fetchActivities, addActivity } = useActivityStore();
     const [processedSuborders, setProcessedSuborders] = useState<Set<string>>(new Set());
     const lastProcessedCount = useRef(0);
@@ -130,6 +140,11 @@ export default function OrderDetailsCard() {
     fetchActivities(orderData.opportunity.opportunity_id);
   }
 }, [orderData?.opportunity?.opportunity_id, fetchActivities]);
+
+  useEffect(() => {
+    fetchPrices();
+  }, [fetchPrices]);
+
 
   
 
@@ -168,7 +183,7 @@ export default function OrderDetailsCard() {
 
  
 
-   const addActivityComment = async (activityName: string, comment: string,soNumber: string) => {
+   const addActivityComment = async (activityName: string, comment: string,soNumber: string,splitOrderId?: string) => {
        if (!orderData?.opportunity?.opportunity_id || !user?.id) return;
         const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
     try {
@@ -178,6 +193,15 @@ export default function OrderDetailsCard() {
          comment: `SO Number: ${soNumber} created` ,
         relationId: orderData.opportunity.opportunity_id,
       });
+
+         if (splitOrderId) {
+      await addActivity({
+        activityUserId: user.id,
+        activityName,
+        comment: `SO Number: ${soNumber} created`,
+        relationId: splitOrderId, // This will make it appear in suborder details
+      });
+    }
       fetchActivities(orderData.opportunity.opportunity_id);
     } catch (err) {
       console.error("Failed to add activity comment:", err);
@@ -196,34 +220,12 @@ const latestApproval = paymentApprovals[0]; // Most recent
 
   useEffect(() => {
     if (orderData) {
-      const output = transformOrder(orderData);
+      const output = transformOrder(orderData,prices);
       console.log('output',orderData);
       setOrderDataTransformed(output);
       setEditData(output);
     }
   }, [orderData]);
-
-  // Track newly added split orders and log activity
-/*useEffect(() => {
-  if (!orderData?.splitOrders?.length) return;
-
-  const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
-  if (!latestSubOrder?.soNumber) return;
-
-  if (!processedSuborders.has(latestSubOrder.soNumber)) {
-    // mark it processed before adding
-    setProcessedSuborders((prev) => new Set(prev).add(latestSubOrder.soNumber));
-
-   /* addActivity({
-      activityUserId: user.id,
-      activityName: "SO Created",
-      comment: `SO Number: ${latestSubOrder.soNumber}`,
-      relationId: orderData.opportunity.opportunity_id,
-    })
-      .then(() => fetchActivities(orderData.opportunity.opportunity_id))
-      .catch((err) => console.error("Failed to add SO activity:", err));
-  }
-}, [orderData, processedSuborders, user?.id, fetchActivities]);*/
 
 
   useEffect(() => {
@@ -250,49 +252,111 @@ const latestApproval = paymentApprovals[0]; // Most recent
     setIsEditing(true);
   };
 
-  const handleSave = async () => {
-    if (editData) {
-      if (lineItemChanged && totalValueChanged) {
-        toast.warn("⚠️ Only one type of request (Line Item OR Price Change) can be sent at a time.");
-        return;
-      }
+/*const handleSave = async () => {
+  if (editData) {
+    setOrderDataTransformed(editData);
+    setIsEditing(false);
 
-      setOrderDataTransformed(editData);
-      setIsEditing(false);
+    let requestType: string | null = null;
 
-      let requestType: string | null = null;
+    if (totalValueChanged) requestType = "PRICE CHANGE";
+    if (lineItemChanged) requestType = "LINE ITEM";
 
-      if (totalValueChanged) {
-        requestType = "PRICE CHANGE";
-      }
-      if (lineItemChanged) {
-        requestType = "LINE ITEM";
-      }
-
-      if (requestType) {
-        try {
-          await sendApprovalRequest({
-            opportunityId: orderData.opportunity.opportunity_id, 
-            requestType,
-            requestedBy: user.id,
-            status: "Pending",
-            customer: editData.order.customer,
-            orderAmount: editData.order.totalValue.toString(),
-            orderId: editData.order.id,
-            details: editData,
-          });
-          toast.success(`${requestType} approval request sent successfully!`);
-        } catch (error: any) {
-          toast.error(error.response?.data?.message || "Failed to send approval request");
-        }
-      }
-
-      setLineItemChanged(false);
-      setTotalValueChanged(false);
-      setOriginalTotal(null);
-      toast.success("Changes saved successfully!");
+    // ✅ Always create MAIN ORDER approval when saving
+    try {
+      await sendApprovalRequest({
+        opportunityId: orderData.opportunity.opportunity_id, 
+        requestType: requestType || "MAIN ORDER",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: editData.order.customer,
+        orderAmount: editData.order.totalValue.toString(),
+        orderId: editData.order.id,
+        details: editData,
+      });
+console.log('Sending approval request with type:', requestType || "MAIN ORDER");
+      toast.success(`${requestType || "MAIN ORDER"} approval request created!`);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
     }
-  };
+
+    setLineItemChanged(false);
+    setTotalValueChanged(false);
+    setOriginalTotal(null);
+  }
+};*/
+
+console.log('orderData',orderData);
+
+const hasChanges = () => {
+  if (!editData || !orderDataTransformed) return false;
+
+  // Check tracked flags
+  if (lineItemChanged || totalValueChanged) return true;
+
+  // Deep compare original vs edited
+  return !_.isEqual(editData, orderDataTransformed);
+};
+
+
+
+const handleSave = async () => {
+  if (!editData) return;
+
+  // ✅ Check if any changes exist
+  if (!hasChanges()) {
+    toast.warning("No changes detected. Approval not created.");
+    setIsEditing(false);
+    return;
+  }
+
+  // Update local state
+  setOrderDataTransformed(editData);
+  setIsEditing(false);
+
+  try {
+    const mainLineItem = orderData?.lineItems?.[0] || {};
+
+    const extraDetails = {
+      opportunity_owner: orderData?.opportunity?.opportunity_owner || null,
+      requested_delivery_date: orderData?.requested_delivery_date || null,
+      quantity: mainLineItem?.quantity || null,
+      total_price: orderData?.total_price || null,
+      ship_from: editData?.delivery.shipFrom || null,
+      quote_Id: orderData?.quote_Id || null,
+      bill_to_zip: orderData?.opportunity?.bill_to_zip || null,
+      material_code: mainLineItem?.material_code || null,
+      sales_price_per_wp: mainLineItem?.sales_price_per_wp || null,
+      incoterms: editData?.delivery.incoterm || null,
+      shipTo: editData?.delivery.shipTo || "",
+    };
+
+    await sendApprovalRequest({
+      opportunityId: orderData.opportunity.opportunity_id,
+      requestType: "MAIN ORDER", // ✅ Always MAIN ORDER for any change
+      requestedBy: user.id,
+      status: "Pending",
+      customer: editData.order.customer,
+      orderAmount: editData.order.totalValue.toString(),
+      orderId: editData.order.id,
+      details: {
+        editedOrder: editData,
+        ...extraDetails,
+      },
+    });
+
+    toast.success("MAIN ORDER approval request created!");
+  } catch (error: any) {
+    toast.error(error.response?.data?.message || "Failed to send approval request");
+  }
+
+  // Reset flags
+  setLineItemChanged(false);
+  setTotalValueChanged(false);
+  setOriginalTotal(null);
+};
+
+
 
   const handleCancel = () => {
     setEditData(orderDataTransformed);
@@ -324,36 +388,6 @@ const latestApproval = paymentApprovals[0]; // Most recent
 
    
 
-
-  
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files?.length || !user?.id) return;
-    const file = e.target.files[0];
-
-    const opportunityId = orderData?.opportunity?.opportunity_id;
-    if (!opportunityId) {
-      toast.error("Missing opportunity information");
-      return;
-    }
-
-    try {
-      await uploadFile(file, opportunityId, user.id);
-      setShowExtractedData(true);
-      toast.success("File uploaded successfully!");
-    } catch (error) {
-      toast.error("Failed to upload file");
-      console.error("Upload error:", error);
-    }
-  };
-
-  const handleExtractedChange = (field: string, value: string) => {
-    setEditExtractedData((prev: any) => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
-
 const handleExtractedSave = async () => {
   if (!editExtractedData) {
     toast.error("No extracted data to save");
@@ -382,54 +416,6 @@ const handleExtractedSave = async () => {
   } catch (error) {
     toast.error("Failed to save extracted data");
     console.error("Save error:", error);
-  }
-};
-
-
-
-
-  const handleExtractedCancel = () => {
-    setEditExtractedData(extractedData);
-    setIsEditingExtracted(false);
-    toast.info("Extracted data changes discarded");
-  };
-
- const handleSendRequestForApproval = async () => {
-  if (isEditingExtracted) {
-    await handleExtractedSave();
-  }
-
-  if (!id || !user?.id || !orderDataTransformed) {
-    toast.error("Missing order or user information");
-    return;
-  }
-
-  const details = {
-    order: editData?.order,
-    delivery: editData?.delivery,
-    payment: editData?.payment,
-    extractedData: editExtractedData || extractedData || {},
-  };
-
-  try {
-    await sendApprovalRequest({
-      opportunityId: orderData.opportunity.opportunity_id, 
-      requestType: "PAYMENT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: orderDataTransformed.order.customer,
-      orderAmount: orderDataTransformed.order.totalValue.toString(),
-      orderId: orderDataTransformed.order.id,
-      details,
-    });
-
-    // ✅ Refetch approvals immediately after sending
-    await fetchApprovals();
-    
-    setApprovalRequested(true);
-    toast.success("Approval request sent successfully!");
-  } catch (error: any) {
-    toast.error(error.response?.data?.message || "Failed to send approval request");
   }
 };
 
@@ -594,12 +580,14 @@ const handleExtractedSave = async () => {
               </>
             ) : (
               <>
+                {/*
                 <button 
                   onClick={handleEdit}
                   className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
                 >
                   Edit
                 </button>
+                 */}
                 <button className="px-4 py-2 text-sm font-medium text-white bg-[#1177FF] rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
                   + Split order
                 </button>
@@ -615,7 +603,7 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Customer</p>
-            <p className="text-sm text-[#3D404A]">{orderData.opportunity.opportunity_name}</p>
+            <p className="text-sm text-[#3D404A]">{orderData.opportunity.account.account_name}({(orderData.opportunity.account.sap_id)})</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
@@ -623,7 +611,8 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            {isEditing ? (
+             <p className="text-sm text-gray-600">₹{orderData.total_price}</p>
+            {/*isEditing ? (
               <input
                 type="text"
                 value={editData?.order.totalValue || 0}
@@ -633,7 +622,7 @@ const handleExtractedSave = async () => {
               />
             ) : (
               <p className="text-sm text-gray-600">₹{orderData.total_price}</p>
-            )}
+            )*/}
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">CRDD</p>
@@ -644,7 +633,7 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
-            <p className="text-sm text-gray-600">{orderData.opportunity.opportunity_owner}</p>
+            <p className="text-sm text-gray-600">{orderData.opportunity.opportunity_owner}({orderData.opportunity.salesPersonCode})</p>
           </div>
         </div>
       </div>
@@ -684,12 +673,12 @@ const handleExtractedSave = async () => {
               {isEditing ? (
                 <input
                   type="text"
-                  value={product.name}
+                  value={product.materialDescription}
                   onChange={(e) => handleInputChange('order', `products.${index}.name`, e.target.value)}
                   className="border rounded p-1 w-full"
                 />
               ) : (
-                <p className="text-sm text-[#3D404A]">{product.name}</p>
+                <p className="text-sm text-[#3D404A]">{product.materialDescription}</p>
               )}
             </div>
             <div className="pl-4 pr-6">
@@ -705,7 +694,7 @@ const handleExtractedSave = async () => {
                 <p className="text-sm text-gray-600">{product.wattPeak}</p>
               )}
             </div>
-            <div className="pl-4 pr-6">
+            {/*<div className="pl-4 pr-6">
               <p className="text-sm text-gray-600">Quantity</p>
               {isEditing ? (
                 <input
@@ -717,7 +706,7 @@ const handleExtractedSave = async () => {
               ) : (
                 <p className="text-sm text-gray-600">{product.quantity}</p>
               )}
-            </div>
+            </div>*/}
             <div className="pl-4 pr-6">
               <p className="text-sm text-gray-600">Sales per price wp</p>
               {isEditing ? (
@@ -731,7 +720,8 @@ const handleExtractedSave = async () => {
                 <p className="text-sm text-gray-600">{product.pricePerWp}</p>
               )}
             </div>
-            <div className="pl-4 pr-6">
+            {/*
+                        <div className="pl-4 pr-6">
               <p className="text-sm text-gray-600">Total Value</p>
               <p className="text-sm text-gray-600">₹{product.totalValue.toLocaleString("en-IN")}</p>
               {isEditing && (
@@ -743,12 +733,19 @@ const handleExtractedSave = async () => {
                 </button>
               )}
             </div>
+             */}
+
           </div>
         ))}
       </div>
 
       {orderData.splitOrders.length > 0 && 
-        <SubOrdersDashboard subOrders={orderData.splitOrders}></SubOrdersDashboard>
+        <SubOrdersDashboard 
+  subOrders={orderData?.splitOrders || []} 
+  masterStatus={orderData?.status}
+  approvals={orderData?.approvals}
+/>
+
       }
 
       {/* Delivery Details */}
@@ -814,7 +811,7 @@ const handleExtractedSave = async () => {
                 className="border rounded p-1 w-full"
               />
             ) : (
-              <p className="text-sm text-[#3D404A]">{orderData.payment_term_cost}</p>
+              <p className="text-sm text-[#3D404A]">{orderData.payment_term}</p>
             )}
           </div>
           <div className="pl-4 pr-6">
@@ -846,57 +843,69 @@ const handleExtractedSave = async () => {
        
       </div>
 
-        <div className="bg-white rounded-md shadow-sm p-4">
-        <h2 className="font-medium text-[#0080F7]">
-          Activity
-        </h2>
-
-        <div className="space-y-4 bg-[#FFFFFF]">
-          {activities?.filter(Boolean).map((act) => {
-            const userEmail = act?.user?.email || "Unknown User";
-            let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
-            displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
-            return (
-              <div key={act?.id} className="flex items-start justify-between gap-3 relative">
-                <div className="flex items-start gap-3 flex-1">
-                  <div className="bg-blue-100 rounded-full p-2 mt-1 z-10">
-                    <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                  </div>
-                  <div className="font-medium text-[#868686]" >
-                    <span className="text-sm text-gray-600">{displayName}:</span>
-                    {act?.comment || act?.activityName  || "No comment"}
-                  </div>
-                </div>
-                <div className="text-xs text-gray-500 whitespace-nowrap">
-                  {act?.dateTime ? new Date(act.dateTime).toLocaleString() : "No date"}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-         <div className="mt-6 pt-4 border-t border-gray-200">
-          <div className="text-sm font-medium text-gray-700 mb-2">Write a comment</div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Type your comment..."
-              className="flex-1 border border-gray-300 bg-[#FFFFFF] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            <button onClick={handleSend} className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors">
-              Send
-            </button>
-          </div>
-        </div>
-
-
-        {/* Totals */}
-       
-      </div>
+       <div className="bg-white rounded-md shadow-sm p-4">
+     {/* Header */}
+     <div className="flex items-center gap-2 mb-4">
+       <img src={Activity} alt="Activity Icon" className="w-5 h-5" />
+       <h2 className="font-medium text-[#252C32] text-lg">Activity</h2>
+     </div>
+   
+     {/* Activity List */}
+     <div className="space-y-4 bg-[#FFFFFF]">
+       {activities?.filter(Boolean).map((act) => {
+         const userEmail = act?.user?.email || "Unknown User";
+         let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
+         displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+   
+         return (
+           <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+             <div className="flex items-start gap-3 flex-1">
+               <div className="rounded-full p-2 mt-1 z-10">
+                <img src={Comment}/>
+               </div>
+               <div className="font-medium text-[#6B757E] text-[17px]">
+                 <span className="text-[#000000] mr-2">{displayName}:</span>
+                 {act?.comment || act?.activityName || "No comment"}
+               </div>
+             </div>
+   
+             <div className="text-xs text-gray-500 whitespace-nowrap">
+               {act?.dateTime
+                 ? (() => {
+                     const date = new Date(act.dateTime);
+                     const day = String(date.getDate()).padStart(2, "0");
+                     const month = String(date.getMonth() + 1).padStart(2, "0");
+                     const year = date.getFullYear();
+                     return `${day}/${month}/${year}`;
+                   })()
+                 : "No date"}
+             </div>
+           </div>
+         );
+       })}
+     </div>
+   
+     {/* Comment Input */}
+     <div className="mt-6 pt-4  border-gray-200">
+      
+       <div className="flex gap-2">
+         <input
+           type="text"
+           value={comment}
+           onChange={(e) => setComment(e.target.value)}
+           placeholder="Type your comment..."
+           className="flex-1 border border-gray-300 bg-[#F6F6F6] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+         />
+         <button
+           onClick={handleSend}
+           className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+         >
+           Send
+         </button>
+       </div>
+     </div>
+   </div>
+   
 
       {/*<div className="flex justify-between py-1">
         <ActivityTimeline items={items} newestAtBottom className="bg-white p-4"/>
@@ -936,12 +945,13 @@ const handleExtractedSave = async () => {
           onClose={() => setShowModal(false)}
           accountInfo={account}
           isOpen={showModal}
-            onSuborderCreated={(soNumber: string) => {
+            onSuborderCreated={(soNumber: string, splitOrderId: string) => {
           addActivityComment(
             "Suborder Created",
            // `Suborder Sales Order ${suborderId} has been created.`
            "Suborder Sales Order",
-      soNumber
+      soNumber,
+      splitOrderId
           );
           setShowModal(false);
         }}

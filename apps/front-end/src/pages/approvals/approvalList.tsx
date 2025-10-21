@@ -33,25 +33,44 @@ const ApprovalsTable: React.FC = () => {
     }
   };
 
-  const handleRowClick = (row: any) => {
-    let typeRoute = 'payment';
-    if(row.requestType?.toLowerCase().includes('delivery_edit')){
-      typeRoute = 'delivery-change';
-    }else
-    if (row.requestType?.toLowerCase().includes('line item') || 
-        row.requestType?.toLowerCase().includes('edit')) {
-      typeRoute = 'line-item';
-      } else if (row.requestType?.toLowerCase().includes('price') || 
-              row.requestType?.toLowerCase().includes('change')) {
-      typeRoute = 'price-change';
-    }
-    else if(row.requestType?.toLowerCase().includes('exception')){
-      typeRoute = 'exception';
-    } 
+const handleRowClick = (row: any) => {
+  let typeRoute = 'payment';
 
-    
-    navigate(`/approvals/${typeRoute}/${row.id}`);
-  };
+  if (row.requestType?.toLowerCase().includes('delivery_edit')) {
+    typeRoute = 'delivery-change';
+
+  } else if (row.requestType?.toLowerCase().includes('line item update')) {
+    typeRoute = 'line-item-update';   // 👈 check this first
+
+  } else if (row.requestType?.toLowerCase().includes('line item') || 
+             row.requestType?.toLowerCase().includes('edit')) {
+    typeRoute = 'line-item';
+
+  } else if (row.requestType?.toLowerCase().includes('price') || 
+             row.requestType?.toLowerCase().includes('change')) {
+    typeRoute = 'price-change';
+
+  }
+   else if (row.requestType?.toLowerCase().includes('exception')) {
+    typeRoute = 'exception';
+  } 
+ else if (row.requestType?.toLowerCase().includes('main order') || 
+         row.requestType?.toLowerCase().includes('mainorder')) {
+  typeRoute = 'main-order';
+}
+
+
+  const path = `/approvals/${typeRoute}/${row.id}`;
+
+   console.log("Redirecting approval:", {
+    requestType: row.requestType,
+    typeRoute,
+    path
+  });
+
+
+  navigate(`/approvals/${typeRoute}/${row.id}`);
+};
 
   const columns = [
    /* {
@@ -153,7 +172,7 @@ const ApprovalsTable: React.FC = () => {
   }
 
   return (
-    <div className="p-6 bg-[#E3E3E3] rounded-lg shadow-md">
+    <div className="p-6 ">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold text-gray-800">Approvals</h2>
         

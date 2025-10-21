@@ -30,7 +30,6 @@ interface LineItemApprovalProps {
 const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
   orderId = "ORD-502",
   requestedBy = "Mukesh M",
-  quantity = "50",
   customerName = "Green Energy Pvt Ltd",
   productCode = "97756989",
   productName = "Hypersol",
@@ -58,6 +57,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
   const [newQuantity,setNewQuantity]= useState('');
   const [pricePerWP,setPricePerWP]=useState('');
   const [lineItemTotalValue,setlineItemTotalValue]=useState('');
+  const [quantity,setQuantity]= useState('');
   const [crdd,setCrdd] = useState('');
   console.log('approvalId' ,approvalId);
    const user = useAuthStore((state) => state.user);
@@ -69,6 +69,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
     const [isRejecting, setIsRejecting] = useState(false);
     const [approved, setApproved] = useState(false);
     const [rejected, setRejected] = useState(false);
+     const [masterOrderTotalvalue, setMasterOrderTotalvalue]=useState('');
 
       const addActivityComment = async (activityName: string, comment: string) => {
     try {
@@ -125,7 +126,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
     // ✅ Add activity log for line item approval
     await addActivityComment(
       "Price Change Approved",
-      `Price Change Approval ${approvalId} approved for sales order ${selectedApproval.orderId}`
+      `Price Change Approval ${approvalId} approved for  Sub-order ${selectedApproval.orderId}`
     );
 
     setStatus("Approved");
@@ -148,7 +149,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
       // ✅ Add activity log for line item rejection
       await addActivityComment(
         "Price Change Rejected",
-        `Price Change Approval ${approvalId} rejected for sales order ${selectedApproval.orderId}`
+        `Price Change Approval ${approvalId} rejected for Sub-order ${selectedApproval.orderId}`
       );
 
       setStatus("Rejected");
@@ -183,8 +184,10 @@ function formatDate(dateString?: string) {
         setSonumber(selectedApproval.orderId || '');
         setCustomer(selectedApproval.customer || '');
         setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
+         setQuantity(selectedApproval?.details.quantity || '');
         setTotalValue(selectedApproval.details.totalValue || '');
-        setMasterOrderQuantity(selectedApproval.details.quantity || '')
+        setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '');
+         setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
         setExpectedDeliveryDate(selectedApproval.requestedDate);
         setOpportunityId(selectedApproval?.details.opportunityId || '');
          setSalesPerson(selectedApproval.salesPerson || '');
@@ -197,6 +200,7 @@ function formatDate(dateString?: string) {
            setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0]?.totalValue|| '');
         setCrdd(formatDate(selectedApproval?.details?.crdd || ''));
         console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
+          setStatus(selectedApproval?.status);
           
         }
   }, [selectedApproval]);
@@ -270,7 +274,7 @@ function formatDate(dateString?: string) {
           </div>
            <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
-            <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
+            <p className="text-sm text-gray-600">{quantity}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Expected Delivery date</p>
@@ -313,11 +317,11 @@ function formatDate(dateString?: string) {
           </div>*/} 
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{totalValue}</p>
+            <p className="text-sm text-gray-600">{masterOrderTotalvalue}</p>
           </div>
            <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
-            <p className="text-sm text-gray-600">{quantity}</p>
+            <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">CRDD</p>
@@ -353,13 +357,13 @@ function formatDate(dateString?: string) {
         <tr key={index}>
           <td className="py-2 px-3 text-center">{product.materialCode}</td>
           <td className="py-2 px-3 text-center">{product.materialDescription}</td>
-          <td className="py-2 px-3 text-center">{product.oldQuantity}</td>
+          <td className="py-2 px-3 text-center">{product.newQuantity}</td>
           <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
           <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
-          <td className="py-2 px-3 text-center">₹{product.oldQuantity * product.oldPricePerWp}</td>
-          <td className="py-2 px-3 text-center">₹{product.oldQuantity * product.pricePerWp}</td>
+          <td className="py-2 px-3 text-center">₹{product.newQuantity * product.oldPricePerWp}</td>
+          <td className="py-2 px-3 text-center">₹{product.newQuantity * product.pricePerWp}</td>
           <td className="py-2 px-3 text-center font-semibold">
-  ₹{Math.abs((product.oldQuantity * product.pricePerWp) - (product.oldQuantity * product.oldPricePerWp))}
+  ₹{Math.abs((product.newQuantity * product.pricePerWp) - (product.newQuantity * product.oldPricePerWp))}
 </td>
 
           <td className="py-2 px-3 text-center">{product.reason || "—"}</td>

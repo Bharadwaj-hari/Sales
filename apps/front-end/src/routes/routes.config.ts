@@ -47,6 +47,10 @@ export const privateRoutes: RouteConfig[] = [
     path: "/Users",
     component: lazy(() => import("../pages/userManagement")),
   },
+   {
+    path: "/Emails",
+    component: lazy(() => import("../pages/Emailconfiguration")),
+  },
   {
     path: "/Approvals",
     component: lazy(() => import("../pages/approvals/approvalList")),
@@ -56,10 +60,19 @@ export const privateRoutes: RouteConfig[] = [
     path: "/approvals/payment/:id",
     component: lazy(() => import("../pages/approvals/payment")),
   },
+   {
+    path: "/approvals/main-order/:id",
+    component: lazy(() => import("../pages/approvals/EditMainOrder")),
+  },
   {
     path: "/approvals/line-item/:id",
     component: lazy(() => import("../pages/approvals/LineItemApproval")),
   },
+  {
+  path: "/approvals/line-item-update/:id",
+  component: lazy(() => import("../pages/approvals/LineItemApproval")),
+},
+
   {
     path: "/approvals/price-change/:id",
     component: lazy(() => import("../pages/approvals/priceChange")),

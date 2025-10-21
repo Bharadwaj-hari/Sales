@@ -16,16 +16,37 @@ import { JwtService } from '@nestjs/jwt';
 import { Response } from 'express';
 import { UserService } from 'src/modules/user/user.service';
 import { ConfigService } from '@nestjs/config';
+import * as fs from 'fs';
+import { plainToClass } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { AccessConfigDto } from './access.dto';
+import * as path from 'path';
 
 @Public()
 @Controller('auth')
 export class AuthController {
+  accessConfig: AccessConfigDto;
+  private  jsonData;
+   private rawData;
   constructor(
+
     private authService: AuthService,
     private readonly jwtService: JwtService,
      private readonly userService: UserService,
      private readonly configService: ConfigService,
-  ) {}
+
+  ) { const filePath = path.resolve(process.cwd(), 'role.config.json');
+      this.rawData = fs.readFileSync(filePath, 'utf-8');
+      this.jsonData = JSON.parse(this.rawData);
+  
+ 
+    // Validate JSON against DTO
+    const validatedConfig = plainToClass(AccessConfigDto, { config: this.jsonData });
+    const errors = validateSync(validatedConfig);
+    if (errors.length > 0) {
+      throw new Error(`Invalid access configuration: ${JSON.stringify(errors)}`);
+    }
+    this.accessConfig = validatedConfig;}
 
   // ---------------- OTP login ----------------
   @Post('login/otp')
@@ -38,7 +59,7 @@ export class AuthController {
   @Post('otp')
   async sendOtp(@Body() otpDto: otpDto) {
     const { email } = otpDto;
-    return await this.authService.sendOtpForLoginDistributor(email);
+    return await this.authService.sendOtp(email);
   }
 
   @Post('refresh')
@@ -59,8 +80,8 @@ export class AuthController {
   async callback(@Req() req, @Res() res: Response) {
     try {
       let user = req.user;
-     
-      
+
+
       // if (!user || !user.email) {
       //   return res.redirect('http://localhost:4200/login?error=oauth_failed');
       // }
@@ -72,26 +93,31 @@ export class AuthController {
        let data=await this.userService.findUserByEmail(user.user.email);
        console.log("db",data)
        if(data==null){
-        res.redirect(
-         process.env.FRONT_END_URL + `?`+`user=${null}&`   
+        return res.redirect(302,
+         process.env.FRONT_END_URL + `?`+`user=${null}&`
            );
-           return ;
+
        }
+
       // Redirect to frontend with tokens
-      
 
-      const userData = encodeURIComponent(JSON.stringify(data));
+    let access=this.jsonData.filter((v)=>v.role==data.role)[0]
 
-      
-      res.redirect(
+
+    
+      const userData = encodeURIComponent(JSON.stringify({...data,access}));
+      console.log('userData',userData);
+
+
+      return res.redirect(302,
          process.env.FRONT_END_URL + `?`+`user=${userData}&` +
           `access_token=${encodeURIComponent(result.access_token)}&` +
           `refresh_token=${encodeURIComponent(result.refresh_token)}`,
       );
-      return ;
+
     } catch (error) {
       // console.error('OAuth callback error:', error);
-      res.redirect(process.env.FRONT_END_URL+'?error=oauth_failed');
+      return res.redirect(process.env.FRONT_END_URL+'?error=oauth_failed');
     }
   }
 

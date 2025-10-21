@@ -15,6 +15,12 @@ export class QuoteLineItem {
   @Column({nullable:true})
   material_code:string;
 
+  @Column({nullable:true})
+  material_description:string;
+
+  @Column({nullable:true})
+  wattPeak:string;
+
 //   @ManyToOne(() => Product, product => product.lineItems)
 //   product: Product;
 

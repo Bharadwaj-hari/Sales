@@ -12,9 +12,13 @@ const ExceptionFlow: React.FC = () => {
   const { fetchSignedUrl } = useDocumentStore();
   const { activities, fetchActivities, addActivity, loading } = useActivityStore();
 
-  const [status, setStatus] = useState("");
   const [comment, setComment] = useState("");
+  const [isApproving, setIsApproving] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
   const user = useAuthStore((state) => state.user);
+
+  // ✅ Use derived status from selectedApproval instead of local state
+  const status = selectedApproval?.status || 'Pending';
 
   // --- Utility functions ---
   const formatDate = (dateString?: string) => {
@@ -52,20 +56,60 @@ const ExceptionFlow: React.FC = () => {
 
   // --- Handlers ---
   const handleApprove = async () => {
-    if (approvalId && selectedApproval?.orderId) {
-      await updateStatus(Number(approvalId), status=="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED", {}, selectedApproval.orderId);
-      setStatus(status==="PARTIAL_APPROVED"?"APPROVED":"PARTIAL_APPROVED");
-        await addActivityComment(
-        "Exception approval Approved",
-        `Exceptional Approval ${approvalId} approved for split order ${selectedApproval?.details?.subOrder?.id || orderId}`
-      );
-      
+    setIsApproving(true);
+    try {
+      if (approvalId && selectedApproval?.orderId) {
+        // ✅ Determine current status to know if this is R1 or R2
+        const currentStatus = selectedApproval.status || 'Pending';
+        const isFirstApproval = currentStatus === 'Pending';
+        const isSecondApproval = currentStatus === 'Partial Approved' || currentStatus === 'PARTIAL_APPROVED';
+
+        // ✅ Always send "APPROVED" to backend - backend will handle R1/R2 logic
+        await updateStatus(Number(approvalId), "APPROVED", {}, selectedApproval.orderId);
+        
+        // ✅ Refresh data to get updated status from backend
+        await fetchApprovalById(Number(approvalId));
+
+        // ✅ Add appropriate activity comment based on whether it's R1 or R2
+        if (isFirstApproval) {
+          await addActivityComment(
+            "Exception Partially Approved",
+            `Exceptional Approval partially approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+          );
+        } else if (isSecondApproval) {
+          await addActivityComment(
+            "Exception Approved",
+            `Exceptional Approval fully approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+          );
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsApproving(false);
     }
   };
 
   const handleReject = async () => {
-    if (approvalId) {
-      await updateStatus(Number(approvalId), "REJECTED");
+    setIsRejecting(true);
+    try {
+      if (approvalId && selectedApproval?.orderId) {
+        // ✅ Send reject status to backend
+        await updateStatus(Number(approvalId), "REJECTED");
+        
+        // ✅ Refresh data to get updated status from backend
+        await fetchApprovalById(Number(approvalId));
+
+        // ✅ ADDED: Add rejection activity comment
+        await addActivityComment(
+          "Exception Rejected",
+          `Exceptional Approval rejected for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+        );
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsRejecting(false);
     }
   };
 
@@ -74,26 +118,58 @@ const ExceptionFlow: React.FC = () => {
     if (approvalId) {
       fetchApprovalById(Number(approvalId));
     }
-  }, [approvalId,updateStatus]);
+  }, [approvalId]);
 
   // --- Update local state when approval changes ---
   useEffect(() => {
     if (selectedApproval) {
-      setStatus(selectedApproval.status );
       setComment(selectedApproval.comment || "");
     }
   }, [selectedApproval]);
 
+  // ✅ Get button text based on current status
+  const getApproveButtonText = () => {
+    if (isApproving) return "Processing...";
+    
+    switch (status) {
+      case 'Pending':
+        return "Approve";
+      case 'Partial Approved':
+      case 'PARTIAL_APPROVED':
+        return "Approve";
+      case 'Approved':
+      case 'APPROVED':
+        return "Approved";
+      default:
+        return "Approve";
+    }
+  };
+
+  // ✅ Check if approve button should be disabled
+  const isApproveDisabled = isApproving || isRejecting || status === 'Approved' || status === 'APPROVED' || status === 'REJECTED' || status === 'Declined';
+
+  // ✅ Check if reject button should be disabled
+  const isRejectDisabled = isRejecting || isApproving || status === 'Approved' || status === 'APPROVED' || status === 'REJECTED' || status === 'Declined';
+
+  // ✅ Check if both buttons should be hidden (when rejected or fully approved)
+  const shouldHideButtons = status === 'Approved' || status === 'APPROVED' || status === 'REJECTED' || status === 'Declined';
+
   const subOrder = selectedApproval?.details?.subOrder;
   const masterOrder = selectedApproval?.details?.masterOrder;
   const extracted = selectedApproval?.details?.extractedData?.mandatory;
-
   const product = subOrder?.products;
+  const products = subOrder?.products || [];
+  const quantityBySalesOrderItem = products.reduce((acc, item) => {
+    if (!item.salesOrderItem) return acc;
+
+    if (!acc[item.salesOrderItem]) acc[item.salesOrderItem] = 0;
+    acc[item.salesOrderItem] += Number(item.quantity || 0);
+
+    return acc;
+  }, {});
 
   return (
     <div className="bg-[#EEEEEE] min-h-screen p-6">
-
-        
       {/* Header */}
       <div className="mb-4 flex items-center space-x-3">
         <button
@@ -115,17 +191,16 @@ const ExceptionFlow: React.FC = () => {
         <h1 className="text-[19px] font-bold text-[#202020]">Exception Approval</h1>
       </div>
 
-       <div className="bg-white p-5 shadow-sm rounded-md m-4 ">
-               <Stepper
-                    currentStep={status==="PARTIAL_APPROVED"?1:(status==="Approved"||status==="APPROVED")?2:0}
-                    className="p-4"
-                    steps={[
-                        { title: "Approval 1" },
-                        { title: "Approval 2" },
-
-                    ]}
-                /> 
-            </div>
+      <div className="bg-white p-5 shadow-sm rounded-md m-4 ">
+        <Stepper
+          currentStep={status === "Partial Approved" || status === "PARTIAL_APPROVED" ? 1 : (status === "Approved" || status === "APPROVED") ? 2 : 0}
+          className="p-4"
+          steps={[
+            { title: "Approval 1" },
+            { title: "Approval 2" },
+          ]}
+        /> 
+      </div>
 
       <div className="bg-white p-6 rounded-lg shadow-md m-4">
         {/* Sub Order Details */}
@@ -135,9 +210,13 @@ const ExceptionFlow: React.FC = () => {
             className={`text-sm font-medium px-3 py-1 rounded-full ${
               status === "Pending"
                 ? "text-[#1D4AB8] bg-[#D4E4FE]"
-                : status === "Approved"
+                : status === "Approved" || status === "APPROVED"
                 ? "text-[#060505] bg-[#E3F3E6]"
-                : "text-red-700 bg-red-100"
+                : status === "Partial Approved" || status === "PARTIAL_APPROVED"
+                ? "text-yellow-700 bg-yellow-100"
+                : status === "REJECTED" || status === "Declined"
+                ? "text-red-700 bg-red-100"
+                : "text-gray-700 bg-gray-100"
             }`}
           >
             {status}
@@ -163,7 +242,11 @@ const ExceptionFlow: React.FC = () => {
           </div>
           <div>
             <p className="text-sm text-gray-600">Quantity</p>
-            <p className="text-sm">{subOrder?.quantity}</p>
+            <p className="text-sm">
+              {Object.entries(quantityBySalesOrderItem)
+                .map(([salesOrderItem, qty]) => ` ${qty}`)
+                .join(", ")}
+            </p>
           </div>
           <div>
             <p className="text-sm text-gray-600">Requested Delivery</p>
@@ -196,68 +279,86 @@ const ExceptionFlow: React.FC = () => {
             <p className="text-sm text-gray-600">Total Value</p>
             <p className="text-sm">{masterOrder?.totalValue}</p>
           </div>
-        </div>
-
-        
-        
+        </div>  
       </div>
-   <div className=" bg-white p-6 rounded-lg shadow-md mt-10 m-4">
-  {product?.length > 0 && (
-    <>
-    
-      <h2 className="text-[16px] font-semibold text-[#7D7D7D]">Product Details</h2>
 
-      {product.map((p, i) => (
-        <div
-          key={i}
-          className="flex flex-wrap gap-6 mb-4 p-4 border rounded-lg shadow-sm"
-        >
-          {[
-            { label: "Material Code", value: p.code },
-            { label: "Description", value: p.name },
-            { label: "Watt Peak", value: p.wattPeak },
-            { label: "Price Per Wp", value: p.pricePerWp },
-            { label: "Total Value", value: p.totalValue },
-          ].map((item, index) => (
-            <div key={index}>
-              <p className="text-sm text-gray-600">{item.label}</p>
-              <p className="text-sm">{item.value}</p>
-            </div>
-          ))}
-        </div>
-      ))}
-    </>
-  )}
-</div>
-
-
+      <div className=" bg-white p-6 rounded-lg shadow-md mt-10 m-4">
+        {product?.length > 0 && (
+          <>
+            <h2 className="text-[16px] font-semibold text-[#7D7D7D]">Product Details</h2>
+            {product.map((p, i) => (
+              <div
+                key={i}
+                className="flex flex-wrap gap-6 mb-4 p-4 border rounded-lg shadow-sm"
+              >
+                {[
+                  { label: "Material Code", value: p.code },
+                  { label: "Description", value: p.name },
+                  { label: "Watt Peak", value: p.wattPeak },
+                  { label: "Price Per Wp", value: p.pricePerWp },
+                  { label: "Total Value", value: p.totalValue },
+                ].map((item, index) => (
+                  <div key={index}>
+                    <p className="text-sm text-gray-600">{item.label}</p>
+                    <p className="text-sm">{item.value}</p>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </>
+        )}
+      </div>
 
       {/* Comment + Actions */}
-      {!(status==="APPROVED"||status==="Approved") && ( <div className="flex flex-col gap-10 p-4 mt-6">
-        {/* <h2 className="text-lg font-semibold text-gray-700">Comment</h2>
-        <textarea
-          className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-          rows={3}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-        ></textarea> */}
-
-        <div className="flex justify-center space-x-4 mt-4">
-          <button
-            onClick={handleReject}
-            className="w-[200px] px-6 py-2 bg-[#777777] text-white rounded-md hover:bg-gray-600"
-          >
-            Reject
-          </button>
-          <button
-            onClick={handleApprove}
-            className="w-[200px] px-6 py-2 bg-[#1177FF] text-white rounded-md hover:bg-blue-600"
-          >
-            Approve
-          </button>
+      {/* ✅ UPDATED: Hide buttons when status is Approved, REJECTED, or Declined */}
+      {!shouldHideButtons && ( 
+        <div className="flex flex-col gap-10 p-4 mt-6">
+          <div className="flex justify-center space-x-4 mt-4">
+            <button
+              onClick={handleReject}
+              disabled={isRejectDisabled}
+              className={`w-[200px] px-6 py-2 text-white font-medium rounded-md focus:outline-none focus:ring-2 ${
+                isRejectDisabled
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-[#777777] hover:bg-[#666666]"
+              }`}
+            >
+              {isRejecting ? "Processing..." : "Reject"}
+            </button>
+            <button
+              onClick={handleApprove}
+              disabled={isApproveDisabled}
+              className={`w-[200px] px-6 py-2 text-white font-medium rounded-md focus:outline-none focus:ring-2 ${
+                isApproveDisabled
+                  ? "bg-[#1177FF] cursor-not-allowed"
+                  : "bg-[#1177FF] hover:bg-[#0066CC]"
+              }`}
+            >
+              {getApproveButtonText()}
+            </button>
+          </div>
         </div>
+      )}
 
-      </div> )}
+      {/* ✅ ADDED: Show message when approval is rejected 
+      {(status === 'REJECTED' || status === 'Declined') && (
+        <div className="flex justify-center p-4 mt-6">
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-md max-w-md text-center">
+            <p className="font-medium">This approval has been rejected.</p>
+            <p className="text-sm mt-1">No further actions can be taken.</p>
+          </div>
+        </div>
+      )}*/}
+
+      {/* ✅ ADDED: Show message when approval is fully approved 
+      {(status === 'Approved' || status === 'APPROVED') && (
+        <div className="flex justify-center p-4 mt-6">
+          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-md max-w-md text-center">
+            <p className="font-medium">This approval has been fully approved.</p>
+            <p className="text-sm mt-1">No further actions required.</p>
+          </div>
+        </div>
+      )}*/}
     </div>
   );
 };

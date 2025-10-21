@@ -30,7 +30,7 @@ export async function fetchPricingElements({
 
   if (!response.ok) throw new Error(`[SAP] Error fetching pricing elements: ${text}`);
 
-  //console.log("[SAP] Pricing Elements Raw XML:", text);
+  console.log("[SAP] Pricing Elements Raw XML:", text);
 
   // extract PricingProcedureStep + PricingProcedureCounter for ZMDR (or any condition type you need)
   const matches = text.match(
@@ -46,8 +46,9 @@ export async function fetchPricingElements({
     return { step, counter, type };
   });
 
-  //console.log("[SAP] Parsed Pricing Elements:", elements);
+  console.log("[SAP] Parsed Pricing Elements:", elements);
   return elements;
+
 }
 
 

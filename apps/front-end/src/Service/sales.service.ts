@@ -65,3 +65,9 @@ export async function getOrderDetails(orderNo: string) {
   export const createDo=async(soNumber: string,data:any) => {
     return await api.post(`${SALES_API.CREATE_DO}${soNumber}`,{shipmentRoute:data});
   };
+
+  export const getSoDetails = async (soNumber: string) => {
+  const response = await api.get(`${SALES_API.GET_SO_DETAILS}${soNumber}`);
+  console.log("SO Details response:", response);
+  return response;
+};

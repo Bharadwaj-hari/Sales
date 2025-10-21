@@ -11,6 +11,14 @@ export class Opportunity {
   @Column({nullable:true})
   opportunity_id: string;
 
+  @Column({nullable:true})
+  opportunity_owner_id: string;
+
+  @Column({nullable:true})
+  salesPersonCode:string;
+
+
+
   @Column()
   opportunity_name: string;
 

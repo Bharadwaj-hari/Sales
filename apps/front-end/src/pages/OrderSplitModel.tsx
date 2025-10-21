@@ -64,7 +64,7 @@ interface OrderSplitModalProps {
       salesOffice: string;
     }>;
     paymentTerms: Array<{ value: string; label: string }>;
-    onSuborderCreated?: (suborderId: string) => void;
+    onSuborderCreated?: (suborderId: string, splitOrderId: string) => void;
      salesPerson:string;
 
   };
@@ -168,8 +168,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     completeDeliveryIsDefined: false,
     incotermsClassification: 'EXW',
     priceListType: '01',
-    salesGroup: accountInfo.salesGroups[0]?.value || '',
-    salesOffice: accountInfo.salesOffices[0]?.value || '',
+    salesGroup: accountInfo?.salesGroups[0]?.value || '',
+    salesOffice: accountInfo?.salesOffices[0]?.value || '',
     sdDocumentReason: 'A01'
   });
 
@@ -346,7 +346,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
         if (onSuborderCreated && newSplitOrder.data.soNumber) {
           console.log('newSplitOrder.data.soNumber',newSplitOrder.data.soNumber);
-      onSuborderCreated(newSplitOrder.data.soNumber);
+      onSuborderCreated(newSplitOrder.data.soNumber,newSplitOrder.data.id);
     }
   
       
@@ -493,26 +493,40 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
           </div>
 
-          {/* Additional Details Toggle */}
-          <div className="mb-6">
-            <button
-              type="button"
-              onClick={() => setShowAdditionalDetails(!showAdditionalDetails)}
-              className="flex items-center text-blue-600 hover:text-blue-800 transition-colors"
-            >
-              <span className="mr-2 font-semibold">
-                {showAdditionalDetails ? 'Hide' : 'Show'} Additional Details
-              </span>
-              <svg
-                className={`w-4 h-4 transform transition-transform ${showAdditionalDetails ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Requested Delivery Date
+              </label>
+              <input
+                type="date"
+                value={additionalDetails.requestedDeliveryDate}
+                onChange={(e) => handleAdditionalDetailsChange('requestedDeliveryDate', e.target.value)}
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                disabled={isLoading}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Incoterms Classification
+              </label>
+              <select
+                value={additionalDetails.incotermsClassification}
+                onChange={(e) => handleAdditionalDetailsChange('incotermsClassification', e.target.value)}
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                disabled={isLoading}
               >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
+                {incotermsOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
+
+    
 
           {/* Additional Details Form */}
           {showAdditionalDetails && (
@@ -520,7 +534,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
               <h4 className="text-lg font-semibold text-gray-800 mb-4">Additional Order Details</h4>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+              {/*  <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Requested Delivery Date
                   </label>
@@ -531,7 +545,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     disabled={isLoading}
                   />
-                </div>
+                </div> */}
 
                 {/* <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -550,7 +564,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     ))}
                   </select>
                 </div> */}
-
+{/*
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Incoterms Classification
@@ -567,7 +581,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                       </option>
                     ))}
                   </select>
-                </div>
+                </div> */}
 
                 {/* <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -643,6 +657,27 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
             </div>
           )}
 
+                {/* Additional Details Toggle */}
+          <div className="mb-6">
+            <button
+              type="button"
+              onClick={() => setShowAdditionalDetails(!showAdditionalDetails)}
+              className="flex items-center text-blue-600 hover:text-blue-800 transition-colors"
+            >
+              <span className="mr-2 font-semibold">
+                {showAdditionalDetails ? 'Hide' : 'Show'} Additional Details
+              </span>
+              <svg
+                className={`w-4 h-4 transform transition-transform ${showAdditionalDetails ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+          </div>
+
           {/* Materials Section */}
           <div className="mb-6">
             <h4 className="text-lg font-semibold text-gray-800 mb-4">Materials</h4>
@@ -684,17 +719,20 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Price/Wp
                   </label>
-                  <input
-                    type="number"
-                    value={item.pricePerWp || ''}
-                    onChange={(e) => handleMaterialChange(index, 'pricePerWp', Number(e.target.value))}
-                    placeholder="Enter price"
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    required
-                    min="0"
-                    step="0.01"
-                    disabled={isLoading}
-                  />
+                <input
+  type="text"
+  value={
+    item.pricePerWp % 1 === 0
+      ? String(parseInt(item.pricePerWp.toString()))
+      : String(item.pricePerWp)
+  }
+  onChange={(e) => handleMaterialChange(index, 'pricePerWp', e.target.value ? Number(e.target.value) : 0)}
+  placeholder="Enter price"
+  className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+  required
+  disabled={isLoading}
+/>
+
                 </div>
 
                 <div className="col-span-2">
