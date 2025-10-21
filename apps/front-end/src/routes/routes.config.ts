@@ -112,6 +112,14 @@ export const privateRoutes: RouteConfig[] = [
     path: "/CommonComponents",
     component: lazy(() => import("../pages/commonComponents")),
   },
+  {
+    path: "/Customers/create",
+    component: lazy(() => import("../pages/customer/CreateCustomerForm")),
+  },
+  {
+    path: "/Customers",
+    component: lazy(() => import("../pages/customer/customerList")),
+  }
 ];
 
 export const publicRoutes: RouteConfig[] = [

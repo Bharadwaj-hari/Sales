@@ -19,6 +19,7 @@ import { DocumentsModule } from './modules/order/documents.module';
 import { RbacService } from './auth/access/rabc.service';
 import { OrderModule } from './modules/order/order.module';
 import { ActivityModule } from './modules/activity.module';
+import { CustomersModule } from './modules/customer/customer.module';
 
 @Module({
   imports: [
@@ -28,7 +29,8 @@ import { ActivityModule } from './modules/activity.module';
     MailModule,
     FileUploadModule,
     DocumentsModule,
-     ActivityModule,
+    ActivityModule,
+  
     // ConfigurationModule,
     // SeedModule,
     /* 
@@ -59,7 +61,7 @@ import { ActivityModule } from './modules/activity.module';
       }),
       inject: [ConfigService],
     }),
-
+  CustomersModule,
 
 
   ],
