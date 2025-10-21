@@ -6,7 +6,8 @@ export enum CustomerStatus {
   PENDING_APPROVAL = 'pending_approval',
   APPROVED = 'approved',
   DECLINED = 'declined',
-  PENDING = 'pending'
+  PENDING = 'pending',
+  DRAFT='draft'
 }
 
 @Entity('customers')

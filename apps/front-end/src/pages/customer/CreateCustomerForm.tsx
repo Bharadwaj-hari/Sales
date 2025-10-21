@@ -58,7 +58,7 @@ import { Upload, FileText, Building, Mail, Phone, MapPin, Globe, CreditCard, Use
     </div>
   );
 
-  
+
 const CreateCustomerForm: React.FC = () => {
   const {
     customerName,
@@ -134,7 +134,7 @@ const CreateCustomerForm: React.FC = () => {
         customerName,
         email,
         contactNo,
-        status: isDraft ? 'Draft' : status,
+        status: isDraft ? 'draft' : status,
         metadata,
       });
       

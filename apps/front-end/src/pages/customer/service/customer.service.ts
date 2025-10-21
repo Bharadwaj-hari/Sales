@@ -43,7 +43,7 @@ class CustomerService {
     });
 
     const response  = await api.get(`${this.baseUrl}?${queryParams}`);
-    const result: ApiResponse<Customer[]> = await this.handleResponse(response as any);
+    const result: ApiResponse<Customer[]> = response as any;
     
     return {
       data: result.data,
