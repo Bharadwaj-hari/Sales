@@ -58,8 +58,8 @@ function transformOrder(master: any,prices: any[] = []): OrderData {
      const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
         console.log('prices', matchedPrice);
     //const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
-    const wattPeak =  matchedPrice?.wattPeak;
-     const materialDescription = matchedPrice?.description || "N/A";
+    const wattPeak =  item?.wattPeak;
+     const materialDescription = item?.material_description || "N/A";
     console.log('wattPeak',wattPeak);
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
