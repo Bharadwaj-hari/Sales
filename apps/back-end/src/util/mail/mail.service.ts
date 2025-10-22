@@ -31,12 +31,15 @@ export class MailService {
 
     // ✅ Fallback to plain text when no template
     const mailOptions: any = { to, cc, subject };
-
-    if (template) {
-      this.logger.debug(`✅ Sending Handlebars template email`);
-      mailOptions.template = template;
-      mailOptions.context = dynamicData || {};
-    } else {
+if (template) {
+  this.logger.debug(`✅ Sending Handlebars template email`);
+  mailOptions.template = template;
+  mailOptions.context = {
+    ...dynamicData,
+    subject, // ✅ add this line
+  };
+}
+ else {
       this.logger.debug(`⚠️ No template provided, sending plain text email`);
       mailOptions.text = text || 'No content provided';
       mailOptions.html = `<pre>${text || 'No content provided'}</pre>`; // optional HTML fallback

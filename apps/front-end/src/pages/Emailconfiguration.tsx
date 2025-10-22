@@ -227,11 +227,22 @@ const handleEditAssignment = (action: ActionItem) => {
     setAssignmentLevels(prev => [...prev, newLevel]);
   };
 
+  
   const handleRemoveLevel = (levelId: string) => {
-    if (assignmentLevels.length > 1) {
-      setAssignmentLevels(prev => prev.filter(level => level.id !== levelId));
-    }
-  };
+  if (assignmentLevels.length > 1) {
+    // Filter out the removed level
+    const updatedLevels = assignmentLevels.filter(level => level.id !== levelId);
+
+    // 🔁 Renumber remaining levels (Level 1, Level 2, etc.)
+    const renumbered = updatedLevels.map((level, index) => ({
+      ...level,
+      name: `Level ${index + 1}`,
+    }));
+
+    setAssignmentLevels(renumbered);
+  }
+};
+
 
   const handleUserSelect = (user: User, levelId: string) => {
     setAssignmentLevels(prev =>

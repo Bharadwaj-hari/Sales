@@ -99,4 +99,10 @@ async getConfig(action: string) {
       relations: ['levels', 'levels.users'],
     });
   }
+
+    async findAll(): Promise<EmailConfiguration[]> {
+    return this.emailConfigRepo.find({
+      relations: ['levels', 'levels.users'],
+    });
+  }
 }
