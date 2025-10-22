@@ -111,17 +111,31 @@
         ]
     },
     {
-        "role": "Inspector",
+        "role": "Sales Personnel",
         "access": [
             {
-                "frontEndRoute": "/inspection",
+                "frontEndRoute": "/",
                 "backEndRoute": [
                     "/inspections",
                     "/inspection-details/:id"
                 ]
             },
             {
-                "frontEndRoute": "/inspection-details/:applicationId",
+                "frontEndRoute": "/suborder/:id",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            },
+              {
+                "frontEndRoute": "/details/:id",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/Bom/:materialCode",
                 "backEndRoute": [
                     "/inspections",
                     "/inspection-details/:id"
@@ -130,49 +144,69 @@
         ]
     },
     {
-        "role": "SuperAdmin",
+        "role": "Approver",
         "access": [
             {
-                "frontEndRoute": "/",
+                "frontEndRoute": "/Approvals",
                 "backEndRoute": [
-                    "/",
-                    "/dashboard",
-                    "/solar-application"
+                    "/solar-application",
+                    "/solar-application/:id"
                 ]
             },
-            {
-                "frontEndRoute": "/dashboard",
+             {
+                "frontEndRoute": "/approvals/price-change/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/approvals/line-item/:id",
                 "backEndRoute": [
                     "/solar-application",
                     "/solar-application/:id"
                 ]
             },
             {
-                "frontEndRoute": "/applications",
+                "frontEndRoute": "/approvals/line-item-update/:id",
                 "backEndRoute": [
                     "/solar-application",
                     "/solar-application/:id"
                 ]
             },
-            {
-                "frontEndRoute": "/application-details/:applicationId",
+              {
+                "frontEndRoute": "/approvals/line-item-update/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            }
+            ,
+              {
+                "frontEndRoute": "/approvals/payment/:id",
                 "backEndRoute": [
                     "/solar-application",
                     "/solar-application/:id"
                 ]
             },
-            {
-                "frontEndRoute": "/inspection",
+              {
+                "frontEndRoute": "/approvals/exception/:id",
                 "backEndRoute": [
-                    "/inspections",
-                    "/inspection-details/:id"
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },{
+                "frontEndRoute": "/approvals/main-order/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
                 ]
             },
-            {
-                "frontEndRoute": "/inspection-details/:applicationId",
+              {
+                "frontEndRoute": "/approvals/delivery-change/:id",
                 "backEndRoute": [
-                    "/inspections",
-                    "/inspection-details/:id"
+                    "/solar-application",
+                    "/solar-application/:id"
                 ]
             }
         ]

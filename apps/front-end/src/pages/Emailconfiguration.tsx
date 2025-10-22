@@ -1,15 +1,13 @@
 // components/ActionManagement/ActionManagement.tsx
 import React, { useState, useEffect, useMemo } from "react";
-import { Plus, Edit2, Trash2, Save, X, Search, Users, Loader2 } from "lucide-react";
+import { Plus, Edit2, Trash2, Save, X, Search, Users, Loader2, ChevronDown } from "lucide-react";
 import { User } from "../store/store.interface";
-import { useActionStore, ActionUser, useActionActions, useActions, useActionUsers, useActionLoading } from "../store/action.store";
 import { useUsers, useUserActions } from "../store/user.store";
 import { fetchActions, ActionItem } from "../Service/action.service";
 import axios from "axios";
+import { toast } from "react-toastify";
 
-interface ActionManagementProps {
-  // Props can be kept for flexibility, but will use store by default
-}
+interface ActionManagementProps { }
 
 interface ActionFormData {
   action: string;
@@ -17,20 +15,34 @@ interface ActionFormData {
   description: string;
 }
 
+interface ActionLevel {
+  id: string;
+  name: string;
+  users: User[];
+}
+
+interface ActionAssignment {
+  actionId: string;
+  levels: ActionLevel[];
+}
+
+// New interface for pending assignments
+interface PendingAssignment {
+  action: ActionItem;
+  levels: ActionLevel[];
+}
+
 const ActionManagement: React.FC<ActionManagementProps> = () => {
   // Store hooks
   const users = useUsers();
   const { getAllUsers } = useUserActions();
-  const actionUsers = useActionUsers();
-  const loading = useActionLoading();
 
   // Local state
-  const [selectedAction, setSelectedAction] = useState<string | null>(null);
+  const [actions, setActions] = useState<ActionItem[]>([]);
+  const [assignedActions, setAssignedActions] = useState<ActionAssignment[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedUsers, setSelectedUsers] = useState<User[]>([]);
   const [filteredUsers, setFilteredUsers] = useState<User[]>([]);
   const [localLoading, setLocalLoading] = useState(false);
-  const [actions, setActions] = useState<ActionItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [formData, setFormData] = useState<ActionFormData>({
@@ -40,6 +52,17 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
   });
   const [bulkActionsInput, setBulkActionsInput] = useState("");
 
+  // New state for action assignment popup
+  const [showActionPopup, setShowActionPopup] = useState(false);
+  const [selectedActionForAssignment, setSelectedActionForAssignment] = useState<ActionItem | null>(null);
+  const [assignmentLevels, setAssignmentLevels] = useState<ActionLevel[]>([
+    { id: "level1", name: "Level 1", users: [] }
+  ]);
+  const [showActionsDropdown, setShowActionsDropdown] = useState(false);
+
+  // New state for managing pending assignments before final save
+  const [pendingAssignments, setPendingAssignments] = useState<PendingAssignment[]>([]);
+
   // Initialize data
   useEffect(() => {
     const initializeData = async () => {
@@ -47,7 +70,10 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
       try {
         await getAllUsers();
         const fetchedActions = await fetchActions();
+        console.log('fetchedActions', fetchedActions);
         setActions(fetchedActions);
+        // Load assigned actions from backend
+        await loadAssignedActions();
       } catch (error) {
         console.error("Failed to initialize data:", error);
       } finally {
@@ -58,27 +84,41 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     initializeData();
   }, [getAllUsers]);
 
+  // Load assigned actions from backend
+  const loadAssignedActions = async () => {
+    try {
+      const response = await axios.get("http://localhost:3002/actions");
+      const formatted: ActionAssignment[] = (response.data || []).map(item => ({
+        actionId: item.id, // map 'id' to 'actionId'
+        levels: item.levels || [],
+      }));
+      console.log('formatted',formatted);
+      setAssignedActions(formatted);
+    } catch (error) {
+      console.error("Failed to load assigned actions:", error);
+      setAssignedActions([]);
+    }
+  };
+
   // Filter users based on search query
   useEffect(() => {
     if (!searchQuery.trim()) {
       setFilteredUsers([]);
       return;
     }
-    
+
     const filtered = users.filter(user =>
       user.email.toLowerCase().includes(searchQuery.toLowerCase())
     );
     setFilteredUsers(filtered);
   }, [searchQuery, users]);
 
-  
-
-  const savedUsersForSelectedAction = useMemo(() => {
-  if (!selectedAction) return [];
-  const actionObj = actions.find(a => a.id === selectedAction);
-  return selectedUsers.length ? selectedUsers : actionObj?.users || [];
-}, [selectedAction, actions, selectedUsers]);
-
+  // Auto show dropdown when popup opens and no action is selected
+  useEffect(() => {
+    if (showActionPopup && !selectedActionForAssignment) {
+      setShowActionsDropdown(true);
+    }
+  }, [showActionPopup, selectedActionForAssignment]);
 
   // Action Management Functions
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -90,26 +130,250 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
   };
 
   const handleAddActions = () => {
-    setIsAdding(true);
-    setBulkActionsInput("");
+    setShowActionPopup(true);
+    setSelectedActionForAssignment(null);
+    setShowActionsDropdown(true);
+    setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
+  };
+
+const handleEditAssignment = (action: ActionItem) => {
+  console.log("🟦 handleEditAssignment triggered for:", action);
+
+  setSelectedActionForAssignment(action);
+  setShowActionPopup(true);
+  setShowActionsDropdown(false);
+
+  // Check if this action has pending assignments first
+  const existingPendingAssignment = pendingAssignments.find(pa => pa.action.id === action.id);
+  if (existingPendingAssignment) {
+    console.log("🟩 Found pending assignment:", existingPendingAssignment);
+    setAssignmentLevels(existingPendingAssignment.levels);
+    return;
+  }
+
+  // Check if it has existing assignments from backend
+  const existingAssignment = getAssignedAction(action.id);
+  console.log("🟨 Existing backend assignment for action:", existingAssignment);
+
+  if (existingAssignment) {
+    // ✅ Map backend user IDs to full user objects
+    const resolvedLevels = existingAssignment.levels.map(level => ({
+      ...level,
+      users: level.users.map(userOrId =>
+        typeof userOrId === "string"
+          ? users.find(u => u.id === userOrId) || { id: userOrId, email: "Unknown user" }
+          : userOrId
+      ),
+    }));
+
+    console.log("🟩 Resolved levels (mapped with user details):", resolvedLevels);
+    setAssignmentLevels(resolvedLevels);
+  } else {
+    console.log("🟥 No existing assignment found, initializing empty level");
+    setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
+  }
+};
+
+
+  const handleSaveAction = (action: ActionItem) => {
+    setSelectedActionForAssignment(action);
+    setShowActionPopup(true);
+    setShowActionsDropdown(false);
+
+    // Check if this action already has assignments in pending state first
+    const existingPendingAssignment = pendingAssignments.find(pa => pa.action.id === action.id);
+    if (existingPendingAssignment) {
+      setAssignmentLevels(existingPendingAssignment.levels);
+      return;
+    }
+
+    // Then check if it has existing assignments from backend
+    const existingAssignment = getAssignedAction(action.id);
+    if (existingAssignment) {
+      setAssignmentLevels(existingAssignment.levels);
+    } else {
+      // Initialize with one level
+      setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
+    }
+  };
+
+  const handleActionSelect = (action: ActionItem) => {
+    setSelectedActionForAssignment(action);
+    setShowActionsDropdown(false);
+
+    // Check if this action already has assignments in pending state first
+    const existingPendingAssignment = pendingAssignments.find(pa => pa.action.id === action.id);
+    if (existingPendingAssignment) {
+      setAssignmentLevels(existingPendingAssignment.levels);
+      return;
+    }
+
+    // Then check if it has existing assignments from backend
+    const existingAssignment = getAssignedAction(action.id);
+    if (existingAssignment) {
+      setAssignmentLevels(existingAssignment.levels);
+    } else {
+      // Initialize with one level
+      setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
+    }
+  };
+
+  const handleAddLevel = () => {
+    const newLevel: ActionLevel = {
+      id: `level-${Date.now()}`,
+      name: `Level ${assignmentLevels.length + 1}`,
+      users: []
+    };
+    setAssignmentLevels(prev => [...prev, newLevel]);
+  };
+
+  
+  const handleRemoveLevel = (levelId: string) => {
+  if (assignmentLevels.length > 1) {
+    // Filter out the removed level
+    const updatedLevels = assignmentLevels.filter(level => level.id !== levelId);
+
+    // 🔁 Renumber remaining levels (Level 1, Level 2, etc.)
+    const renumbered = updatedLevels.map((level, index) => ({
+      ...level,
+      name: `Level ${index + 1}`,
+    }));
+
+    setAssignmentLevels(renumbered);
+  }
+};
+
+
+  const handleUserSelect = (user: User, levelId: string) => {
+    setAssignmentLevels(prev =>
+      prev.map(level =>
+        level.id === levelId
+          ? { ...level, users: [...level.users, user] }
+          : level
+      )
+    );
+    setSearchQuery("");
+    setFilteredUsers([]);
+  };
+
+  const handleRemoveUser = (userId: string, levelId: string) => {
+    setAssignmentLevels(prev =>
+      prev.map(level =>
+        level.id === levelId
+          ? { ...level, users: level.users.filter(user => user.id !== userId) }
+          : level
+      )
+    );
+  };
+
+  const saveActionAssignmentToState = () => {
+    if (!selectedActionForAssignment) return;
+
+    // Validate that each level has at least one user
+    const invalidLevels = assignmentLevels.filter(level => level.users.length === 0);
+    if (invalidLevels.length > 0) {
+      return;
+    }
+
+    // Save to pending assignments state
+    const newPendingAssignment: PendingAssignment = {
+      action: selectedActionForAssignment,
+      levels: assignmentLevels,
+    };
+
+    setPendingAssignments(prev => {
+      const filtered = prev.filter(pa => pa.action.id !== selectedActionForAssignment.id);
+      return [...filtered, newPendingAssignment];
+    });
+
+    // Reset for next action assignment but keep popup open and show dropdown
+    setSelectedActionForAssignment(null);
+    setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
+    setSearchQuery("");
+    setShowActionsDropdown(true);
+  }
+
+  const saveAllAssignments = async () => {
+    if (pendingAssignments.length === 0) {
+      return;
+    }
+
+    setLocalLoading(true);
+    try {
+      // Save all pending assignments to backend
+      const savePromises = pendingAssignments.map(assignment =>
+        axios.post("http://localhost:3002/email-config", {
+          action: assignment.action.id,
+          levels: assignment.levels.map(level => ({
+            name: level.name,
+            users: level.users.map(user => user.id), // ✅ send only user IDs
+          })),
+        })
+      );
+
+      await Promise.all(savePromises);
+
+      // Update local state with all saved assignments
+      const newAssignedActions: ActionAssignment[] = pendingAssignments.map(assignment => ({
+        actionId: assignment.action.id,
+        levels: assignment.levels,
+      }));
+
+      setAssignedActions(prev => {
+        // Remove any existing assignments for these actions
+        const filtered = prev.filter(a =>
+          !pendingAssignments.some(pa => pa.action.id === a.actionId)
+        );
+        return [...filtered, ...newAssignedActions];
+      });
+
+      // Clear pending assignments and close popup
+      setPendingAssignments([]);
+      closeActionPopup();
+
+      toast.success(`Successfully saved ${pendingAssignments.length} assignment(s)!`);
+    } catch (error) {
+      console.error("Failed to save action assignments:", error);
+       toast.error('Failed to save action assignments');
+    } finally {
+      setLocalLoading(false);
+    }
+  };
+
+  const closeActionPopup = () => {
+    setShowActionPopup(false);
+    setSelectedActionForAssignment(null);
+    setAssignmentLevels([]);
+    setSearchQuery("");
+    setPendingAssignments([]); // Clear pending assignments if canceled
+  };
+
+  const goBackToActionSelection = () => {
+    setSelectedActionForAssignment(null);
+    setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
+    setSearchQuery("");
+    setShowActionsDropdown(true);
+  };
+
+  // Remove a pending assignment
+  const removePendingAssignment = (actionId: string) => {
+    setPendingAssignments(prev => prev.filter(pa => pa.action.id !== actionId));
   };
 
   // Parse comma-separated actions and create action objects
   const parseBulkActions = (input: string): ActionFormData[] => {
     if (!input.trim()) return [];
 
-    // Split by comma and clean up each action
     return input.split(',')
       .map(action => action.trim())
       .filter(action => action.length > 0)
       .map(action => {
-        // Convert action name to proper format
         const actionCode = action.toUpperCase().replace(/\s+/g, '_');
         const label = action
           .split('_')
           .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
           .join(' ');
-        
+
         return {
           action: actionCode,
           label: label,
@@ -124,29 +388,28 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
       const actionsToCreate = parseBulkActions(bulkActionsInput);
 
       if (actionsToCreate.length === 0) {
-        alert('Please enter at least one valid action');
+        toast('Please enter at least one valid action');
         return;
       }
 
-      // Create all actions
-      const createPromises = actionsToCreate.map(action => 
+      const createPromises = actionsToCreate.map(action =>
         axios.post('http://localhost:3002/actions', action)
       );
 
       const responses = await Promise.all(createPromises);
       const newActions = responses.map(response => ({
         ...response.data,
-        users: [] // Initialize with empty users array
+        users: []
       }));
 
       setActions(prev => [...prev, ...newActions]);
       setBulkActionsInput("");
       setIsAdding(false);
-      
-      alert(`Successfully created ${newActions.length} action(s)`);
+
+      toast(`Successfully created ${newActions.length} action(s)`);
     } catch (error) {
       console.error('Failed to create actions:', error);
-      alert('Failed to create actions');
+      toast.error('Failed to create actions');
     } finally {
       setLocalLoading(false);
     }
@@ -172,19 +435,19 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     setLocalLoading(true);
     try {
       const response = await axios.patch(`http://localhost:3002/actions/${editingId}`, formData);
-      
-      setActions(prev => 
-        prev.map(action => 
+
+      setActions(prev =>
+        prev.map(action =>
           action.id === editingId ? { ...action, ...response.data } : action
         )
       );
-      
+
       setEditingId(null);
       setFormData({ action: "", label: "", description: "" });
-      alert('Action updated successfully');
+      toast('Action updated successfully');
     } catch (error) {
       console.error('Failed to update action:', error);
-      alert('Failed to update action');
+      toast.error('Failed to update action');
     } finally {
       setLocalLoading(false);
     }
@@ -202,126 +465,42 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     try {
       await axios.delete(`http://localhost:3002/actions/${id}`);
       setActions(prev => prev.filter(action => action.id !== id));
-      
-      // Close popup if the deleted action was selected
-      if (selectedAction === id) {
-        setSelectedAction(null);
-      }
-      
-      alert('Action deleted successfully');
+      setAssignedActions(prev => prev.filter(assignment => assignment.actionId !== id));
+      setPendingAssignments(prev => prev.filter(pa => pa.action.id !== id));
+      toast('Action deleted successfully');
     } catch (error) {
       console.error('Failed to delete action:', error);
-      alert('Failed to delete action');
+      toast.error('Failed to delete action');
     } finally {
       setLocalLoading(false);
     }
   };
 
-  // User Assignment Functions
-  const handleActionClick = (actionItem: ActionItem) => {
-    setSelectedAction(actionItem.action);
-    setSelectedUsers(actionItem.users || []);
-    setSearchQuery("");
-  };
-
-  const handleClosePopup = () => {
-    setSelectedAction(null);
-    setSelectedUsers([]);
-    setSearchQuery("");
-  };
-
-  const handleUserSelect = (user: User) => {
-    if (!selectedUsers.find(u => u.id === user.id)) {
-      setSelectedUsers(prev => [...prev, user]);
-    }
-    setSearchQuery("");
-    setFilteredUsers([]);
-  };
-
-  const handleRemoveSelectedUser = (userId: string) => {
-    setSelectedUsers(prev => prev.filter(user => user.id !== userId));
-  };
-
-  const handleSaveUsers = async () => {
-  if (!selectedAction) return;
-
-  setLocalLoading(true);
-  try {
-    // Save to backend
-    await axios.post("http://localhost:3002/email-config", {
-      action: selectedAction,
-      userIds: selectedUsers.map(u => u.id),
-    });
-
-    // Re-fetch actions to get latest users from backend
-    const updatedActions = await fetchActions();
-    setActions(updatedActions);
-
-    // Clear selection & close popup
-    setSelectedUsers([]);
-    setSelectedAction(null);
-  } catch (error) {
-    console.error("Failed to save action users:", error);
-  } finally {
-    setLocalLoading(false);
-  }
-};
-
-
- const handleRemoveSavedUser = async (userId: string) => {
-  if (!selectedAction) return;
-
-  setLocalLoading(true);
-  try {
-    // Find by action code instead of id
-    const action = actions.find(a => a.action === selectedAction);
-    if (!action) return;
-
-    const updatedUsers = action.users.filter(u => u.id !== userId);
-
-    // Persist to backend
-    await axios.post("http://localhost:3002/email-config", {
-      action: selectedAction, // string code
-      userIds: updatedUsers.map(u => u.id),
-    });
-
-    // Update local state
-    setActions(prev =>
-      prev.map(a =>
-        a.action === selectedAction ? { ...a, users: updatedUsers } : a
-      )
-    );
-
-    // Update selected users state too
-    setSelectedUsers(prev => prev.filter(u => u.id !== userId));
-  } catch (error) {
-    console.error("Failed to remove user from action:", error);
-  } finally {
-    setLocalLoading(false);
-  }
-};
-
-
   // Helper Functions
+const getAssignedAction = (actionId: string) => {
+  console.log('assignedActions',assignedActions)
+  const found = assignedActions.find(
+    a => a.action?.id === actionId || a.actionId === actionId
+  );
+  console.log("🟩 getAssignedAction matched:", found);
+  return found;
+};
+
+
   const getActionName = (actionId: string) => {
     const action = actions.find(a => a.id === actionId);
     return action?.label || action?.name || actionId;
-  };
-
-  const getActionDescription = (actionId: string) => {
-    const action = actions.find(a => a.id === actionId);
-    return action?.description || "";
-  };
-
-  const getSavedUsersCount = (actionId: string) => {
-    const action = actions.find(a => a.id === actionId);
-    return action?.users?.length || 0;
   };
 
   // Get preview of parsed actions
   const parsedActionsPreview = useMemo(() => {
     return parseBulkActions(bulkActionsInput);
   }, [bulkActionsInput]);
+
+  // Show ALL actions, not just assigned ones
+  const actionsToShow = actions.filter(action =>
+    action.levels && action.levels.some(level => level.users && level.users.length > 0)
+  );
 
   if (localLoading && actions.length === 0) {
     return (
@@ -336,14 +515,13 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
 
   return (
     <div className="p-6 bg-white rounded-2xl">
-        <h2 className="text-xl font-semibold text-gray-800 mb-2">Action Management</h2>
+      <h2 className="text-xl font-semibold text-gray-800 mb-2">Email Management</h2>
       <div className="flex justify-between items-center mb-6">
         <div>
-        
-          <p className="text-gray-600">Manage workflow actions and assign users</p>
+
         </div>
-        
-        {/*<div className="flex items-center gap-3">
+
+        <div className="flex items-center gap-3">
           {isAdding ? (
             <>
               <div className="flex items-center gap-2">
@@ -360,7 +538,12 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                   disabled={localLoading || parsedActionsPreview.length === 0}
                   className="flex items-center gap-2 bg-[#0080F7] text-white px-3 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
                 >
-                  Save 
+                  {localLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  Save ({parsedActionsPreview.length})
                 </button>
                 <button
                   onClick={cancelAddActions}
@@ -382,14 +565,43 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
               Add Actions
             </button>
           )}
-        </div>*/}
+        </div>
       </div>
 
-      {/* Actions List */}
-      <div className="space-y-3">
-        {actions.map((action) => {
-          const savedUsersCount = getSavedUsersCount(action.id);
+      {/* Pending Assignments Summary */}
+      {pendingAssignments.length > 0 && (
+        <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+          <h3 className="font-medium text-yellow-800 mb-2">
+            Pending Assignments ({pendingAssignments.length})
+          </h3>
+          <div className="space-y-2">
+            {pendingAssignments.map((assignment) => (
+              <div key={assignment.action.id} className="flex items-center justify-between bg-white p-3 rounded border">
+                <div>
+                  <span className="font-medium">{assignment.action.label || assignment.action.name}</span>
+                  <span className="text-sm text-gray-600 ml-2">
+                    - {assignment.levels.length} level(s), {assignment.levels.reduce((total, level) => total + level.users.length, 0)} user(s)
+                  </span>
+                </div>
+                <button
+                  onClick={() => removePendingAssignment(assignment.action.id)}
+                  className="text-red-600 hover:text-red-800 p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Actions List - Show ALL actions */}
+      <div>
+        {actionsToShow.map((action) => {
+          const assignedAction = getAssignedAction(action.id);
           const isEditing = editingId === action.id;
+          const hasAssignment = !!assignedAction;
+          const isPending = pendingAssignments.some(pa => pa.action.id === action.id);
 
           return (
             <div
@@ -399,137 +611,117 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
               {isEditing ? (
                 // Edit Mode
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Action Code
-                      </label>
-                      <input
-                        type="text"
-                        name="action"
-                        value={formData.action}
-                        onChange={handleInputChange}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Label
-                      </label>
-                      <input
-                        type="text"
-                        name="label"
-                        value={formData.label}
-                        onChange={handleInputChange}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Description
-                    </label>
-                    <textarea
-                      name="description"
-                      value={formData.description}
-                      onChange={handleInputChange}
-                      rows={3}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    />
-                  </div>
 
-                  <div className="flex gap-3">
-                    <button
-                      onClick={saveEdit}
-                      disabled={localLoading || !formData.action.trim() || !formData.label.trim()}
-                      className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors"
-                    >
-                      {localLoading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Save className="w-4 h-4" />
-                      )}
-                      Save Changes
-                    </button>
-                    
-                    <button
-                      onClick={cancelEdit}
-                      disabled={localLoading}
-                      className="flex items-center gap-2 bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 disabled:bg-gray-400 transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                      Cancel
-                    </button>
-                  </div>
+
                 </div>
               ) : (
                 // View Mode
-                <div className="flex items-center justify-between">
-                  <div 
-                    className="flex items-center gap-3 flex-1 cursor-pointer"
-                    onClick={() => handleActionClick(action)}
-                  >
-                 
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-medium text-gray-800">
-                          {action.label || action.name}
-                        </h3>
-                        <p className="text-sm text-gray-500">
-                        {savedUsersCount} user{savedUsersCount !== 1 ? "s" : ""} assigned
-                      </p>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => startEditing(action)}
-                      disabled={localLoading}
-                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    
-                    <button
-                      onClick={() => deleteAction(action.id)}
-                      disabled={localLoading}
-                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+             <div className="grid grid-cols-3 gap-4 items-start">
+  {/* Column 1 — Action Info */}
+  <div>
+    <div className="flex items-center gap-2 mb-1">
+      <h3 className="font-medium text-gray-800">
+        {action.label || action.name}
+      </h3>
+      {isPending && (
+        <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">
+          Pending
+        </span>
+      )}
+  
+    </div>
+    <p className="text-xs text-gray-500">{action.description}</p>
+  </div>
+
+{/* Column 2 — Levels & Users (side-by-side scrollable) */}
+{/* Column 2 — Levels & Users (side-by-side, table-like layout) */}
+<div>
+  {assignedAction && assignedAction.levels && assignedAction.levels.length > 0 ? (
+    <div className="flex flex-col gap-3">
+      {assignedAction.levels.map((level) => (
+        <div
+          key={level.id}
+          className="flex flex-row items-start gap-4 p-2"
+        >
+          {/* Level Name */}
+          <div className="min-w-[120px] font-semibold text-gray-700">
+            {level.name}
+          </div>
+
+          {/* Assigned Users */}
+          <div className="flex flex-wrap gap-2">
+            {level.users.length > 0 ? (
+              level.users.map((user) => (
+                <span
+                  key={user.id}
+                  className="text-xs text-gray-800 bg-blue-50 px-2 py-0.5 rounded-full"
+                >
+                  {user.email}
+                </span>
+              ))
+            ) : (
+              <span className="text-gray-400 text-xs italic">No users</span>
+            )}
+          </div>
+        </div>
+      ))}
+
+      
+    </div>
+  ) : (
+    <p className="text-gray-500 text-sm italic">No levels assigned</p>
+  )}
+
+  
+</div>
+
+
+
+
+  {/* Column 3 — Actions (Edit/Delete) */}
+  <div className="flex justify-end gap-2">
+    <button
+      onClick={() => handleEditAssignment(action)}
+      disabled={localLoading}
+      className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+    >
+      <Edit2 className="w-4 h-4" />
+    </button>
+
+  {/*  <button
+      onClick={() => deleteAction(action.id)}
+      disabled={localLoading}
+      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+    >
+      <Trash2 className="w-4 h-4" />
+    </button> */}
+  </div>
+</div>
+
               )}
             </div>
           );
         })}
 
-        {actions.length === 0 && !isAdding && (
-          <div className="text-center py-12 border-2 border-dashed border-gray-300 rounded-lg">
-            <div className="text-gray-400 mb-3">
-              <svg className="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-medium text-gray-600 mb-2">No actions yet</h3>
-            <p className="text-gray-500 mb-4">Get started by creating your first action</p>
+        {actionsToShow.length === 0 && !isAdding && (
+          <div className="text-center py-12 rounded-lg">
+            <h3 className="text-lg font-medium text-gray-600 mb-2">No actions available</h3>
+            <p className="text-gray-500 mb-4">Create some actions to get started</p>
             <button
-              onClick={handleAddActions}
+              onClick={() => setIsAdding(true)}
               className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
             >
-              Add Actions
+              Create Actions
             </button>
           </div>
         )}
       </div>
 
-      {/* User Assignment Side Popup */}
-      {selectedAction && (
+      {/* Action Assignment Side Popup */}
+      {showActionPopup && (
         <div className="fixed inset-0 z-50 overflow-hidden">
           <div
-            onClick={handleClosePopup}
+            onClick={closeActionPopup}
             style={{
               position: "fixed",
               top: 0,
@@ -545,16 +737,27 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
             <div className="flex flex-col h-full">
               {/* Header */}
               <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-800">
-                    {getActionName(selectedAction)}
-                  </h3>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {getActionDescription(selectedAction)}
-                  </p>
+                <div className="flex items-center gap-3">
+                  {selectedActionForAssignment && (
+                    <button
+                      onClick={goBackToActionSelection}
+                      className="p-1 hover:bg-gray-100 rounded transition-colors"
+                      disabled={localLoading}
+                    >
+                      <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+                  )}
+                <h3 className="text-lg font-semibold text-gray-800">
+  {selectedActionForAssignment
+    ? `Assign Users - ${selectedActionForAssignment.label || selectedActionForAssignment.name}`
+    : 'Select Action'}
+</h3>
+
                 </div>
-                <button 
-                  onClick={handleClosePopup} 
+                <button
+                  onClick={closeActionPopup}
                   className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
                   disabled={localLoading}
                 >
@@ -564,130 +767,215 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
 
               {/* Content */}
               <div className="flex-1 overflow-y-auto p-6">
-                {/* Selected Users Chips */}
-                {selectedUsers.length > 0 && (
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Selected Users ({selectedUsers.length})
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedUsers.map(user => (
-                        <div 
-                          key={user.id} 
-                          className="flex items-center gap-2 bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm"
+                {!selectedActionForAssignment ? (
+                  // Action Selection with Dropdown
+                  <div className="space-y-6">
+                    {/* Pending assignments summary inside popup */}
+                    {pendingAssignments.length > 0 && (
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <h4 className="font-medium text-blue-800 mb-2">
+                          Pending Assignments ({pendingAssignments.length})
+                        </h4>
+                        <ul className="text-sm text-blue-700 space-y-1">
+                          {pendingAssignments.map(assignment => (
+                            <li key={assignment.action.id}>
+                              • {assignment.action.label || assignment.action.name}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div>
+                      <h4 className="font-medium text-gray-700 mb-4">Select an Action</h4>
+
+                      {/* Actions Dropdown */}
+                      <div className="relative">
+                        <button
+                          onClick={() => setShowActionsDropdown(!showActionsDropdown)}
+                          className="w-full flex items-center justify-between p-3 border border-gray-300 rounded-lg bg-white hover:border-blue-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-colors"
                         >
-                          <span>{user.email}</span>
-                          <button
-                            onClick={() => handleRemoveSelectedUser(user.id)}
-                            className="hover:text-blue-600 transition-colors"
-                            disabled={localLoading}
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
+                          <span className="text-gray-500">
+                            Choose an action...
+                          </span>
+                          <ChevronDown
+                            className={`w-5 h-5 text-gray-400 transition-transform ${showActionsDropdown ? 'transform rotate-180' : ''
+                              }`}
+                          />
+                        </button>
+
+                        {/* Dropdown Menu */}
+                        {showActionsDropdown && (
+                          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto z-10">
+                            {actions.map(action => {
+                              const isPending = pendingAssignments.some(pa => pa.action.id === action.id);
+                              const isAssigned = getAssignedAction(action.id) && !isPending;
+
+                              return (
+                                <button
+                                  key={action.id}
+                                  onClick={() => handleActionSelect(action)}
+                                  className="w-full px-4 py-3 text-left hover:bg-blue-50 border-b border-gray-100 last:border-b-0 transition-colors"
+                                >
+                                  <div className="font-medium text-gray-800 flex items-center gap-2">
+                                    {action.label || action.name}
+                                    {isPending && (
+                                      <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">
+                                        Pending
+                                      </span>
+                                    )}
+                           
+                                  </div>
+                                  <div className="text-sm text-gray-600 mt-1">{action.description}</div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Save All Assignments Button */}
+                    {pendingAssignments.length > 0 && (
+                      <button
+                        onClick={saveAllAssignments}
+                        disabled={localLoading}
+                        className="w-full bg-green-600 text-white py-3 px-4 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors flex items-center justify-center gap-2"
+                      >
+                        {localLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Saving All...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="w-4 h-4" />
+                            Save All Assignments ({pendingAssignments.length})
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  // Level Assignment
+                  <div className="space-y-6">
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <h4 className="font-medium text-gray-800 mb-1">
+                        {selectedActionForAssignment.label || selectedActionForAssignment.name}
+                      </h4>
+                      <p className="text-sm text-gray-600">{selectedActionForAssignment.description}</p>
+                    </div>
+
+                    {/* Levels */}
+                    <div className="space-y-4">
+                      {assignmentLevels.map((level, index) => (
+                        <div key={level.id} className="border border-gray-200 rounded-lg p-4">
+                          <div className="flex items-center justify-between mb-4">
+                            <h5 className="font-medium text-gray-800">{level.name}</h5>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-gray-500">
+                                {level.users.length} user{level.users.length !== 1 ? 's' : ''}
+                              </span>
+                              {assignmentLevels.length > 1 && (
+                                <button
+                                  onClick={() => handleRemoveLevel(level.id)}
+                                  className="p-1 text-red-600 hover:bg-red-50 rounded transition-colors"
+                                  disabled={localLoading}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Selected Users */}
+                          {level.users.length > 0 && (
+                            <div className="mb-4">
+                              <div className="flex flex-wrap gap-2">
+                                {level.users.map(user => (
+                                  <div
+                                    key={user.id}
+                                    className="flex items-center gap-2 bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm"
+                                  >
+                                    <span>{user.email}</span>
+                                    <button
+                                      onClick={() => handleRemoveUser(user.id, level.id)}
+                                      className="hover:text-blue-600 transition-colors"
+                                      disabled={localLoading}
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* User Search */}
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Add Users
+                            </label>
+                            <div className="relative mb-2">
+                              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                              <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                                placeholder="Search by email..."
+                                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+                                disabled={localLoading}
+                              />
+                            </div>
+
+                            {/* Search Results */}
+                            {searchQuery && filteredUsers.length > 0 && (
+                              <div className="border border-gray-200 rounded-lg bg-white shadow-lg max-h-40 overflow-y-auto">
+                                {filteredUsers.map(user => (
+                                  <button
+                                    key={user.id}
+                                    onClick={() => handleUserSelect(user, level.id)}
+                                    className="w-full px-4 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors disabled:opacity-50"
+                                    disabled={localLoading || level.users.some(u => u.id === user.id)}
+                                  >
+                                    <div className="font-medium text-gray-800">{user.email}</div>
+                                    <div className="text-sm text-gray-500 capitalize">{user.role}</div>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+
+                            {searchQuery && filteredUsers.length === 0 && (
+                              <div className="px-3 py-2 text-sm text-gray-500 text-center border border-gray-200 rounded-lg">
+                                No users found
+                              </div>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
+
+                    {/* Add Level Button */}
+                    <button
+                      onClick={handleAddLevel}
+                      className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors w-full justify-center py-2 border border-dashed border-gray-300 rounded-lg hover:border-blue-300"
+                      disabled={localLoading}
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add Level
+                    </button>
+
+                    {/* Save to State Button */}
+                    <button
+                      onClick={saveActionAssignmentToState}
+                      disabled={localLoading || assignmentLevels.some(level => level.users.length === 0)}
+                      className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Save className="w-4 h-4" />
+                      Save to State & Add Another
+                    </button>
                   </div>
                 )}
-
-                {/* Search Section */}
-             {/* Search Section */}
-<div className="mb-6">
-  <label className="block text-sm font-medium text-gray-700 mb-2">
-    Search Users by Email
-  </label>
-  <div className="flex gap-2">
-    {/* Input */}
-    <div className="relative flex-1">
-      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-      <input
-        type="text"
-        value={searchQuery}
-        onChange={e => setSearchQuery(e.target.value)}
-        placeholder="Type user email..."
-        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
-        disabled={localLoading}
-      />
-
-      {/* Search Results Dropdown */}
-      {searchQuery && filteredUsers.length > 0 && (
-        <div className="mt-2 border border-gray-200 rounded-lg bg-white shadow-lg max-h-60 overflow-y-auto absolute w-full z-10">
-          {filteredUsers.map(user => (
-            <button
-              key={user.id}
-              onClick={() => handleUserSelect(user)}
-              className="w-full px-4 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors"
-              disabled={localLoading}
-            >
-              <div className="font-medium text-gray-800">{user.email}</div>
-              <div className="text-sm text-gray-500 capitalize">{user.role}</div>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {searchQuery && filteredUsers.length === 0 && (
-        <div className="mt-2 px-4 py-3 text-sm text-gray-500 text-center border border-gray-200 rounded-lg absolute w-full z-10">
-          No users found
-        </div>
-      )}
-    </div>
-
-    {/* Save Button */}
-    <button
-      onClick={handleSaveUsers}
-      disabled={selectedUsers.length === 0 || localLoading}
-      className="bg-[#0080F7] text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-    >
-      {localLoading ? (
-        <>
-          <Loader2 className="w-4 h-4 animate-spin" />
-          Saving...
-        </>
-      ) : (
-        <>
-          Save 
-        </>
-      )}
-    </button>
-  </div>
-</div>
-
-
-              
-
-                {/* Saved Users Section */}
-                <div className="mt-8">
-                  <h4 className="font-medium text-gray-800 mb-4">Currently Assigned Users</h4>
-
-                  {savedUsersForSelectedAction.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-200 rounded-lg">
-                      <Users className="w-12 h-12 mx-auto mb-2 text-gray-300" />
-                      <p>No users assigned yet</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {savedUsersForSelectedAction.map(actionUser => (
-                        <div
-                          key={actionUser.id}
-                          className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:border-gray-300 transition-colors"
-                        >
-                          <div>
-                            <div className="font-medium text-gray-800">{actionUser.email}</div>
-                            <div className="text-sm text-gray-500 capitalize">{actionUser.role}</div>
-                          </div>
-                          <button
-                            onClick={() => handleRemoveSavedUser(actionUser.id)}
-                            disabled={localLoading}
-                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </div>
             </div>
           </div>

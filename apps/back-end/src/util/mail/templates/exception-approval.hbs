@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Exception Approval Required – SO #{{SO_Number}}</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        line-height: 1.6;
+        color: #333;
+      }
+      h2 {
+        color: #000000;
+      }
+      .section {
+        margin-bottom: 16px;
+      }
+      .label {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Exception Approval Required – SO #{{SO_Number}}</h2>
+
+    <p>Hi {{Approver_Name}},</p>
+
+    <p>
+      An exception request has been submitted and requires your approval.
+      Please review the details below:
+    </p>
+
+    <div class="section">
+      <div class="label">Request Details:</div>
+      <p>SO No: {{SO_Number}}<br />
+      Customer: {{Customer_Name}}<br />
+      Requested By: {{Requested_By}}<br />
+      Requested On: {{Requested_On}}<br />
+      Status: {{status}}</p>
+    </div>
+
+    <div class="section">
+      <div class="label">Payment Details:</div>
+      <p>
+        Payment Term: {{paymentDetails.term}}<br />
+        Payment Type: {{paymentDetails.type}}<br />
+        Billed To: {{paymentDetails.billedTo}}<br />
+        LC Number: {{paymentDetails.lcNumber}}<br />
+        Validity: {{paymentDetails.validity}}<br />
+        Total Amount: {{paymentDetails.totalAmount}}<br />
+        Received: {{paymentDetails.received}}
+      </p>
+    </div>
+
+    <div class="section">
+      <div class="label">Delivery Details:</div>
+      <p>
+        Ship From: {{deliveryDetails.shipFrom}}<br />
+        Ship To: {{deliveryDetails.shipTo}}<br />
+        Incoterm: {{deliveryDetails.incoterm}}
+      </p>
+    </div>
+
+    <div class="section">
+      <div class="label">Sub Order Details:</div>
+      <p>
+        Total Value: {{subOrderDetails.totalValue}}<br />
+        Requested Delivery Date: {{subOrderDetails.requestedDeliveryDate}}
+      </p>
+    </div>
+
+    <p>
+      Kindly review and approve to proceed further with the order processing.
+    </p>
+
+    <p>Best regards,<br /></p>
+  </body>
+</html>
