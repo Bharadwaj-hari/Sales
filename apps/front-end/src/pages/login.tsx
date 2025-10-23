@@ -27,11 +27,17 @@ const Login = () => {
   const [canResend, setCanResend] = useState(false);
   const verifyOtpSuccess = useAuthStore((state) => state.verifyOtpSuccess);
 
-  useEffect(() => {
-    if (verifyOtpSuccess) {
+ useEffect(() => {
+  if (verifyOtpSuccess) {
+    const user = useAuthStore.getState().user;
+    if (user.role === "Approver") {
+      navigate("/Approvals");
+    } else {
       navigate("/");
     }
-  }, [verifyOtpSuccess]);
+  }
+}, [verifyOtpSuccess]);
+
 
   useEffect(() => {
     const queryParams = new URLSearchParams(location.search);
@@ -44,7 +50,11 @@ const Login = () => {
         const userData = JSON.parse(decodeURIComponent(user));
         setTokens(accessToken, refreshToken, userData);
         setError(null);
-        navigate("/");
+        if (userData.role === "Approver") {
+      navigate("/Approvals");
+    } else {
+      navigate("/");
+    }
       } catch (err) {
         setError("SSO login failed: Please Enter a Email and Get Otp to move  forward");
         navigate("/login");
