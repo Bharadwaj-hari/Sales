@@ -51,6 +51,7 @@ export const KANBAN_API_ENDPOINTS = {
 
 export const ACTIONS_API_ENDPOINTS = {
   GET_ACTIONS: '/actions', // this matches your backend route
+  GET_ASSIGNED_ACTIONS:'/actions'
 };
 
 
