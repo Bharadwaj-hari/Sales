@@ -70,6 +70,8 @@ export const useActionStore = create<ActionState>((set, get) => ({
     }
   },
 
+
+
   // Create bulk actions
   createBulkActions: async (actionsData: ActionFormData[]) => {
     set({ loading: true });
@@ -130,15 +132,20 @@ export const useActionStore = create<ActionState>((set, get) => ({
 
   // Save assignments
 // In your saveAssignments function:
+// In your store (action.store.ts), update the saveAssignments function:
 saveAssignments: async (assignments: any[]) => {
   set({ loading: true });
   try {
     await actionService.saveBulkAssignments(assignments);
     
-    // Refresh assigned actions from backend
-    const refreshedAssignedActions = await actionService.getAssignedActions();
+    // Refresh both actions and assigned actions to get complete data
+    const [refreshedActions, refreshedAssignedActions] = await Promise.all([
+      actionService.getActions(),
+      actionService.getAssignedActions()
+    ]);
     
     set({ 
+      actions: refreshedActions,
       assignedActions: refreshedAssignedActions,
       loading: false 
     });
