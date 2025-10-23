@@ -753,7 +753,7 @@ const handleExtractedSave = async () => {
         <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
           <div>
-            <div className="text-gray-500">Incoterm</div>
+            <div className="text-[#3D404A] font-normal">Incoterm</div>
             {isEditing ? (
               <input
                 type="text"
@@ -766,7 +766,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div>
-            <div className="text-gray-500">Ship From</div>
+            <div className="text-[#3D404A] font-normal">Ship From</div>
             {isEditing ? (
               <input
                 type="text"
@@ -779,7 +779,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div>
-            <div className="text-gray-500">Ship To</div>
+            <div className="text-[#3D404A] font-normal">Ship To</div>
             {isEditing ? (
               <input
                 type="text"
@@ -802,7 +802,7 @@ const handleExtractedSave = async () => {
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
-            <p className="text-sm text-gray-600">Payment term</p>
+            <p className="text-[#3D404A] font-normal">Payment term</p>
             {isEditing ? (
               <input
                 type="text"
@@ -815,7 +815,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Billed to</p>
+            <p className="text-[#3D404A] font-normal">Billed to</p>
             {isEditing ? (
               <input
                 type="text"
@@ -828,7 +828,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Total Order amount</p>
+            <p className="text-[#3D404A] font-normal">Total Order amount</p>
             {isEditing ? (
               <span className="font-bold text-gray-900 text-lg">
                 ₹{editData?.payment.totalAmount.toLocaleString("en-IN")}

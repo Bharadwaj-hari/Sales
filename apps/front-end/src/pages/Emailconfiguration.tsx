@@ -722,7 +722,7 @@ const saveAllAssignments = async () => {
                       <button
                         onClick={saveAllAssignments}
                         disabled={loading}
-                        className="w-full bg-green-600 text-white py-3 px-4 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors flex items-center justify-center gap-2"
+                        className="w-full bg-[#0080F7] text-white py-3 px-4 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors flex items-center justify-center gap-2"
                       >
                         {loading ? (
                           <>
@@ -731,7 +731,7 @@ const saveAllAssignments = async () => {
                           </>
                         ) : (
                           <>
-                            <Save className="w-4 h-4" />
+                          
                             Save All Assignments ({pendingAssignments.length})
                           </>
                         )}
@@ -852,9 +852,9 @@ const saveAllAssignments = async () => {
                     <button
                       onClick={saveActionAssignmentToState}
                       disabled={loading || assignmentLevels.some(level => level.users.length === 0)}
-                      className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                      className="w-full bg-[#0080F7] text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                     >
-                      <Save className="w-4 h-4" />
+                     
                       Save to State & Add Another
                     </button>
                   </div>
