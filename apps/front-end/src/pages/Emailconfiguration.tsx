@@ -292,19 +292,24 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
   };
 
 
-  const saveAllAssignments = async () => {
-    if (pendingAssignments.length === 0) {
-      return;
-    }
+const saveAllAssignments = async () => {
+  if (pendingAssignments.length === 0) {
+    return;
+  }
 
-    try {
-      await saveAssignments(pendingAssignments);
-      setPendingAssignments([]);
-      closeActionPopup();
-    } catch (error) {
-      console.error("Failed to save action assignments:", error);
-    }
-  };
+  try {
+    await saveAssignments(pendingAssignments);
+    setPendingAssignments([]);
+    
+    // Refresh both actions and assigned actions to get the latest data
+    await loadActions();
+    await loadAssignedActions();
+    
+    closeActionPopup();
+  } catch (error) {
+    console.error("Failed to save action assignments:", error);
+  }
+};
 
 
   const removePendingAssignment = (actionId: string) => {
