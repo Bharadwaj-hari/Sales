@@ -324,6 +324,7 @@ export default function SubOrderFullDetails() {
     shipTo?: string;
   }>({});
   const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
+  const [isSendingException, setIsSendingException] = useState(false);
 
   // Add this state to track if delivery has been modified
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
@@ -1668,20 +1669,30 @@ export default function SubOrderFullDetails() {
         const baseItem = p.salesOrderItem || "000010";
         const uniqueSalesOrderItem = `${baseItem}`;
         const lineItemKey = `${p.code}-${uniqueSalesOrderItem}-updated`;
-        return { ...p, lineItemKey, uniqueSalesOrderItem };
+
+          const latestApprovedValues = getLatestApprovedValues(
+      p.code,
+      p.salesOrderItem,
+      approvals,
+      subOrderData?.subOrder.id || ""
+    );
+    
+    const latestQuantity = latestApprovedValues?.quantity || p.oldQuantity;
+        return { ...p, lineItemKey, uniqueSalesOrderItem, latestQuantity  };
       })
       .filter(p => {
         const isPriceChange = isPriceEditMode &&
           p.pricePerWp !== p.oldPricePerWp &&
           p.reason?.trim();
 
-        return !processedLineItems.has(p.lineItemKey) && !isPriceChange;
+           const hasQuantityChange = p.quantity !== p.latestQuantity;
+        return !processedLineItems.has(p.lineItemKey) && !isPriceChange && hasQuantityChange;
       })
       .map(p => ({
         materialCode: p.code,
         materialDescription: p.name,
         wattPeak: p.wattPeak,
-        oldQuantity: p.oldQuantity,
+        oldQuantity: p.latestQuantity,
         newQuantity: p.quantity,
         oldPricePerWp: p.pricePerWp,
         pricePerWp: p.pricePerWp,
@@ -2251,6 +2262,7 @@ export default function SubOrderFullDetails() {
       return;
     }
 
+     setIsSendingException(true);
     let req = {
       orderSplitId,
       requestType: "EXCEPTION",
@@ -2283,6 +2295,10 @@ export default function SubOrderFullDetails() {
         "Failed to send one or more approval requests";
       toast.error(errorMessage);
     }
+     finally {
+    // Reset loading state
+    setIsSendingException(false);
+  }
   };
 
   const handleEditPriceAll = () => {
@@ -4318,11 +4334,42 @@ export default function SubOrderFullDetails() {
             </button>
 
             <button
-              onClick={handleExceptionApporval}
-              className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
-            >
-              Send for Exception Approval
-            </button>
+  onClick={handleExceptionApporval}
+  disabled={isSendingException}
+  className={`px-4 py-2 text-sm rounded flex items-center justify-center ${
+    isSendingException 
+      ? "bg-gray-300 text-gray-500 cursor-not-allowed" 
+      : "bg-[#FFFFFF] text-[#3D404A] hover:bg-blue-700 hover:text-white"
+  }`}
+>
+  {isSendingException ? (
+    <>
+      <svg
+        className="animate-spin h-4 w-4 text-gray-500 mr-2"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <circle
+          className="opacity-25"
+          cx="12"
+          cy="12"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="4"
+        ></circle>
+        <path
+          className="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+        ></path>
+      </svg>
+      Sending...
+    </>
+  ) : (
+    "Send for Exception Approval"
+  )}
+</button>
           </div>
         )}
       </div>
