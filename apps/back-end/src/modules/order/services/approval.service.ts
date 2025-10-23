@@ -186,21 +186,33 @@ export class ApprovalService {
     }
 
     const savedApproval = await this.approvalRepo.save(approval);
+    console.log('savedApproval',savedApproval);
+     const approvalWithRelations = await this.approvalRepo.findOne({
+    where: { requestId: savedApproval.requestId },
+    relations: ['requestedBy'] // This ensures the full UserEntity is loaded
+  });
+
+  if (!approvalWithRelations) {
+    throw new InternalServerErrorException('Failed to load approval after creation');
+  }
+
+  console.log('approvalWithRelations', approvalWithRelations);
+
 
     // Send notification to requester
-    if (savedApproval.requestedBy?.email) {
-      await this.mailService.sendMail({
-        to: savedApproval.requestedBy.email,
-        subject: `Approval Notification: ${savedApproval.requestType}`,
-        template: Template.approval,
-        dynamicData: this.buildEmailDynamicData(savedApproval, savedApproval.requestedBy.email),
-      });
-    }
+   if (approvalWithRelations.requestedBy?.email) {
+    await this.mailService.sendMail({
+      to: approvalWithRelations.requestedBy.email,
+      subject: `Approval Notification: ${approvalWithRelations.requestType}`,
+      template: Template.approval,
+      dynamicData: this.buildEmailDynamicData(approvalWithRelations, approvalWithRelations.requestedBy.email),
+    });
+  }
 
     // Send email to Level 1 users when approval is created
-    await this.sendEmailForAction(savedApproval, 'PENDING');
+    await this.sendEmailForAction(approvalWithRelations, 'PENDING');
 
-    return savedApproval;
+  return approvalWithRelations;
   }
 
   async getApprovalsForOrder(orderSplitId: string) {
@@ -430,7 +442,7 @@ export class ApprovalService {
             await this.sendEmailForAction(approval, status);
           },
 
-        EXCEPTION: async () => {
+EXCEPTION: async () => {
   // Update SAP R2/R3 flag
   if (status === "PARTIAL_APPROVED") {
     updateSoDetailsR2R3(orderId, 'X');
@@ -438,36 +450,11 @@ export class ApprovalService {
     // Send email to Level 2 users for partial approval
     await this.sendEmailForAction(approval, 'PARTIAL_APPROVED');
 
-    // ✅ Trigger Exceptional Approval 2
-    const existingSecondApproval = await this.approvalRepo.findOne({
-      where: {
-        orderSplitId: approval.orderSplitId,
-        requestType: 'EXCEPTION',
-        status: 'PENDING',
-      },
-      order: { createdAt: 'DESC' },
-    });
-
-    if (!existingSecondApproval) {
-      const secondApproval = this.approvalRepo.create({
-        orderId: approval.orderId,
-        orderSplitId: approval.orderSplitId,
-        requestType: 'EXCEPTION',
-        status: 'PENDING',
-        requestedBy: approval.requestedBy,
-        requestedDate: new Date(),
-        details: approval.details,
-      });
-
-      await this.approvalRepo.save(secondApproval);
-      this.logger.log(`Triggered Exceptional Approval 2 for orderSplitId=${approval.orderSplitId}`);
-      
-      // DON'T send email here - the second approval should be handled separately
-      // when someone approves the second approval
-    } else {
-      this.logger.log(`Exceptional Approval 2 already exists for orderSplitId=${approval.orderSplitId}`);
-    }
-  } else {
+    // ✅ REMOVED the automatic second approval creation
+    // The workflow stops here - no second approval is created
+    this.logger.log(`EXCEPTION request partially approved. SAP updated and Level 2 users notified.`);
+    
+  } else if (status === "APPROVED") {
     updateSoDetailsR2R3(orderId, ' ');
     
     // Send final approval email to all involved users
@@ -894,6 +881,7 @@ private async sendEmailForAction(approval: Approval, status?: string) {
 
   const normalizedType = approval.requestType.replace(/\s+/g, '_').toUpperCase();
   let levelNumber = 1;
+  let targetUsers: { email: string }[] = [];
 
   // Determine which level users to send emails to based on action type and status
   if (normalizedType === 'EXCEPTION') {
@@ -902,52 +890,62 @@ private async sendEmailForAction(approval: Approval, status?: string) {
       const existingApprovals = await this.approvalRepo.find({
         where: {
           orderSplitId: approval.orderSplitId,
-          requestType: 'EXCEPTION'
+          requestType: 'EXCEPTION',
+           status: 'Pending' 
         },
         order: { createdAt: 'ASC' }
       });
-
+ this.logger.log(`Found ${existingApprovals.length} PENDING EXCEPTION approvals for orderSplitId=${approval.orderSplitId}`);
       levelNumber = existingApprovals.length === 1 ? 1 : 2;
-      this.logger.log(`Sending EXCEPTION ${status} email to Level ${levelNumber} users`);
+         this.logger.log(`Sending EXCEPTION ${status} email to Level ${levelNumber} users`);
+      
+      // Get ONLY the users assigned to this specific level
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending EXCEPTION ${status} email to ${targetUsers.length} Level ${levelNumber} users`);
     } else if (status === 'PARTIAL_APPROVED') {
       levelNumber = 2;
-      this.logger.log(`Sending EXCEPTION PARTIAL_APPROVED email to Level 2 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending EXCEPTION PARTIAL_APPROVED email to ${targetUsers.length} Level 2 users`);
     } else if (status === 'APPROVED' || status === 'REJECTED') {
       levelNumber = 3;
-      this.logger.log(`Sending EXCEPTION ${status} email to Level 3 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending EXCEPTION ${status} email to ${targetUsers.length} Level 3 users`);
     }
   } 
   else if (normalizedType === 'PAYMENT') {
     if (status === 'PENDING') {
       levelNumber = 1;
-      this.logger.log(`Sending PAYMENT PENDING email to Level 1 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending PAYMENT PENDING email to ${targetUsers.length} Level 1 users`);
     } else if (status === 'PARTIAL_APPROVED') {
       levelNumber = 2;
-      this.logger.log(`Sending PAYMENT PARTIAL_APPROVED email to Level 2 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending PAYMENT PARTIAL_APPROVED email to ${targetUsers.length} Level 2 users`);
     } else if (status === 'APPROVED' || status === 'REJECTED') {
       levelNumber = 3;
-      this.logger.log(`Sending PAYMENT ${status} email to Level 3 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending PAYMENT ${status} email to ${targetUsers.length} Level 3 users`);
     }
   }
   // For other approval types (LINE_ITEM, PRICE_CHANGE, DELIVERY_EDIT, etc.)
   else {
     if (status === 'PENDING') {
       levelNumber = 1;
-      this.logger.log(`Sending ${normalizedType} PENDING email to Level 1 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending ${normalizedType} PENDING email to ${targetUsers.length} Level 1 users`);
     } else if (status === 'PARTIAL_APPROVED') {
       levelNumber = 2;
-      this.logger.log(`Sending ${normalizedType} PARTIAL_APPROVED email to Level 2 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending ${normalizedType} PARTIAL_APPROVED email to ${targetUsers.length} Level 2 users`);
     } else if (status === 'APPROVED' || status === 'REJECTED') {
       levelNumber = 3;
-      this.logger.log(`Sending ${normalizedType} ${status} email to Level 3 users`);
+      targetUsers = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
+      this.logger.log(`Sending ${normalizedType} ${status} email to ${targetUsers.length} Level 3 users`);
     }
   }
 
-  // Get users for the determined level
-  const users = await this.getUsersForApprovalLevel(approval.requestType, levelNumber);
-
   // If no users found for the determined level, apply fallback logic
-  if (users.length === 0) {
+  if (targetUsers.length === 0) {
     // For APPROVED/REJECTED status with no Level 3 users, just log and return (no email needed)
     if ((status === 'APPROVED' || status === 'REJECTED') && levelNumber === 3) {
       this.logger.log(`No Level 3 users configured for ${approval.requestType} ${status}. No email sent.`);
@@ -975,8 +973,9 @@ private async sendEmailForAction(approval: Approval, status?: string) {
   }
 
   // Send emails to the found users
-  await this.sendEmailsToUsers(approval, status, users, levelNumber);
+  await this.sendEmailsToUsers(approval, status, targetUsers, levelNumber);
 }
+
 
 private async sendEmailsToUsers(approval: Approval, status: string, users: { email: string }[], levelNumber: number) {
   this.logger.log(`Sending ${approval.requestType} ${status} emails to ${users.length} users at Level ${levelNumber}`);
