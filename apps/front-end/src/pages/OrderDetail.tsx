@@ -933,7 +933,7 @@ const handleExtractedSave = async () => {
           orderId={orderData.quote_Id}
           customerName={orderData.opportunity.account.account_name}
           salesPerson={orderData?.opportunity?.opportunity_owner}
-          orderDate="2023-08-15"
+          orderDate={new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}  
           originalMaterials={orderData.lineItems.map((v) => {
             return {
               materialCode: v.material_code,
