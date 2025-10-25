@@ -66,6 +66,7 @@ class AdditionalDetailsDto {
   @IsString()
   incotermsClassification?: string;
 
+
   @IsOptional()
   @IsString()
   priceListType?: string;
@@ -91,6 +92,11 @@ export class CreateOrderSplitDto {
   @IsNotEmpty()
   @IsString()
   shipTo: string;
+
+  @IsOptional()
+  @IsString()
+  orderDate?: string;
+
 
   @IsOptional()
   @IsString()

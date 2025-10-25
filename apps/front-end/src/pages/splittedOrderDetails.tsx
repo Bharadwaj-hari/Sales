@@ -20,6 +20,7 @@ import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import Upload from '../assets/icons/UploadIcon.png'
 
+
 interface Product {
   code: string;
   name: string;
@@ -37,6 +38,7 @@ interface Product {
   isEditingPrice?: boolean;
   canEditPrice?: boolean;
   CRDD?: string;
+  materialDescription: string;
 }
 
 interface SubOrderData {
@@ -56,6 +58,7 @@ interface SubOrderData {
     product: string;
     quantity: number;
     totalValue: number;
+    crdd?: string;
   };
   delivery: {
     incoterm: string;
@@ -109,6 +112,8 @@ function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData
     const wattPeak = matchedPrice?.wattPeak;
     const CRDD = master.requested_delivery_date;
 
+    console.log('CRDD', CRDD);
+
     const quantity = material?.quantity || Number(material?.quantity) || 0;
     const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || matchedPrice?.Amount || 0;
     const materialMultiplier = Number(productCode.slice(-4, -1)) || 1;
@@ -136,7 +141,7 @@ function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData
     subOrder: {
       id: sub.soNumber || "N/A",
       customer: master.opportunity?.account?.account_name || "Shashank",
-      orderDate: master.document_date || "2025-08-26",
+      orderDate:sub.orderDate,
       totalValue: totalValue,
       products: products,
       requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
@@ -148,6 +153,7 @@ function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData
       product: `${master.module_type} (${products[0]?.code || "N/A"})`,
       quantity: Number(master.lineItems?.[0]?.quantity) || 18878,
       totalValue: Number(master.total_price) || 97609920,
+      crdd: master.requested_delivery_date || ""
     },
     delivery: {
       incoterm: sub.incotermsClassification || "",
@@ -448,6 +454,8 @@ export default function SubOrderFullDetails() {
     ) || false;
   };
 
+  
+
   useEffect(() => {
     setIsPriceEditingDisabled(hasPendingLineItemApprovals());
   }, [approvals, splitId]);
@@ -479,6 +487,8 @@ export default function SubOrderFullDetails() {
       fetchLedger();
     }
   }, [subOrderData]);
+
+
 
   const handleDeliverySave = () => {
     if (!editData) return;
@@ -801,6 +811,11 @@ export default function SubOrderFullDetails() {
     setOriginalTotal(null);
     setEditingLineItemIndex(null);
     toast.info("Changes discarded");
+    
+    setShowLineItemInputs(false);
+    setShowCancelLineItem(false);
+    setLineItemChanged(false);
+    setEditingLineItemIndex(null);
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1420,7 +1435,7 @@ export default function SubOrderFullDetails() {
     );
   };
 
-  const handleSendAllApprovals = async () => {
+const handleSendAllApprovals = async () => {
     const pendingApprovalNames = getPendingApprovalNames();
 
     if (pendingApprovalNames.length > 0) {
@@ -1538,6 +1553,7 @@ export default function SubOrderFullDetails() {
             }
 
             processedLineItems.add(lineItemKey);
+             const materialMultiplier = Number(product.materialCode.slice(-4, -1)) || 1;
 
 
             approvalsToSend.push({
@@ -1569,7 +1585,8 @@ export default function SubOrderFullDetails() {
                     oldPricePerWp: product.pricePerWp,
                     pricePerWp: editedPrice,
                     originalWp: product.originalWp,
-                    total: product.newQuantity * editedPrice,
+                    newTotal:  product.newQuantity * editedPrice * materialMultiplier,
+                    oldTotal: product.newQuantity * product.pricePerWp * materialMultiplier,
                     reason: reason,
                     salesOrderItem: product.salesOrderItem, // Keep original salesOrderItem
                     isNew: product.isNew,
@@ -1758,6 +1775,8 @@ export default function SubOrderFullDetails() {
         }
         processedLineItems.add(lineItemKey);
 
+           const materialMultiplier = Number(product.code.slice(-4, -1)) || 1;
+
         approvalsToSend.push({
           orderSplitId,
           requestType: "PRICE CHANGE",
@@ -1787,7 +1806,8 @@ export default function SubOrderFullDetails() {
                 oldPricePerWp: product.oldPricePerWp,
                 pricePerWp: newPrice,
                 originalWp: product.originalWp,
-                total: product.quantity * newPrice,
+                oldTotal:  product.quantity * product.oldPricePerWp * materialMultiplier,
+                newTotal:product.quantity * newPrice * materialMultiplier,
                 reason,
                 salesOrderItem: product.salesOrderItem || "000010", // Use actual salesOrderItem
               },
@@ -1979,6 +1999,8 @@ export default function SubOrderFullDetails() {
       setIsSendingApprovals(false);
     }
   };
+
+  
 
 
   // Add these functions near your other handler functions:
@@ -2262,7 +2284,7 @@ export default function SubOrderFullDetails() {
       return;
     }
 
-     setIsSendingException(true);
+    setIsSendingException(true);
     let req = {
       orderSplitId,
       requestType: "EXCEPTION",
@@ -2295,10 +2317,10 @@ export default function SubOrderFullDetails() {
         "Failed to send one or more approval requests";
       toast.error(errorMessage);
     }
-     finally {
-    // Reset loading state
-    setIsSendingException(false);
-  }
+    finally {
+      // Reset loading state
+      setIsSendingException(false);
+    }
   };
 
   const handleEditPriceAll = () => {
@@ -2762,11 +2784,7 @@ export default function SubOrderFullDetails() {
           <div className="px-4 py-2">
             <div className="text-[#3D404A] font-normal">Order date</div>
             <div className="text-[#3D404A] font-medium">
-              {subOrderData?.masterOrder?.orderDate
-                ? new Date(subOrderData.masterOrder.orderDate)
-                  .toLocaleDateString("en-GB")
-                  .replace(/\//g, "-")
-                : ""}
+             {subOrderData.subOrder.orderDate}
             </div>
           </div>
 
@@ -2823,8 +2841,8 @@ export default function SubOrderFullDetails() {
           </div>
 
           <div className="px-4 py-2">
-            <div className="text-[#3D404A] font-normal">Product</div>
-            <div className="text-[#3D404A] font-medium">{subOrderData.masterOrder.product}</div>
+            <div className="text-[#3D404A] font-normal">Sales Person</div>
+            <div className="text-[#3D404A] font-medium">{selectedOrder.opportunity.opportunity_owner}</div>
           </div>
 
           <div className="px-4 py-2">
@@ -2835,11 +2853,11 @@ export default function SubOrderFullDetails() {
           <div className="px-4 py-2">
             <div className="text-[#3D404A] font-normal">CRDD</div>
             <div className="text-[#3D404A] font-medium">
-              {subOrderData?.masterOrder?.orderDate
-                ? new Date(subOrderData.masterOrder.orderDate)
+              {subOrderData?.masterOrder?.crdd
+                ? new Date(subOrderData.masterOrder.crdd)
                   .toLocaleDateString("en-GB")
                   .replace(/\//g, "-")
-                : ""}
+                : "N/A"}
             </div>
           </div>
         </div>
@@ -2954,10 +2972,10 @@ export default function SubOrderFullDetails() {
                           </div>
                         </div>
 
-                        {/* Material Description */}
+                        {/* Material Descritpion */}
                         <div className="col-span-3 pr-4 border-r border-gray-300">
                           <div className="text-[#3D404A] font-normal">Material Description</div>
-                          <div>{product.name}</div>
+                          <div>{product.materialDescription}</div>
                         </div>
 
                         {/* Watt Peak */}
@@ -3609,7 +3627,7 @@ export default function SubOrderFullDetails() {
                                           <div className="mt-2">
                                             <input
                                               type="text"
-                                              value={approvalReasons[uniqueKey] ?? product.reason}
+                                              value={approvalReasons[uniqueKey] ?? ""}
                                               onChange={(e) =>
                                                 handleApprovalReasonChange(
                                                   groupIndex,
@@ -3760,7 +3778,7 @@ export default function SubOrderFullDetails() {
                                           </div>
                                           <input
                                             type="text"
-                                            value={approvalReasons[uniqueKey] ?? product.reason}
+                                              value={approvalReasons[`${groupIndex}-${productIndex}`] ?? ""} 
                                             onChange={(e) =>
                                               handleApprovalReasonChange(
                                                 groupIndex,
@@ -3791,7 +3809,7 @@ export default function SubOrderFullDetails() {
                                 {isPriceEditingMode ? (
                                   <input
                                     type="text"
-                                    value={approvalReasons[`${groupIndex}-${productIndex}`] ?? p.reason}
+                                       value={approvalReasons[`${groupIndex}-${productIndex}`] ?? ""} 
                                     onChange={(e) =>
                                       handleApprovalReasonChange(
                                         groupIndex,
@@ -4254,7 +4272,7 @@ export default function SubOrderFullDetails() {
 
 
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
-        {hasApprovedPayment && !dispatchOrderCreated && !isEditing && (
+        {hasApprovedPayment && !dispatchOrderCreated && !isEditing && !hasAnyPendingApprovals() &&(
           <>
             <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown>
 
@@ -4334,42 +4352,41 @@ export default function SubOrderFullDetails() {
             </button>
 
             <button
-  onClick={handleExceptionApporval}
-  disabled={isSendingException}
-  className={`px-4 py-2 text-sm rounded flex items-center justify-center ${
-    isSendingException 
-      ? "bg-gray-300 text-gray-500 cursor-not-allowed" 
-      : "bg-[#FFFFFF] text-[#3D404A] hover:bg-blue-700 hover:text-white"
-  }`}
->
-  {isSendingException ? (
-    <>
-      <svg
-        className="animate-spin h-4 w-4 text-gray-500 mr-2"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-      >
-        <circle
-          className="opacity-25"
-          cx="12"
-          cy="12"
-          r="10"
-          stroke="currentColor"
-          strokeWidth="4"
-        ></circle>
-        <path
-          className="opacity-75"
-          fill="currentColor"
-          d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-        ></path>
-      </svg>
-      Sending...
-    </>
-  ) : (
-    "Send for Exception Approval"
-  )}
-</button>
+              onClick={handleExceptionApporval}
+              disabled={isSendingException}
+              className={`px-4 py-2 text-sm rounded flex items-center justify-center ${isSendingException
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-[#FFFFFF] text-[#3D404A] hover:bg-blue-700 hover:text-white"
+                }`}
+            >
+              {isSendingException ? (
+                <>
+                  <svg
+                    className="animate-spin h-4 w-4 text-gray-500 mr-2"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                    ></path>
+                  </svg>
+                  Sending...
+                </>
+              ) : (
+                "Send for Exception Approval"
+              )}
+            </button>
           </div>
         )}
       </div>

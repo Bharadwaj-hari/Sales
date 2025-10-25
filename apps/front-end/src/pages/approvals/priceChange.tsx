@@ -360,10 +360,10 @@ function formatDate(dateString?: string) {
           <td className="py-2 px-3 text-center">{product.newQuantity}</td>
           <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
           <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
-          <td className="py-2 px-3 text-center">₹{product.newQuantity * product.oldPricePerWp}</td>
-          <td className="py-2 px-3 text-center">₹{product.newQuantity * product.pricePerWp}</td>
+          <td className="py-2 px-3 text-center">₹{product.oldTotal}</td>
+          <td className="py-2 px-3 text-center">₹{product.newTotal}</td>
           <td className="py-2 px-3 text-center font-semibold">
-  ₹{Math.abs((product.newQuantity * product.pricePerWp) - (product.newQuantity * product.oldPricePerWp))}
+  ₹{Math.abs((product.newTotal) - (product.oldTotal))}
 </td>
 
           <td className="py-2 px-3 text-center">{product.reason || "—"}</td>

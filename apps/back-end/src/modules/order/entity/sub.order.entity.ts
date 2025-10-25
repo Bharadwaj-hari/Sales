@@ -26,6 +26,10 @@ export class OrderSplit {
 incotermsClassification: string;
 
 
+  @Column({ nullable: true })
+orderDate: string;
+
+
   @Column()
   paymentTerm: string;
 
