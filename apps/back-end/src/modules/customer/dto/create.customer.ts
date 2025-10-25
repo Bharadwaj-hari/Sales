@@ -1,6 +1,6 @@
 // src/customers/dto/create-customer.dto.ts
 import { IsString, IsEmail, IsEnum, IsOptional } from 'class-validator';
-import { CustomerStatus } from '../entity/customer.entity';
+import { CustomerStatus } from '../Entity/customer.entity';
 
 export class CreateCustomerDto {
   @IsString()
