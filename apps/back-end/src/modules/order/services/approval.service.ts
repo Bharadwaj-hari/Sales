@@ -303,6 +303,8 @@ export class ApprovalService {
     approval.status = status;
     const updatedApproval = await this.approvalRepo.save(approval);
 
+
+
     console.log(`Status updated in DB: ${updatedApproval.status}`);
     await this.salesService.syncApprovalStatusToQuote(requestId);
 
@@ -534,7 +536,17 @@ EXCEPTION: async () => {
       throw new InternalServerErrorException('Failed to update SAP');
     }
 
-    return approval;
+    const refreshedApproval = await this.approvalRepo.findOne({
+    where: { requestId },
+    relations: [
+      'salesOrder', 
+      'salesOrder.paymentDetails', 
+      'salesOrder.documents', 
+      'requestedBy'
+    ],
+  });
+console.log('refreshedApproval',refreshedApproval);
+  return refreshedApproval || updatedApproval;
   }
 
   async getAllApprovals({

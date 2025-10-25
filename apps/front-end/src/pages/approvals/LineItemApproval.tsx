@@ -292,11 +292,28 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
     }
   }, [approvalId, fetchApprovalById]);
 
-  function formatDate(dateString?: string) {
-    if (!dateString) return "";
-    const d = new Date(dateString);
-    return d.toLocaleDateString("en-GB"); // gives DD/MM/YYYY
+function formatDate(dateString?: string) {
+  if (!dateString) return "";
+
+  // Case 1: ISO format (2025-10-24T05:26:23.793Z)
+  if (!isNaN(Date.parse(dateString))) {
+    return new Date(dateString).toLocaleDateString("en-GB"); // ✅ DD/MM/YYYY
   }
+
+  // Case 2: DD/MM/YYYY format (24/10/2025)
+  const parts = dateString.split("/");
+  if (parts.length === 3) {
+    const [day, month, year] = parts.map(Number);
+    const d = new Date(year, month - 1, day);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleDateString("en-GB");
+    }
+  }
+
+  console.warn("Invalid date format:", dateString);
+  return "Invalid Date";
+}
+
 
   useEffect(() => {
     console.log("selectedApproval changed:", selectedApproval);
@@ -310,10 +327,21 @@ const LineItemApproval: React.FC<LineItemApprovalProps> = ({
       setTotalValue(selectedApproval.details.totalValue || '');
       setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '')
       setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
-      setExpectedDeliveryDate(selectedApproval.requestedDate);
+      console.log('requestedDate value:', selectedApproval?.requestedDate);
+   setExpectedDeliveryDate(formatDate(selectedApproval.requestedDate));
       setOpportunityId(selectedApproval?.details.opportunityId || '');
       setQuantity(selectedApproval?.details.quantity || '');
-      setSalesPerson(selectedApproval.salesPerson || '');
+      setSalesPerson(prev =>
+  selectedApproval.salesPerson ||
+  selectedApproval?.details?.salesPerson ||
+  prev ||
+  "N/A"
+);
+console.log("Sales Person:", {
+  fromApproval: selectedApproval.salesPerson,
+  fromDetails: selectedApproval?.details?.salesPerson,
+});
+
       setMaterialCode(selectedApproval?.details?.subOrder?.products[0]?.code || '');
       setMaterialDescription(selectedApproval?.details?.subOrder?.products[0]?.name || '');
       setWattPeak(selectedApproval?.details?.subOrder?.products[0]?.wattPeak || '');
