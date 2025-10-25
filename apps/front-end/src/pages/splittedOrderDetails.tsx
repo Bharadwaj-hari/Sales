@@ -38,6 +38,7 @@ interface Product {
   isEditingPrice?: boolean;
   canEditPrice?: boolean;
   CRDD?: string;
+  materialDescription: string;
 }
 
 interface SubOrderData {
@@ -2971,10 +2972,10 @@ const handleSendAllApprovals = async () => {
                           </div>
                         </div>
 
-                        {/* Material Description */}
+                        {/* Material Descritpion */}
                         <div className="col-span-3 pr-4 border-r border-gray-300">
                           <div className="text-[#3D404A] font-normal">Material Description</div>
-                          <div>{product.name}</div>
+                          <div>{product.materialDescription}</div>
                         </div>
 
                         {/* Watt Peak */}
