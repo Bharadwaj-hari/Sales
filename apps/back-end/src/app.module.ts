@@ -19,6 +19,7 @@ import { DocumentsModule } from './modules/order/documents.module';
 import { RbacService } from './auth/access/rabc.service';
 import { OrderModule } from './modules/order/order.module';
 import { ActivityModule } from './modules/activity.module';
+import { CustomersModule } from './modules/customer/customer.module';
 import { RolesGuard } from './auth/role.guard';
 import { ActionsModule } from '../src/modules/action.module';
 import { EmailConfigModule } from './modules/emailconfig.module';
@@ -31,6 +32,8 @@ import { EmailConfigModule } from './modules/emailconfig.module';
     MailModule,
     FileUploadModule,
     DocumentsModule,
+    ActivityModule,
+  
      ActivityModule,
      ActionsModule,
      EmailConfigModule,
@@ -64,7 +67,7 @@ import { EmailConfigModule } from './modules/emailconfig.module';
       }),
       inject: [ConfigService],
     }),
-
+  CustomersModule,
 
 
   ],

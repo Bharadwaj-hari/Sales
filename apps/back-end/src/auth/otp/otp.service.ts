@@ -23,7 +23,9 @@ export class OtpService {
     private configService: ConfigService,
     private eventEmitter: EventEmitter2,
   ) {
-    // this.rawData = fs.readFileSync('./role.config.json', 'utf-8');
+
+       // this.rawData = fs.readFileSync('./role.config.json', 'utf-8');
+
     // this.jsonData = JSON.parse(this.rawData);
     const filePath = path.resolve(process.cwd(), 'role.config.json');
     this.rawData = fs.readFileSync(filePath, 'utf-8');
@@ -117,3 +119,4 @@ export class OtpService {
     }
   }
 }
+
