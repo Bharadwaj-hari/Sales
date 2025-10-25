@@ -6,7 +6,7 @@ export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {}
 // src/customers/dto/customer-query.dto.ts
 import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CustomerStatus } from '../entity/customer.entity';
+import { CustomerStatus } from '../Entity/customer.entity';
 
 export class CustomerQueryDto {
   @IsOptional()
