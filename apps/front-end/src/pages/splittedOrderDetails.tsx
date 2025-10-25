@@ -2950,6 +2950,7 @@ const handleSendAllApprovals = async () => {
                     const approvalProduct = approvalGroup?.products.find(ap =>
                       ap.materialCode === product.code
                     );
+                    
                     const approvalStatus = approvalGroup?.approvals[0]?.status;
                     const approvalType = approvalGroup?.approvals[0]?.type;
                     const hasPendingChanges = approvalStatus === "Pending" && approvalProduct && (
@@ -2969,20 +2970,21 @@ const handleSendAllApprovals = async () => {
                         <div className="col-span-2 pr-4 border-r border-gray-300">
                           <div className="text-[#3D404A] font-normal">Material Code</div>
                           <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code)}>
-                            {product.code}
+                            {selectedOrder.lineItems[0].material_code}
+
                           </div>
                         </div>
 
                         {/* Material Descritpion */}
                         <div className="col-span-3 pr-4 border-r border-gray-300">
                           <div className="text-[#3D404A] font-normal">Material Description</div>
-                          <div>{product.materialDescription}</div>
+                          <div>{selectedOrder.lineItems[0].material_description}</div>
                         </div>
 
                         {/* Watt Peak */}
                         <div className="col-span-1.5 pr-4 border-r border-gray-300">
                           <div className="text-[#3D404A] font-normal">Watt Peak</div>
-                          <div>{product.wattPeak}</div>
+                          <div>{selectedOrder.lineItems[0].wattPeak}</div>
                         </div>
 
                         {/* Quantity - UPDATED: Show latest approved values */}
