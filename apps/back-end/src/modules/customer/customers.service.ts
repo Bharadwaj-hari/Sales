@@ -270,6 +270,7 @@ export class CustomersService {
       [CustomerStatus.APPROVED]: 0,
       [CustomerStatus.DECLINED]: 0,
       [CustomerStatus.PENDING]: 0,
+      [CustomerStatus.DRAFT]: 0,
     };
 
     const applicationStatusResult: Record<string, number> = {};
