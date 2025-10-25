@@ -131,7 +131,8 @@ function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData
       totalValue: totalValue,
       isRemoved: false,
       salesOrderItem: material?.salesOrderItem || "000010",
-      CRDD: CRDD
+      CRDD: CRDD,
+        materialDescription: material?.material_description || ""
     };
   });
 
