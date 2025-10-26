@@ -546,7 +546,7 @@ EXCEPTION: async () => {
     ],
   });
 console.log('refreshedApproval',refreshedApproval);
-  return refreshedApproval || updatedApproval;
+ return this.getApprovalById(requestId);
   }
 
   async getAllApprovals({
@@ -653,6 +653,14 @@ console.log('refreshedApproval',refreshedApproval);
       PARTIAL_APPROVED: 'Partial Approved',
     };
 
+     const salesPerson = 
+    order?.salesPerson || 
+    approval.details?.salesPerson || 
+    approval.details?.masterOrder?.salesPerson || 
+    'N/A';
+
+    console.log('salesPerson',salesPerson);
+
     return {
       id: approval.requestId,
       orderId: approval.orderId,
@@ -700,7 +708,7 @@ console.log('refreshedApproval',refreshedApproval);
         ? new Date(extracted.paymentDate).toLocaleDateString('en-GB')
         : '',
       paymentDownloadUrl: paymentDoc?.fileUrl || '',
-      salesPerson: order?.salesPerson || null,
+      salesPerson: salesPerson,
     };
   }
 

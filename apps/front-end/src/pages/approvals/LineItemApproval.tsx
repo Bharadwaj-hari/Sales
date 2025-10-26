@@ -322,8 +322,8 @@ function formatDate(dateString?: string) {
       console.log('selectedApproval?.paymentDownloadUrl', selectedApproval?.paymentDownloadUrl);
       console.log('selectedApproval.details.orderId', selectedApproval.orderId);
       setSonumber(selectedApproval.orderId || '');
-      setCustomer(selectedApproval.customer || '');
-      setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
+      setCustomer(selectedApproval.customer || '')
+      setOrderDate((selectedApproval.details.orderDate || ''));
       setTotalValue(selectedApproval.details.totalValue || '');
       setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '')
       setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
@@ -331,12 +331,14 @@ function formatDate(dateString?: string) {
    setExpectedDeliveryDate(formatDate(selectedApproval.requestedDate));
       setOpportunityId(selectedApproval?.details.opportunityId || '');
       setQuantity(selectedApproval?.details.quantity || '');
-      setSalesPerson(prev =>
-  selectedApproval.salesPerson ||
-  selectedApproval?.details?.salesPerson ||
-  prev ||
-  "N/A"
-);
+       const salesPersonValue = 
+      selectedApproval.salesPerson || 
+      selectedApproval?.details?.salesPerson ||
+      selectedApproval?.salesOrder?.salesPerson ||
+      selectedApproval?.details?.masterOrder?.salesPerson ||
+      "N/A";
+
+    setSalesPerson(salesPersonValue);
 console.log("Sales Person:", {
   fromApproval: selectedApproval.salesPerson,
   fromDetails: selectedApproval?.details?.salesPerson,
