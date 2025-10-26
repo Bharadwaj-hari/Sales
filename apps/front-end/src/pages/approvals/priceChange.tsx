@@ -1,5 +1,5 @@
 // LineItemApproval.tsx
-import React, { useState,  useEffect } from 'react';
+import React, { useState,  useEffect ,useMemo} from 'react';
 import { useParams } from "react-router-dom";
 import { useApprovalStore } from "../../store/approval.store";
 import { useActivityStore } from "../../store/activity.store";
@@ -183,8 +183,8 @@ function formatDate(dateString?: string) {
         console.log('selectedApproval.details.orderId',selectedApproval.orderId);
         setSonumber(selectedApproval.orderId || '');
         setCustomer(selectedApproval.customer || '');
-        setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
-         setQuantity(selectedApproval?.details.quantity || '');
+        setOrderDate((selectedApproval.details.orderDate || ''));
+         setQuantity(selectedApproval?.details.totalquantity || '');
         setTotalValue(selectedApproval.details.totalValue || '');
         setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '');
          setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
@@ -204,6 +204,36 @@ function formatDate(dateString?: string) {
           
         }
   }, [selectedApproval]);
+
+   const grandTotals = useMemo(() => {
+    if (!selectedApproval?.details?.changedProducts) {
+      return { oldTotal: 0, newTotal: 0, difference: 0 };
+    }
+
+    const oldTotal = selectedApproval.details.changedProducts.reduce(
+      (sum, product) => sum + (product.oldTotal || 0), 
+      0
+    );
+    
+    const newTotal = selectedApproval.details.changedProducts.reduce(
+      (sum, product) => sum + (product.newTotal || 0), 
+      0
+    );
+    
+    const difference = newTotal - oldTotal;
+
+    return { oldTotal, newTotal, difference };
+  }, [selectedApproval?.details?.changedProducts]);
+
+  // Format currency function
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
 
   return (
     <div className="bg-[#EEEEEE] min-h-screen p-6 flex flex-col gap-6">
@@ -270,7 +300,7 @@ function formatDate(dateString?: string) {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{totalValue}</p>
+            <p className="text-sm text-gray-600">₹{totalValue}</p>
           </div>
            <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
@@ -311,13 +341,13 @@ function formatDate(dateString?: string) {
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
 
-          {/* <div className="pl-4 pr-6">
+          <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
             <p className="text-sm text-gray-600">{salesPerson}</p>
-          </div>*/} 
+          </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{masterOrderTotalvalue}</p>
+            <p className="text-sm text-gray-600">₹{masterOrderTotalvalue}</p>
           </div>
            <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
@@ -373,6 +403,29 @@ function formatDate(dateString?: string) {
       {/* Grand Total Row */}
 
     </tbody>
+
+  <tfoot>
+  <tr className=" border-t-2 border-gray-300 font-semibold">
+    {/* Show 'Grand Total' only under Material Code column */}
+    <td className="py-3 px-3 text-center text-gray-700 text-sm font-bold">
+      Grand Total (₹)
+    </td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td className="py-3 px-3 text-center text-gray-700 text-sm font-bold">
+      {formatCurrency(grandTotals.oldTotal)}
+    </td>
+    <td className="py-3 px-3 text-center text-gray-700 text-sm font-bold">
+      {formatCurrency(grandTotals.newTotal)}
+    </td>
+    <td className="py-3 px-3 text-center text-sm font-bold text-black">
+      {formatCurrency(Math.abs(grandTotals.difference))}
+    </td>
+  </tr>
+</tfoot>
+
   </table>
 </div>
 
