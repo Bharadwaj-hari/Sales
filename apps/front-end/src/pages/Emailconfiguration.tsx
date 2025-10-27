@@ -5,6 +5,7 @@ import { useUsers, useUserActions } from "../store/user.store";
 import { useActionStore } from "../store/action.store";
 import { ActionItem, ActionFormData } from "../Service/action.service";
 import { toast } from "react-toastify";
+import {FaCheckCircle} from "react-icons/fa";
 
 interface ActionManagementProps { }
 
@@ -422,57 +423,51 @@ const saveAllAssignments = async () => {
   // The JSX part of your component stays the same, just replace the handler function calls
 
   return (
-    <div className="p-6 bg-white rounded-2xl">
-      <h2 className="text-xl font-semibold text-gray-800 mb-2">Email Management</h2>
-      <div className="flex justify-between items-center mb-6">
-        <div></div>
 
-        <div className="flex items-center gap-3">
-          {isAdding ? (
-            <>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={bulkActionsInput}
-                  onChange={(e) => setBulkActionsInput(e.target.value)}
-                  placeholder="Enter actions (comma separated)..."
-                  className="w-80 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                  disabled={loading}
-                />
-                <button
-                  onClick={saveBulkActions}
-                  disabled={loading || parsedActionsPreview.length === 0}
-                  className="flex items-center gap-2 bg-[#0080F7] text-white px-3 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
-                >
-                  {loading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Save className="w-4 h-4" />
-                  )}
-                  Save ({parsedActionsPreview.length})
-                </button>
-                <button
-                  onClick={cancelAddActions}
-                  disabled={loading}
-                  className="flex items-center gap-2 bg-gray-500 text-white px-3 py-2 rounded-lg hover:bg-gray-600 disabled:bg-gray-400 transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                  Cancel
-                </button>
-              </div>
-            </>
-          ) : (
-            <button
-              onClick={handleAddActions}
-              disabled={loading}
-              className="flex items-center gap-2 bg-[#0080F7] text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add Actions
-            </button>
-          )}
-        </div>
-      </div>
+<div>
+           <div className="flex items-center justify-between mb-6">
+  <h2 className="text-xl font-semibold text-gray-800">Email Management</h2>
+
+  {isAdding ? (
+    <div className="flex items-center gap-2">
+      <input
+        type="text"
+        value={bulkActionsInput}
+        onChange={(e) => setBulkActionsInput(e.target.value)}
+        placeholder="Enter actions (comma separated)..."
+        className="w-80 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+        disabled={loading}
+      />
+      <button
+        onClick={saveBulkActions}
+        disabled={loading || parsedActionsPreview.length === 0}
+        className="flex items-center gap-2 bg-[#0080F7] text-white px-3 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
+      >
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+        Save ({parsedActionsPreview.length})
+      </button>
+      <button
+        onClick={cancelAddActions}
+        disabled={loading}
+        className="flex items-center gap-2 bg-gray-500 text-white px-3 py-2 rounded-lg hover:bg-gray-600 disabled:bg-gray-400 transition-colors"
+      >
+        <X className="w-4 h-4" />
+        Cancel
+      </button>
+    </div>
+  ) : (
+    <button
+      onClick={handleAddActions}
+      disabled={loading}
+      className="flex items-center gap-2 bg-[#0080F7] text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
+    >
+      <Plus className="w-4 h-4" />
+      Add Actions
+    </button>
+  )}
+</div>
+    <div className="p-6 bg-white rounded-2xl">
+
 
       {/* Pending Assignments Summary */}
       {pendingAssignments.length > 0 && (
@@ -503,6 +498,12 @@ const saveAllAssignments = async () => {
 
       {/* Actions List - Show ALL actions */}
       <div>
+         <div className="grid grid-cols-3 gap-4 px-4 py-2 border-b border-gray-300 ">
+  <div className="font-semibold text-gray-700">Action</div>
+  <div className="font-semibold text-gray-700">Levels & Users</div>
+  
+</div>
+
         {actionsToShow.map((action) => {
           const assignedAction = getAssignedAction(action.id);
           const isEditing = editingId === action.id;
@@ -512,7 +513,7 @@ const saveAllAssignments = async () => {
           return (
             <div
               key={action.id}
-              className="p-4 border border-gray-200 rounded-lg hover:border-blue-300 transition-colors"
+              className="p-1 border border-gray-200 hover:border-blue-300 transition-colors"
             >
               {isEditing ? (
                 // Edit Mode
@@ -528,11 +529,6 @@ const saveAllAssignments = async () => {
                       <h3 className="font-medium text-gray-800">
                         {action.label || action.name}
                       </h3>
-                      {isPending && (
-                        <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">
-                          Pending
-                        </span>
-                      )}
                     </div>
                     <p className="text-xs text-gray-500">{action.description}</p>
                   </div>
@@ -546,10 +542,10 @@ const saveAllAssignments = async () => {
                             key={level.id}
                             className="flex flex-row items-start gap-4 p-2"
                           >
-                            <div className="min-w-[120px] font-semibold text-gray-700">
+                            <div className="min-w-[120px] text-gray-700">
                               {level.name}
                             </div>
-                            <div className="flex flex-wrap gap-2">
+                         <div className="flex flex-row flex-wrap gap-2 items-center">
                               {level.users.length > 0 ? (
                                 level.users.map((user) => (
                                   <span
@@ -636,7 +632,7 @@ const saveAllAssignments = async () => {
                   <h3 className="text-lg font-semibold text-gray-800">
                     {selectedActionForAssignment
                       ? `Assign Users - ${selectedActionForAssignment.label || selectedActionForAssignment.name}`
-                      : 'Select Action'}
+                      : 'Add'}
                   </h3>
                 </div>
                 <button
@@ -670,7 +666,7 @@ const saveAllAssignments = async () => {
                     )}
 
                     <div>
-                      <h4 className="font-medium text-gray-700 mb-4">Select an Action</h4>
+                      <h4 className="font-medium text-gray-700 mb-4">Action</h4>
 
                       {/* Actions Dropdown */}
                       <div className="relative">
@@ -702,11 +698,7 @@ const saveAllAssignments = async () => {
                                 >
                                   <div className="font-medium text-gray-800 flex items-center gap-2">
                                     {action.label || action.name}
-                                    {isPending && (
-                                      <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">
-                                        Pending
-                                      </span>
-                                    )}
+                               
                                   </div>
                                   <div className="text-sm text-gray-600 mt-1">{action.description}</div>
                                 </button>
@@ -718,25 +710,36 @@ const saveAllAssignments = async () => {
                     </div>
 
                     {/* Save All Assignments Button */}
-                    {pendingAssignments.length > 0 && (
-                      <button
-                        onClick={saveAllAssignments}
-                        disabled={loading}
-                        className="w-full bg-[#0080F7] text-white py-3 px-4 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors flex items-center justify-center gap-2"
-                      >
-                        {loading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Saving All...
-                          </>
-                        ) : (
-                          <>
-                          
-                            Save All Assignments ({pendingAssignments.length})
-                          </>
-                        )}
-                      </button>
-                    )}
+             {pendingAssignments.length > 0 && (
+  <div className="flex items-center gap-3 mt-4">
+        <button
+      onClick={closeActionPopup}
+      disabled={loading}
+      className="flex-1 bg-[#7E7E7E] text-white py-3 px-4 rounded-lg  disabled:bg-gray-400 transition-colors flex items-center justify-center gap-2"
+    >
+      Cancel
+    </button>
+    <button
+      onClick={saveAllAssignments}
+      disabled={loading}
+      className="flex-1 bg-[#0080F7] text-white py-3 px-4 rounded-lg disabled:bg-gray-400 transition-colors flex items-center justify-center gap-2"
+    >
+      {loading ? (
+        <>
+          <Loader2 className="w-4 h-4 animate-spin" />
+          Saving All...
+        </>
+      ) : (
+        <>
+          Save 
+        </>
+      )}
+    </button>
+
+
+  </div>
+)}
+
                   </div>
                 ) : (
                   // Level Assignment
@@ -838,25 +841,27 @@ const saveAllAssignments = async () => {
                       ))}
                     </div>
 
-                    {/* Add Level Button */}
-                    <button
-                      onClick={handleAddLevel}
-                      className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors w-full justify-center py-2 border border-dashed border-gray-300 rounded-lg hover:border-blue-300"
-                      disabled={loading}
-                    >
-                      <Plus className="w-4 h-4" />
-                      Add Level
-                    </button>
+                   <div className="flex items-center justify-center gap-4 mt-4">
+  {/* Add Level Button */}
+  <button
+    onClick={handleAddLevel}
+    className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors border border-dashed border-gray-300 rounded-lg hover:border-blue-300 px-4 py-2"
+    disabled={loading}
+  >
+    <Plus className="w-4 h-4" />
+    Add Level
+  </button>
 
-                    {/* Save to State Button */}
-                    <button
-                      onClick={saveActionAssignmentToState}
-                      disabled={loading || assignmentLevels.some(level => level.users.length === 0)}
-                      className="w-full bg-[#0080F7] text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-                    >
-                     
-                      Save to State & Add Another
-                    </button>
+  {/* Save to State Button */}
+  <button
+    onClick={saveActionAssignmentToState}
+    disabled={loading || assignmentLevels.some(level => level.users.length === 0)}
+    className="bg-[#0080F7] text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+  >
+    <FaCheckCircle />
+  </button>
+</div>
+
                   </div>
                 )}
               </div>
@@ -865,6 +870,7 @@ const saveAllAssignments = async () => {
         </div>
       )}
     </div>
+</div>
   );
 };
 
