@@ -14,6 +14,10 @@ import { PaymentDetails } from './entity/paymentDetails.entity';
 import { ApprovalController } from './controllers/approval.controller';
 import { EmailConfigModule } from '../emailconfig.module';
 import { MailModule } from 'src/util/mail/mail.module';
+import { ProformaInvoice } from '../order/entity/performa-invoice.entity';
+import { ProformaInvoiceService } from '../order/services/performa-invoice.service';
+import { ProformaInvoiceController } from '../order/controllers/performa-invoice.controller';
+
 
 
 @Module({
@@ -25,13 +29,14 @@ import { MailModule } from 'src/util/mail/mail.module';
     QuoteLineItem,
     OrderSplit,
     Approval,
-    PaymentDetails
+    PaymentDetails,
+    ProformaInvoice
   ]),
    EmailConfigModule,
    MailModule
 ],
-  providers: [SalesService,OrderSplitService,ApprovalService],
-  controllers: [SalesController,ApprovalController],
-  exports: [ApprovalService],
+  providers: [SalesService,OrderSplitService,ApprovalService,ProformaInvoiceService],
+  controllers: [SalesController,ApprovalController, ProformaInvoiceController],
+  exports: [ApprovalService,ProformaInvoiceService],
 })
 export class OrderModule {}

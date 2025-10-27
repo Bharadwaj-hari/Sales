@@ -19,6 +19,7 @@ import { getSoDetails } from "Service/sales.service";
 import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import Upload from '../assets/icons/UploadIcon.png'
+import { useProformaInvoiceStore } from "../store/performaInvoice.store";
 
 
 interface Product {
@@ -333,6 +334,8 @@ export default function SubOrderFullDetails() {
   }>({});
   const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
   const [isSendingException, setIsSendingException] = useState(false);
+   const  {createInvoice}  = useProformaInvoiceStore();
+  
 
   // Add this state to track if delivery has been modified
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
@@ -395,6 +398,28 @@ export default function SubOrderFullDetails() {
   useEffect(() => {
     console.log('Current editData products:', editData?.subOrder.products);
   }, [editData?.subOrder.products]);
+
+  const handleGenerateProformaInvoice = async () => {
+  try {
+    const payload = {
+      opportunityId: null,
+      splitOrderId: splitId,
+      invoiceData: {},
+    };
+
+    const response = await createInvoice(payload);
+
+    if (response) {
+      alert("✅ Proforma Invoice created successfully");
+      console.log("Created Invoice:", response);
+      navigate(`/performa-invoice/${response.id}`);
+    }
+  } catch (error) {
+    console.error("❌ Failed to create Proforma Invoice:", error);
+    alert("Error creating Proforma Invoice. Check console for details.");
+  }
+};
+
 
   const validateLineItemChanges = (): boolean => {
     const errors: { [key: string]: string } = {}
@@ -2756,9 +2781,18 @@ export default function SubOrderFullDetails() {
                 </button>
               </>
             ) : (
+                       <div>
+                        <button
+              onClick={handleGenerateProformaInvoice}
+               className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+              >
+                Generate Perfoma Invoice
+              </button>
               <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                 Edit
               </button>
+                       </div>
+
             )}
           </div>
         </div>

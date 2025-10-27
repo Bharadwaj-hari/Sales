@@ -126,7 +126,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
     // ✅ Add activity log for line item approval
     await addActivityComment(
       "Price Change Approved",
-      `Price Change Approval ${approvalId} approved for  Sub-order ${selectedApproval.orderId}`
+      `Price Change Approval approved for  SubOrder ${selectedApproval.orderId}`
     );
 
     setStatus("Approved");
@@ -149,7 +149,7 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
       // ✅ Add activity log for line item rejection
       await addActivityComment(
         "Price Change Rejected",
-        `Price Change Approval ${approvalId} rejected for Sub-order ${selectedApproval.orderId}`
+        `Price Change Approval rejected for SubOrder ${selectedApproval.orderId}`
       );
 
       setStatus("Rejected");
