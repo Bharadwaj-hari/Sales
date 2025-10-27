@@ -20,11 +20,14 @@ import { CustomerQueryDto } from './dto/customer-query.dto';
 import { Customer } from './Entity/customer.entity';
 import { Public } from 'metadata.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AiDocumentExtractorService } from 'src/util/extended/AI/document.extract.invoice';
 // import { CustomerMetadata } from './entity/customer.entity';
 @Public()
 @Controller('customers')
 export class CustomersController {
-  constructor(private readonly customersService: CustomersService) {}
+  constructor(private readonly customersService: CustomersService,
+    private readonly aiService: AiDocumentExtractorService
+  ) {}
 
   @Post()
   async create(@Body() createCustomerDto: CreateCustomerDto) {
@@ -169,6 +172,7 @@ export class CustomersController {
 
     try {
       const result = await this.customersService.uploadFile(file);
+      const extraction=await this.aiService.extractStructuredData(file)
       return {
         success: true,
         data: {
@@ -176,6 +180,7 @@ export class CustomersController {
           key: result,
           fileName: file.originalname,
           size: file.size,
+          extractedData:extraction
         },
       };
     } catch (error) {

@@ -128,6 +128,13 @@ const navigations: Route[] = [
         label: <span style={fontStyle}>User Management</span>,
         icon: <FaUser />,
     },
+
+    {
+        key: "4",
+        path: "/Customers",
+        label: <span style={fontStyle}>Customer Management</span>,
+        icon: <FaUser />,
+    },
    /* {
         key: "4",
         path: "/Emails",

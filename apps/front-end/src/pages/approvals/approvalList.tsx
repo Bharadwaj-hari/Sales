@@ -59,8 +59,14 @@ const handleRowClick = (row: any) => {
   typeRoute = 'main-order';
 }
 
+else if(row.requestType?.toLowerCase().includes('customer')) {
+
+  typeRoute = 'customer';
+}
+
 
   const path = `/approvals/${typeRoute}/${row.id}`;
+  
 
    console.log("Redirecting approval:", {
     requestType: row.requestType,

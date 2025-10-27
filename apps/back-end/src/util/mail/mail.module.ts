@@ -24,7 +24,7 @@ import { join } from 'path';
           from: `"No Reply" <${configService.get<string>('SMTP_FROM')}>`,
         },
        template: {
-  dir: join(process.cwd(), 'src', 'util', 'mail', 'templates'), // points to your src folder
+  dir: join(process.cwd(), 'templates'), // points to your src folder
   adapter: new HandlebarsAdapter(),
   options: { strict: true },
 

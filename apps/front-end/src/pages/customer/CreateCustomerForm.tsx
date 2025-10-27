@@ -1,63 +1,13 @@
-// components/CreateCustomerForm.tsx
 import React, { useState, useRef, useEffect } from 'react';
 import { useCustomerStore } from '../../store/customer.store';
 import { customerService } from './service/customer.service';
 import { fileUploadService } from './service/file-upload.service';
-import { Upload, FileText, Building, Mail, Phone, MapPin, Globe, CreditCard, User, Truck, Banknote as Bank } from 'lucide-react';
- const InputField: React.FC<{
-    label: string;
-    type?: string;
-    value?: string;
-    onChange: (value: string) => void;
-    required?: boolean;
-    icon?: React.ReactNode;
-    inputRef: React.RefObject<HTMLInputElement>;
-    index: number;
-  }> = ({ label, type = 'text', value, onChange, required = false, icon, inputRef, index }) => (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-2">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
-      <div className="relative">
-        {icon && (
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-            {icon}
-          </div>
-        )}
-        <input
-          type={type}
-          value={value || ''}
-          onChange={(e) => {
-            console.log(`Input changed: ${label}`, e.target.value);
-            e.stopPropagation();
-            onChange(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            console.log(`Key down on ${label}:`, e.key);
-            // handleKeyDown(e, index);
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            console.log(`Clicked input: ${label}, attempting to focus`,inputRef);
-            
-            inputRef?.current?.focus();
-            if (document.activeElement === inputRef.current) {
-              console.log(`Focus successful on ${label}`);
-            } else {
-              console.warn(`Focus failed on ${label}, active element:`, document.activeElement);
-            }
-          }}
-          onFocus={() => console.log(`Focus event on ${label}`)}
-          className={`w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors ${
-            icon ? 'pl-10' : ''
-          }`}
-          required={required}
-          ref={inputRef}
-        />
-      </div>
-    </div>
-  );
-
+import {
+  Upload, FileText, Building, Truck,Mail, Phone, Banknote as Bank, Plus, Trash2, Edit3
+} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Address, CustomerData, ExtractedFileData } from './types/customer';
+import { AddressForm, getStatusBadge, InputField } from './helper/components';
 
 const CreateCustomerForm: React.FC = () => {
   const {
@@ -71,48 +21,187 @@ const CreateCustomerForm: React.FC = () => {
     reset,
   } = useCustomerStore();
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadedFiles, setUploadedFiles] = useState<Record<string, string[]>>({});
-  const [isDragging, setIsDragging] = useState<string | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const rowData = location.state as CustomerData | null;
 
-  // Create refs for all input fields upfront
-  const inputFieldsCount = 30; // Total number of input fields
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadedFiles, setUploadedFiles] = useState<Record<string, {name: string, extractedData?: ExtractedFileData}[]>>({});
+  const [isDragging, setIsDragging] = useState<string | null>(null);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [addressFileFields, setAddressFileFields] = useState<Record<string, string[]>>({});
+
+  const isEditable = !rowData ||
+    rowData.status === 'draft' ||
+    rowData.status === 'rejected' ||
+    isEditing;
+
+  // Debug state updates
+  useEffect(() => {
+    console.log('Current state:', {
+      customerName,
+      email,
+      contactNo,
+      metadata,
+      addresses,
+      uploadedFiles,
+      addressFileFields,
+    });
+  }, [customerName, email, contactNo, metadata, addresses, uploadedFiles, addressFileFields]);
+
+  useEffect(() => {
+    if (rowData) {
+      console.log('Initializing form with rowData:', rowData);
+      setField('customerName', rowData.customerName || '');
+      setField('email', rowData.email || '');
+      setField('contactNo', rowData.contactNo || '');
+
+      if (rowData.metadata) {
+        console.log('Setting metadata:', rowData.metadata);
+        Object.entries(rowData.metadata).forEach(([key, value]) => {
+          if (key !== 'addresses') {
+            setMetadata(key, value || (key === 'gstno' ? [] : key === 'taxCategories' ? [] : ''));
+          }
+        });
+
+        if (rowData.metadata.addresses) {
+          console.log('Setting addresses:', rowData.metadata.addresses);
+          setAddresses(rowData.metadata.addresses);
+          const newFileFields: Record<string, string[]> = {};
+          rowData.metadata.addresses.forEach(addr => {
+            newFileFields[addr.id] = [`${addr.type}_intransitCertificate_${addr.id}`];
+          });
+          setAddressFileFields(newFileFields);
+        }
+      }
+
+      setIsEditing(rowData.status !== 'approved');
+    }
+
+    return () => {
+      console.log('Cleaning up form state');
+      reset();
+      setUploadedFiles({});
+      setAddresses([]);
+      setAddressFileFields({});
+      setIsEditing(false);
+      setIsDragging(null);
+    };
+  }, [rowData, setField, setMetadata, reset]);
+
+  const inputFieldsCount = 30;
   const inputRefs = useRef<Array<HTMLInputElement | null>>(
     Array(inputFieldsCount).fill(null)
   );
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  // Debug ref assignments
-  useEffect(() => {
-    console.log('Input refs assigned:', inputRefs.current);
-  }, []);
+  const addAddress = (type: 'billing' | 'shipping') => {
+    const newAddress: Address = {
+      id: Date.now().toString(),
+      type,
+      streetName: '',
+      houseNumber: '',
+      city: '',
+      region: '',
+      country: '',
+      postalCode: '',
+      poBox: '',
+      isPrimary: addresses.length === 0
+    };
+    
+    setAddresses(prev => [...prev, newAddress]);
+    
+    setAddressFileFields(prev => ({
+      ...prev,
+      [newAddress.id]: [`${type}_intransitCertificate_${newAddress.id}`]
+    }));
+    console.log('Added new address:', newAddress);
+  };
+
+  const updateAddress = (id: string, updatedAddress: Address) => {
+    setAddresses(prev => prev.map(addr =>
+      addr.id === id ? updatedAddress : addr
+    ));
+    console.log('Updated address:', updatedAddress);
+  };
+
+  const removeAddress = (id: string) => {
+    setAddresses(prev => {
+      const newAddresses = prev.filter(addr => addr.id !== id);
+      if (newAddresses.length > 0 && !newAddresses.some(addr => addr.isPrimary)) {
+        newAddresses[0].isPrimary = true;
+      }
+      return newAddresses;
+    });
+    setAddressFileFields(prev => {
+      const newFields = { ...prev };
+      delete newFields[id];
+      return newFields;
+    });
+    console.log('Removed address ID:', id);
+  };
+
+  const setPrimaryAddress = (id: string) => {
+    setAddresses(prev => prev.map(addr => ({
+      ...addr,
+      isPrimary: addr.id === id
+    })));
+    console.log('Set primary address ID:', id);
+  };
+
+  const getAddressesByType = (type: 'billing' | 'shipping') => {
+    return addresses.filter(addr => addr.type === type);
+  };
 
   const handleFileUpload = async (files: FileList, fieldName: string) => {
     if (!files || files.length === 0) return;
 
     const fileArray = Array.from(files).filter(
-      file => file.type === 'application/pdf' && file.size <= 10 * 1024 * 1024
+      file => file.type === 'application/pdf' && file.size <= 10 * 1024 * 1024 * 2
     );
     if (fileArray.length === 0) {
-      alert('Please upload valid PDF files (max 10MB each).');
+      alert('Please upload valid PDF files (max 20MB each).');
       return;
     }
 
     const newUploadedFiles = { ...uploadedFiles };
     newUploadedFiles[fieldName] = [
       ...(newUploadedFiles[fieldName] || []),
-      ...fileArray.map(f => f.name),
+      ...fileArray.map(f => ({ name: f.name })),
     ];
     setUploadedFiles(newUploadedFiles);
+    console.log(`Initial uploadedFiles for ${fieldName}:`, newUploadedFiles[fieldName]);
 
     try {
       const uploadResults = await fileUploadService.uploadMultipleFiles(files);
-      const fileUrls = uploadResults.map(result => result.url);
+      console.log(`Upload results for ${fieldName}:`, uploadResults);
       
+      const updatedFiles = [...(newUploadedFiles[fieldName] || [])];
+      const extractedDataArray: ExtractedFileData[] = [];
+      
+      uploadResults.forEach((result, index) => {
+        if (result.data?.extractedData && fieldName.includes('gstCertificates')) {
+          updatedFiles[index] = {
+            ...updatedFiles[index],
+            extractedData: result.data.extractedData
+          };
+          extractedDataArray.push(result.data.extractedData);
+        }
+      });
+      
+      newUploadedFiles[fieldName] = updatedFiles;
+      setUploadedFiles(newUploadedFiles);
+      console.log(`Updated uploadedFiles for ${fieldName}:`, newUploadedFiles[fieldName]);
+
+      const fileUrls = uploadResults.map(result => result.url);
       setMetadata(fieldName, [
         ...(metadata[fieldName] as string[] || []),
         ...fileUrls,
       ]);
+      console.log(`Updated metadata[${fieldName}]:`, metadata[fieldName]);
+
+      applyExtractedDataArray(extractedDataArray, fieldName, fileArray.map(f => f.name));
 
       if (fileInputRefs.current[fieldName]) {
         fileInputRefs.current[fieldName]!.value = '';
@@ -125,22 +214,71 @@ const CreateCustomerForm: React.FC = () => {
     }
   };
 
+  const applyExtractedDataArray = (extractedDataArray: ExtractedFileData[], fieldName: string, fileNames: string[]) => {
+    if (!extractedDataArray.length || !fieldName.includes('gstCertificates')) return;
+
+    extractedDataArray.forEach((extractedData, index) => {
+      if (!extractedData) return;
+
+      console.log(`Processing extracted data for file ${fileNames[index]}:`, extractedData);
+
+      if (extractedData.gstin) {
+        const currentGstNos = Array.isArray(metadata.gstno) ? metadata.gstno : [];
+        const newGstNos = [...currentGstNos, extractedData.gstin];
+        setMetadata('gstno', newGstNos);
+        console.log(`Updated metadata.gstno:`, newGstNos);
+      }
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent, isDraft = false) => {
     e.preventDefault();
+
+    if (!isEditable) return;
+
     setIsSubmitting(true);
 
     try {
-      await customerService.createCustomer({
-        customerName,
-        email,
-        contactNo,
-        status: isDraft ? 'draft' : status,
-        metadata,
-      });
-      
-      alert(isDraft ? 'Customer saved as draft!' : 'Customer sent for approval!');
-      reset();
-      setUploadedFiles({});
+      const updatedMetadata = {
+        ...metadata,
+        addresses: addresses,
+        businessPartnerCategory: '2',
+        businessPartnerGrouping: 'ZSPT',
+        language: 'EN',
+        businessPartnerRoles: ['FLCU00', 'FLCU01', 'TR0818', 'TR0705', 'UKM000'],
+      };
+      console.log('Submitting customer data:', { customerName, email, contactNo, status: isDraft ? 'draft' : 'pending', metadata: updatedMetadata });
+
+      let result;
+      if (rowData) {
+        result = await customerService.updateCustomer(rowData.id, {
+          customerName,
+          email,
+          contactNo,
+          status: isDraft ? 'draft' : 'pending',
+          metadata: updatedMetadata,
+        });
+      } else {
+        result = await customerService.createCustomer({
+          customerName,
+          email,
+          contactNo,
+          status: isDraft ? 'draft' : 'pending',
+          metadata: updatedMetadata,
+        });
+      }
+
+      alert(isDraft ? 'Customer saved as draft!' :
+        rowData ? 'Customer updated successfully!' : 'Customer sent for approval!');
+
+      if (!rowData) {
+        reset();
+        setUploadedFiles({});
+        setAddresses([]);
+        setAddressFileFields({});
+      } else {
+        setIsEditing(false);
+      }
     } catch (err) {
       console.error('Error saving customer:', err);
       alert('Error saving customer. Please try again.');
@@ -149,32 +287,57 @@ const CreateCustomerForm: React.FC = () => {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      console.log(`Enter pressed on input ${index}, moving to ${index + 1}`);
-      const nextIndex = index + 1;
-      if (nextIndex < inputRefs.current.length) {
-        inputRefs.current[nextIndex]?.focus();
-        if (document.activeElement === inputRefs.current[nextIndex]) {
-          console.log(`Focus successful on input ${nextIndex}`);
-        } else {
-          console.warn(`Focus failed on input ${nextIndex}, active element:`, document.activeElement);
+  const handleCancel = () => {
+    if (rowData) {
+      if (rowData.status === 'approved') {
+        setIsEditing(false);
+      } else {
+        console.log('Resetting form to rowData:', rowData);
+        setField('customerName', rowData.customerName || '');
+        setField('email', rowData.email || '');
+        setField('contactNo', rowData.contactNo || '');
+
+        if (rowData.metadata) {
+          Object.entries(rowData.metadata).forEach(([key, value]) => {
+            if (key !== 'addresses') {
+              setMetadata(key, value || (key === 'gstno' || key === 'taxCategories' ? [] : ''));
+            }
+          });
+
+          if (rowData.metadata.addresses) {
+            setAddresses(rowData.metadata.addresses);
+            const newFileFields: Record<string, string[]> = {};
+            rowData.metadata.addresses.forEach(addr => {
+              newFileFields[addr.id] = [`${addr.type}_intransitCertificate_${addr.id}`];
+            });
+            setAddressFileFields(newFileFields);
+          }
         }
       }
+    } else {
+      console.log('Resetting form to initial state');
+      reset();
+      setUploadedFiles({});
+      setAddresses([]);
+      setAddressFileFields({});
     }
   };
 
-  const SectionHeader: React.FC<{ icon: React.ReactNode; title: string }> = ({ icon, title }) => (
-    <div className="flex items-center gap-3 mb-6 pb-3 border-b border-gray-200">
-      <div className="p-2 bg-blue-50 rounded-lg text-blue-600">
-        {icon}
+  const SectionHeader: React.FC<{
+    icon: React.ReactNode;
+    title: string;
+    action?: React.ReactNode;
+  }> = ({ icon, title, action }) => (
+    <div className="flex justify-between items-center mb-6 pb-3 border-b border-gray-200">
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-blue-50 rounded-lg text-blue-600">
+          {icon}
+        </div>
+        <h2 className="text-xl font-semibold text-gray-800">{title}</h2>
       </div>
-      <h2 className="text-xl font-semibold text-gray-800">{title}</h2>
+      {action}
     </div>
   );
-
- 
 
   const FileUploadField: React.FC<{
     label: string;
@@ -182,14 +345,17 @@ const CreateCustomerForm: React.FC = () => {
     accept?: string;
     multiple?: boolean;
     required?: boolean;
-  }> = ({ label, fieldName, accept = '.pdf', multiple = true, required = false }) => {
+    disabled?: boolean;
+  }> = ({ label, fieldName, accept = '.pdf', multiple = true, required = false, disabled = false }) => {
     const handleFileInputClick = (e: React.MouseEvent) => {
+      if (disabled) return;
       e.stopPropagation();
       console.log(`Clicked file upload for ${fieldName}`);
       fileInputRefs.current[fieldName]?.click();
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (disabled) return;
       console.log(`File input changed for ${fieldName}:`, e.target.files);
       if (e.target.files && e.target.files.length > 0) {
         handleFileUpload(e.target.files, fieldName);
@@ -197,6 +363,7 @@ const CreateCustomerForm: React.FC = () => {
     };
 
     const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+      if (disabled) return;
       e.preventDefault();
       e.stopPropagation();
       console.log(`Dropped files on ${fieldName}:`, e.dataTransfer.files);
@@ -211,7 +378,7 @@ const CreateCustomerForm: React.FC = () => {
         <label className="block text-sm font-medium text-gray-700 mb-2">
           {label} {required && <span className="text-red-500">*</span>}
         </label>
-        
+
         <div className="relative">
           <input
             ref={(el) => (fileInputRefs.current[fieldName] = el)}
@@ -221,15 +388,18 @@ const CreateCustomerForm: React.FC = () => {
             onChange={handleFileChange}
             className="hidden"
             id={fieldName}
+            disabled={disabled}
           />
         </div>
 
-        <div 
-          className={`mt-2 border-2 border-dashed rounded-lg p-4 transition-colors ${
-            isDragging === fieldName ? 'border-blue-400 bg-blue-50' : 'border-gray-300 hover:border-blue-400'
-          } cursor-pointer`}
+        <div
+          className={`mt-2 border-2 border-dashed rounded-lg p-4 transition-colors ${isDragging === fieldName ? 'border-blue-400 bg-blue-50' :
+              disabled ? 'border-gray-200 bg-gray-100 cursor-not-allowed' :
+                'border-gray-300 hover:border-blue-400 cursor-pointer'
+            }`}
           onClick={handleFileInputClick}
           onKeyDown={(e) => {
+            if (disabled) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               console.log(`Enter/Space pressed on file upload for ${fieldName}`);
@@ -237,25 +407,27 @@ const CreateCustomerForm: React.FC = () => {
             }
           }}
           onDragOver={(e) => {
+            if (disabled) return;
             e.preventDefault();
             console.log(`Dragging over ${fieldName}`);
             setIsDragging(fieldName);
           }}
           onDragLeave={() => {
+            if (disabled) return;
             console.log(`Drag left ${fieldName}`);
             setIsDragging(null);
           }}
           onDrop={handleDrop}
-          tabIndex={0}
-          role="button"
-          aria-label={`Upload ${label}`}
+          tabIndex={disabled ? -1 : 0}
+          role={disabled ? undefined : "button"}
+          aria-label={disabled ? undefined : `Upload ${label}`}
         >
           <div className="flex flex-col items-center justify-center">
-            <Upload className="w-8 h-8 text-gray-400 mb-2" />
-            <span className="text-sm text-gray-600 text-center">
-              Click to upload or drag and drop
+            <Upload className={`w-8 h-8 mb-2 ${disabled ? 'text-gray-300' : 'text-gray-400'}`} />
+            <span className={`text-sm text-center ${disabled ? 'text-gray-400' : 'text-gray-600'}`}>
+              {disabled ? 'File upload disabled' : 'Click to upload or drag and drop'}
               <br />
-              <span className="text-xs text-gray-500">PDF files only (Max 10MB each)</span>
+              <span className="text-xs text-gray-500">PDF files only (Max 20MB each)</span>
             </span>
           </div>
         </div>
@@ -263,24 +435,34 @@ const CreateCustomerForm: React.FC = () => {
         {uploadedFiles[fieldName]?.length > 0 && (
           <div className="mt-3 space-y-2">
             <p className="text-sm font-medium text-gray-700">Uploaded files:</p>
-            {uploadedFiles[fieldName].map((fileName, index) => (
-              <div key={index} className="flex items-center gap-2 text-sm text-green-600 bg-green-50 px-3 py-2 rounded-md">
-                <FileText className="w-4 h-4" />
-                <span className="flex-1">{fileName}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    console.log(`Removing file ${fileName} from ${fieldName}`);
-                    const newUploadedFiles = { ...uploadedFiles };
-                    newUploadedFiles[fieldName] = newUploadedFiles[fieldName].filter((_, i) => i !== index);
-                    setUploadedFiles(newUploadedFiles);
-                    const currentUrls = (metadata[fieldName] as string[] || []).filter((_, i) => i !== index);
-                    setMetadata(fieldName, currentUrls);
-                  }}
-                  className="text-red-500 hover:text-red-700 text-xs"
-                >
-                  Remove
-                </button>
+            {uploadedFiles[fieldName].map((file, index) => (
+              <div key={index} className="flex items-center gap-2 text-sm bg-green-50 px-3 py-2 rounded-md">
+                <FileText className="w-4 h-4 text-green-600" />
+                <span className="flex-1 text-green-600">{file.name}</span>
+                {fieldName.includes('gstCertificates') && file.extractedData?.gstin && (
+                  <span className="text-xs text-gray-500">(GSTIN: {file.extractedData.gstin})</span>
+                )}
+                {!disabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      console.log(`Removing file ${file.name} from ${fieldName}`);
+                      const newUploadedFiles = { ...uploadedFiles };
+                      newUploadedFiles[fieldName] = newUploadedFiles[fieldName].filter((_, i) => i !== index);
+                      setUploadedFiles(newUploadedFiles);
+                      const currentUrls = (metadata[fieldName] as string[] || []).filter((_, i) => i !== index);
+                      setMetadata(fieldName, currentUrls);
+                      if (fieldName.includes('gstCertificates') && file.extractedData?.gstin) {
+                        const newGstNos = (Array.isArray(metadata.gstno) ? metadata.gstno : []).filter(gstin => gstin !== file.extractedData.gstin);
+                        setMetadata('gstno', newGstNos);
+                        console.log(`Updated metadata.gstno after removal:`, newGstNos);
+                      }
+                    }}
+                    className="text-red-500 hover:text-red-700 text-xs"
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -289,42 +471,237 @@ const CreateCustomerForm: React.FC = () => {
     );
   };
 
+  // Dropdown options (example values, adjust as needed)
+  const salesOrgOptions = ['IN11', 'IN12', 'IN13'];
+  const distChannelOptions = ['DT', 'RT'];
+  const divisionOptions = ['CD', 'SP'];
+  const currencyOptions = ['INR', 'USD'];
+  const pricingProcedureOptions = ['1', '2'];
+  const deliveryPriorityOptions = ['01', '02'];
+  const incotermsOptions = ['CIF', 'FOB'];
+  const paymentTermsOptions = ['Z001', 'Z002'];
+  const shippingConditionOptions = ['01', '02'];
+  const salesGroupOptions = ['A85', 'B86'];
+  const salesOfficeOptions = ['I043', 'I044'];
+  const priceListTypeOptions = ['01', '02'];
+  const supplyingPlantOptions = ['3320', '3321'];
+  const customerGroupOptions = ['01', '02'];
+  const accountAssignmentGroupOptions = ['01', '02'];
+  const taxCategoryOptions = ['JOCG', 'JOIG', 'JOSG', 'JOUG', 'JTC1', 'JTC2'];
+  const taxClassificationOptions = ['0', '1', '2'];
+
   const inputFields = [
-    { label: 'Company Name', value: customerName, onChange: (value: string) => setField('customerName', value), required: true, icon: <Building className="w-4 h-4" /> },
-    { label: 'E-mail', type: 'email', value: email, onChange: (value: string) => setField('email', value), required: true, icon: <Mail className="w-4 h-4" /> },
-    { label: 'Contact No', type: 'tel', value: contactNo, onChange: (value: string) => setField('contactNo', value), required: true, icon: <Phone className="w-4 h-4" /> },
-    { label: 'Contact Person', value: metadata.contactPerson as string, onChange: (value: string) => setMetadata('contactPerson', value), icon: <User className="w-4 h-4" /> },
-    { label: 'Address', value: metadata.address as string, onChange: (value: string) => setMetadata('address', value), icon: <MapPin className="w-4 h-4" /> },
-    { label: 'City', value: metadata.city as string, onChange: (value: string) => setMetadata('city', value), icon: <MapPin className="w-4 h-4" /> },
-    { label: 'District', value: metadata.district as string, onChange: (value: string) => setMetadata('district', value), icon: <MapPin className="w-4 h-4" /> },
-    { label: 'Country', value: metadata.country as string, onChange: (value: string) => setMetadata('country', value), icon: <Globe className="w-4 h-4" /> },
-    { label: 'Pin Code', value: metadata.pinCode as string, onChange: (value: string) => setMetadata('pinCode', value), icon: <MapPin className="w-4 h-4" /> },
-    { label: 'Mobile No', type: 'tel', value: metadata.mobileNo as string, onChange: (value: string) => setMetadata('mobileNo', value), icon: <Phone className="w-4 h-4" /> },
-    ...['Address', 'City', 'District', 'Country', 'Pin Code'].map((label) => ({
-      label,
-      value: metadata[`billing_${label.replace(/\s+/g, '').toLowerCase()}`] as string,
-      onChange: (value: string) => setMetadata(`billing_${label.replace(/\s+/g, '').toLowerCase()}`, value),
-      icon: <MapPin className="w-4 h-4" />,
-    })),
-    ...['Address', 'City', 'District', 'Country', 'Pin Code'].map((label) => ({
-      label,
-      value: metadata[`shipping_${label.replace(/\s+/g, '').toLowerCase()}`] as string,
-      onChange: (value: string) => setMetadata(`shipping_${label.replace(/\s+/g, '').toLowerCase()}`, value),
-      icon: <MapPin className="w-4 h-4" />,
-    })),
-    ...['PAN No', 'CIN', 'IEC No', 'GST No'].map((label) => ({
-      label,
-      value: metadata[label.replace(/\s+/g, '').toLowerCase()] as string,
-      onChange: (value: string) => setMetadata(label.replace(/\s+/g, '').toLowerCase(), value),
-      icon: <FileText className="w-4 h-4" />,
-    })),
-    ...['Bank Name', 'Account No', 'Branch', 'IFSC Code', 'MICR Code', 'Account Holder Name'].map((label) => ({
-      label,
-      value: metadata[label.replace(/\s+/g, '').toLowerCase()] as string,
-      onChange: (value: string) => setMetadata(label.replace(/\s+/g, '').toLowerCase(), value),
-      icon: <Bank className="w-4 h-4" />,
-    })),
+    { label: 'Company Name', value: customerName || '', onChange: (value: string) => setField('customerName', value), required: true, icon: <Building className="w-4 h-4" /> },
+    { label: 'Search Term', value: (metadata.searchTerm1 as string) || '', onChange: (value: string) => setMetadata('searchTerm1', value), icon: <FileText className="w-4 h-4" /> },
+    { label: 'E-mail', type: 'email', value: email || '', onChange: (value: string) => setField('email', value), required: true, icon: <Mail className="w-4 h-4" /> },
+    { label: 'Contact No', type: 'tel', value: contactNo || '', onChange: (value: string) => setField('contactNo', value), required: true, icon: <Phone className="w-4 h-4" /> },
+    { label: 'GST No', value: Array.isArray(metadata.gstno) ? metadata.gstno.join(', ') : (metadata.gstno || ''), onChange: (value: string) => {
+      const gstArray = value.split(',').map(g => g.trim()).filter(g => g);
+      setMetadata('gstno', gstArray);
+      console.log(`Updated GST No input:`, gstArray);
+    }, icon: <FileText className="w-4 h-4" /> },
+    { label: 'Customer Account Group', value: (metadata.customerAccountGroup as string) || 'ZSPT', onChange: (value: string) => setMetadata('customerAccountGroup', value), icon: <FileText className="w-4 h-4" /> },
+    { label: 'Company Code', value: (metadata.companyCode as string) || '', onChange: (value: string) => setMetadata('companyCode', value), icon: <FileText className="w-4 h-4" /> },
+    { label: 'Reconciliation Account', value: (metadata.reconciliationAccount as string) || '', onChange: (value: string) => setMetadata('reconciliationAccount', value), required: true, icon: <FileText className="w-4 h-4" /> },
+    { label: 'Payment Terms', value: (metadata.paymentTerms as string) || '', onChange: (value: string) => setMetadata('paymentTerms', value), required: true, icon: <FileText className="w-4 h-4" /> },
+    {
+      label: 'Sales Organization',
+      value: (metadata.salesOrganization as string) || '',
+      onChange: (value: string) => setMetadata('salesOrganization', value),
+      type: 'select',
+      options: salesOrgOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Distribution Channel',
+      value: (metadata.distributionChannel as string) || '',
+      onChange: (value: string) => setMetadata('distributionChannel', value),
+      type: 'select',
+      options: distChannelOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Division',
+      value: (metadata.division as string) || '',
+      onChange: (value: string) => setMetadata('division', value),
+      type: 'select',
+      options: divisionOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Currency',
+      value: (metadata.currency as string) || '',
+      onChange: (value: string) => setMetadata('currency', value),
+      type: 'select',
+      options: currencyOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Customer Pricing Procedure',
+      value: (metadata?.customerPricingProcedure as string) || '',
+      onChange: (value: string) => setMetadata('customerPricingProcedure', value),
+      type: 'select',
+      options: pricingProcedureOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Delivery Priority',
+      value: (metadata.deliveryPriority as string) || '',
+      onChange: (value: string) => setMetadata('deliveryPriority', value),
+      type: 'select',
+      options: deliveryPriorityOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Incoterms Classification',
+      value: (metadata.incotermsClassification as string) || '',
+      onChange: (value: string) => setMetadata('incotermsClassification', value),
+      type: 'select',
+      options: incotermsOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Customer Payment Terms',
+      value: (metadata?.customerPaymentTerms as string) || '',
+      onChange: (value: string) => setMetadata('customerPaymentTerms', value),
+      type: 'select',
+      options: paymentTermsOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Shipping Condition',
+      value: (metadata.shippingCondition as string) || '',
+      onChange: (value: string) => setMetadata('shippingCondition', value),
+      type: 'select',
+      options: shippingConditionOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Sales Group',
+      value: (metadata.salesGroup as string) || '',
+      onChange: (value: string) => setMetadata('salesGroup', value),
+      type: 'select',
+      options: salesGroupOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Sales Office',
+      value: (metadata.salesOffice as string) || '',
+      onChange: (value: string) => setMetadata('salesOffice', value),
+      type: 'select',
+      options: salesOfficeOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Price List Type',
+      value: (metadata.priceListType as string) || '',
+      onChange: (value: string) => setMetadata('priceListType', value),
+      type: 'select',
+      options: priceListTypeOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Supplying Plant',
+      value: (metadata.supplyingPlant as string) || '',
+      onChange: (value: string) => setMetadata('supplyingPlant', value),
+      type: 'select',
+      options: supplyingPlantOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Customer Group',
+      value: (metadata.customerGroup as string) || '',
+      onChange: (value: string) => setMetadata('customerGroup', value),
+      type: 'select',
+      options: customerGroupOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    {
+      label: 'Customer Account Assignment Group',
+      value: (metadata.customerAccountAssignmentGroup as string) || '',
+      onChange: (value: string) => setMetadata('customerAccountAssignmentGroup', value),
+      type: 'select',
+      options: accountAssignmentGroupOptions,
+      icon: <FileText className="w-4 h-4" />
+    },
+    { label: 'Bank Country Key', value: (metadata.bankCountryKey as string) || '', onChange: (value: string) => setMetadata('bankCountryKey', value), icon: <Bank className="w-4 h-4" /> },
+    { label: 'Bank Number', value: (metadata.bankNumber as string) || '', onChange: (value: string) => setMetadata('bankNumber', value), icon: <Bank className="w-4 h-4" /> },
+    { label: 'Bank Account', value: (metadata.bankAccount as string) || '', onChange: (value: string) => setMetadata('bankAccount', value), icon: <Bank className="w-4 h-4" /> },
+    { label: 'Bank Account Name', value: (metadata.bankAccountName as string) || '', onChange: (value: string) => setMetadata('bankAccountName', value), icon: <Bank className="w-4 h-4" /> },
   ];
+
+  const taxFields = [
+    { taxCategory: 'JOCG', classification: (metadata.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JOCG')?.CustomerTaxClassification || '0') },
+    { taxCategory: 'JOIG', classification: (metadata.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JOIG')?.CustomerTaxClassification || '0') },
+    { taxCategory: 'JOSG', classification: (metadata.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JOSG')?.CustomerTaxClassification || '0') },
+    { taxCategory: 'JOUG', classification: (metadata.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JOUG')?.CustomerTaxClassification || '0') },
+    { taxCategory: 'JTC1', classification: (metadata.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JTC1')?.CustomerTaxClassification || '2') },
+    { taxCategory: 'JTC2', classification: (metadata.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JTC2')?.CustomerTaxClassification || '2') },
+  ];
+
+  const renderAddressSection = (
+    type: 'billing' | 'shipping',
+    icon: React.ReactNode,
+    title: string
+  ) => (
+    <section className="bg-gray-50 p-6 rounded-xl">
+      <SectionHeader
+        icon={icon}
+        title={title}
+        action={isEditable && (
+          <button
+            type="button"
+            onClick={() => addAddress(type)}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Add {title}
+          </button>
+        )}
+      />
+
+      <div className="mb-6">
+        <FileUploadField
+          label="Upload GST Certificates"
+          fieldName={`${type}_gstCertificates`}
+          required
+          disabled={!isEditable}
+        />
+      </div>
+
+      {getAddressesByType(type).length > 0 ? (
+        <div className="space-y-6">
+          {getAddressesByType(type).map((address) => (
+            <div key={address.id} className="border p-4 rounded-lg bg-white">
+              <AddressForm
+                address={address}
+                onChange={(updatedAddress) => updateAddress(address.id, updatedAddress)}
+                onRemove={() => removeAddress(address.id)}
+                onSetPrimary={() => setPrimaryAddress(address.id)}
+                isPrimary={address.isPrimary || false}
+                disabled={!isEditable}
+              />
+              
+              {addressFileFields[address.id]?.map((fieldName) => (
+                <div key={fieldName} className="mt-4">
+                  <FileUploadField
+                    label="Intransit Declaration Certificate"
+                    fieldName={fieldName}
+                    required
+                    disabled={!isEditable}
+                  />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-8 text-gray-500">
+          No {type} addresses added yet
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <form
@@ -333,13 +710,36 @@ const CreateCustomerForm: React.FC = () => {
     >
       <div className="flex justify-between items-center border-b pb-6">
         <div>
-          <h1 className="text-3xl font-bold text-headingText">Create New Customer</h1>
-          <p className="text-gray-600 mt-1">Fill in the customer details below</p>
+          <h1 className="text-3xl font-bold text-headingText">
+            {rowData ? 'Customer Details' : 'Create New Customer'}
+          </h1>
+          <p className="text-gray-600 mt-1">
+            {rowData ? `Customer ID: ${rowData.customerId}` : 'Fill in the customer details below'}
+          </p>
         </div>
         <div className="text-right">
-          <div className="text-sm text-gray-500">
-            <p>Created On: {new Date().toLocaleDateString()}</p>
-            <p className="font-medium text-gray-700">Status: {status || 'Draft'}</p>
+          <div className="flex items-center gap-4">
+            {rowData && (
+              <>
+                {getStatusBadge(rowData.status)}
+                {rowData.status === 'approved' && !isEditing && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    Edit
+                  </button>
+                )}
+              </>
+            )}
+            <div className="text-sm text-gray-500">
+              <p>Created On: {rowData ? new Date(rowData.createdAt).toLocaleDateString() : new Date().toLocaleDateString()}</p>
+              {rowData && (
+                <p>Last Updated: {new Date(rowData.updatedAt).toLocaleDateString()}</p>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -347,142 +747,145 @@ const CreateCustomerForm: React.FC = () => {
       <section className="bg-gray-50 p-6 rounded-xl">
         <SectionHeader icon={<Building className="w-5 h-5" />} title="Customer Information" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <InputField
-            {...inputFields[0]}
-            inputRef={inputRefs.current[0] as any}
-            index={0}
-          />
-        </div>
-      </section>
-
-      <section className="bg-gray-50 p-6 rounded-xl">
-        <SectionHeader icon={<User className="w-5 h-5" />} title="General Information" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {inputFields.slice(1, 10).map((field, index) => (
+          {inputFields.slice(0, 2).map((field, index) => (
             <InputField
               key={field.label}
               {...field}
-              inputRef={inputRefs.current[index + 1] as any}
-              index={index + 1}
+              inputRef={inputRefs.current[index] as any}
+              index={index}
+              disabled={!isEditable}
             />
           ))}
-        </div>
-        <div className="mt-6">
-          <FileUploadField
-            label="Upload Address Proof"
-            fieldName="addressFiles"
-            required
-          />
         </div>
       </section>
 
       <section className="bg-gray-50 p-6 rounded-xl">
-        <SectionHeader icon={<CreditCard className="w-5 h-5" />} title="Billing to Party" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {inputFields.slice(10, 15).map((field, index) => (
+        <SectionHeader icon={<Mail className="w-5 h-5" />} title="Contact Information" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          {inputFields.slice(2, 4).map((field, index) => (
             <InputField
               key={field.label}
               {...field}
-              inputRef={inputRefs.current[index + 10] as any}
-              index={index + 10}
+              inputRef={inputRefs.current[index + 2] as any}
+              index={index + 2}
+              disabled={!isEditable}
             />
           ))}
-          <FileUploadField
-            label="GST Certificate"
-            fieldName="billing_gstCertificate"
-            required
-          />
-          <FileUploadField
-            label="Intransit Declaration Certificate"
-            fieldName="billing_intransitCertificate"
-            required
-          />
         </div>
       </section>
 
-      <section className="bg-gray-50 p-6 rounded-xl">
-        <SectionHeader icon={<Truck className="w-5 h-5" />} title="Ship to Party" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {inputFields.slice(15, 20).map((field, index) => (
-            <InputField
-              key={field.label}
-              {...field}
-              inputRef={inputRefs.current[index + 15] as any}
-              index={index + 15}
-            />
-          ))}
-          <FileUploadField
-            label="GST Certificate"
-            fieldName="shipping_gstCertificate"
-            required
-          />
-          <FileUploadField
-            label="Intransit Declaration Certificate"
-            fieldName="shipping_intransitCertificate"
-            required
-          />
-        </div>
-      </section>
+      {renderAddressSection('billing', <Bank className="w-5 h-5" />, "Billing Addresses")}
+
+      {renderAddressSection('shipping', <Truck className="w-5 h-5" />, "Shipping Addresses")}
 
       <section className="bg-gray-50 p-6 rounded-xl">
-        <SectionHeader icon={<FileText className="w-5 h-5" />} title="Local Information" />
+        <SectionHeader icon={<FileText className="w-5 h-5" />} title="Tax Information" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {inputFields.slice(20, 24).map((field, index) => (
+          {inputFields.slice(4, 5).map((field, index) => (
             <InputField
               key={field.label}
               {...field}
-              inputRef={inputRefs.current[index + 20] as any}
-              index={index + 20}
+              inputRef={inputRefs.current[index + 4] as any}
+              index={index + 4}
+              disabled={!isEditable}
+            />
+          ))}
+          {taxFields.map((tax, index) => (
+            <div key={tax.taxCategory} className="flex items-center gap-2">
+              <label className="block text-sm font-medium text-gray-700">{tax.taxCategory}</label>
+              <select
+                value={tax.classification}
+                onChange={(e) => {
+                  const newTaxCategories = [...(Array.isArray(metadata.taxCategories) ? metadata.taxCategories : [])];
+                  const existingIndex = newTaxCategories.findIndex(tc => tc.CustomerTaxCategory === tax.taxCategory);
+                  if (existingIndex >= 0) {
+                    newTaxCategories[existingIndex] = { CustomerTaxCategory: tax.taxCategory, CustomerTaxClassification: e.target.value, DepartureCountry: 'IN' };
+                  } else {
+                    newTaxCategories.push({ CustomerTaxCategory: tax.taxCategory, CustomerTaxClassification: e.target.value, DepartureCountry: 'IN' });
+                  }
+                  setMetadata('taxCategories', newTaxCategories);
+                  console.log(`Updated taxCategories:`, newTaxCategories);
+                }}
+                disabled={!isEditable}
+                className="w-full p-2 border rounded"
+              >
+                {taxClassificationOptions.map(opt => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="bg-gray-50 p-6 rounded-xl">
+        <SectionHeader icon={<FileText className="w-5 h-5" />} title="Customer Details" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {inputFields.slice(5, 24).map((field, index) => (
+            <InputField
+              key={field.label}
+              {...field}
+              inputRef={inputRefs.current[index + 5] as any}
+              index={index + 5}
+              disabled={!isEditable}
             />
           ))}
         </div>
       </section>
 
       <section className="bg-gray-50 p-6 rounded-xl">
-        <SectionHeader icon={<Bank className="w-5 h-5" />} title="Customer Bank Details" />
+        <SectionHeader icon={<Bank className="w-5 h-5" />} title="Bank Details" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {inputFields.slice(24, 30).map((field, index) => (
+          {inputFields.slice(24, 28).map((field, index) => (
             <InputField
               key={field.label}
               {...field}
               inputRef={inputRefs.current[index + 24] as any}
               index={index + 24}
+              disabled={!isEditable}
             />
           ))}
         </div>
-        <div className="mt-6">
-          <FileUploadField
-            label="Upload Bank Documents"
-            fieldName="bankFiles"
-            required
-          />
-        </div>
       </section>
 
-      <div className="flex justify-end gap-4 pt-6 border-t border-gray-200">
-        <button
-          type="button"
-          onClick={reset}
-          className="px-8 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={(e) => handleSubmit(e, true)}
-          disabled={isSubmitting}
-          className="px-8 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium focus:ring-2 focus:ring-gray-500 focus:outline-none"
-        >
-          {isSubmitting ? 'Saving...' : 'Save as Draft'}
-        </button>
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-        >
-          {isSubmitting ? 'Sending...' : 'Send for Approval'}
-        </button>
-      </div>
+      {isEditable && (
+        <div className="flex justify-end gap-4 pt-6 border-t border-gray-200">
+          <button
+            type="button"
+            onClick={handleCancel}
+            className="px-8 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          >
+            {rowData ? 'Reset Changes' : 'Cancel'}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => handleSubmit(e, true)}
+            disabled={isSubmitting}
+            className="px-8 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium focus:ring-2 focus:ring-gray-500 focus:outline-none"
+          >
+            {isSubmitting ? 'Saving...' : 'Save as Draft'}
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          >
+            {isSubmitting ? 'Sending...' : rowData ? 'Update Customer' : 'Send for Approval'}
+          </button>
+        </div>
+      )}
+
+      {rowData && !isEditable && (
+        <div className="flex justify-end pt-6 border-t border-gray-200">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="px-8 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors font-medium"
+          >
+            Back
+          </button>
+        </div>
+      )}
     </form>
   );
 };

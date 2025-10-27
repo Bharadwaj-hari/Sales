@@ -7,6 +7,7 @@ import { CreateCustomerDto } from './dto/create.customer';
 // import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CustomerQueryDto } from './dto/customer-query.dto';
 import { StorageService } from 'src/util/file-upload/cloud-storage.service';
+import { Approval } from '../order/entity/approval.entity';
 
 export interface PaginatedResponse<T> {
   data: T[];
@@ -21,11 +22,14 @@ export class CustomersService {
   constructor(
     @InjectRepository(Customer)
     private customersRepository: Repository<Customer>,
-    private storageService:StorageService
-  ) {}
+    @InjectRepository(Approval)
+    private approvalRepository: Repository<Approval>,
+    private storageService: StorageService
+  ) { }
 
   async create(createCustomerDto: CreateCustomerDto): Promise<Customer> {
     // Generate customer ID
+    const { metadata } = createCustomerDto
     const latestCustomer = await this.customersRepository.findOne({
       where: {},
       order: { customerId: 'DESC' },
@@ -41,6 +45,20 @@ export class CustomersService {
       ...createCustomerDto,
       customerId: nextId,
     });
+    if (createCustomerDto.status != 'draft') {
+      this.approvalRepository.save({
+        customerId: metadata.id || "1",
+        requestType: "CUSTOMER_CREATE",
+        requestStatus: "PENDING",
+        requestedBy: metadata.salesPerson,
+        details: {
+          ...metadata,
+          ...createCustomerDto
+        },
+        status: 'pending',
+
+      })
+    }
 
     return await this.customersRepository.save(customer);
   }
@@ -58,7 +76,7 @@ export class CustomersService {
     } = query;
 
     const skip = (page - 1) * pageSize;
-    
+
     const queryBuilder = this.customersRepository
       .createQueryBuilder('customer')
       .where('1 = 1');
@@ -120,7 +138,7 @@ export class CustomersService {
 
   async update(id: string, updateCustomerDto: Partial<Customer>): Promise<Customer> {
     const customer = await this.findOne(id);
-    
+
     // Handle metadata updates - merge existing metadata with new metadata
     if (updateCustomerDto.metadata && customer.metadata) {
       updateCustomerDto.metadata = {
@@ -140,25 +158,37 @@ export class CustomersService {
 
   async updateMetadata(id: string, metadata: Record<string, any>): Promise<Customer> {
     const customer = await this.findOne(id);
-    
+
     // Merge existing metadata with new metadata
     customer.metadata = {
       ...customer.metadata,
       ...metadata,
     };
 
+    if(customer.status!='draft'){
+    this.approvalRepository.save({
+      customerId: metadata.id || "1",
+      requestType: "CUSTOMER_CREATE",
+      requestStatus: "PENDING",
+      requestedBy: metadata.salesPerson,
+      details: {...metadata,...customer},
+      status: 'pending'
+
+    })
+    }
+
     return await this.customersRepository.save(customer);
   }
 
   async addApplicationHistory(
-    id: string, 
-    action: string, 
-    status: string, 
-    changedBy: string, 
+    id: string,
+    action: string,
+    status: string,
+    changedBy: string,
     notes?: string
   ): Promise<Customer> {
     const customer = await this.findOne(id);
-    
+
     const historyEntry = {
       timestamp: new Date(),
       action,
@@ -189,8 +219,8 @@ export class CustomersService {
   }
 
   async submitApplication(
-    id: string, 
-    applicationType: string, 
+    id: string,
+    applicationType: string,
     applicationData: Partial<Record<string, any>> = {}
   ): Promise<Customer> {
     const customer = await this.findOne(id);
@@ -203,12 +233,24 @@ export class CustomersService {
       ...applicationData,
     };
 
+    await this.approvalRepository.save({
+      customerId: metadata.id || "1",
+      requestType: "CUSTOMER_CREATE",
+      requestStatus: "PENDING",
+      requestedBy: metadata.salesPerson,
+      details: metadata,
+      status: 'pending'
+
+    })
+
+
+
     return await this.updateMetadata(id, metadata);
   }
 
   async updateApplicationStatus(
-    id: string, 
-    applicationStatus: string, 
+    id: string,
+    applicationStatus: string,
     notes?: string,
     changedBy: string = 'system'
   ): Promise<Customer> {
@@ -233,10 +275,10 @@ export class CustomersService {
 
     // Add to history
     await this.addApplicationHistory(
-      id, 
-      `Application ${applicationStatus}`, 
-      applicationStatus, 
-      changedBy, 
+      id,
+      `Application ${applicationStatus}`,
+      applicationStatus,
+      changedBy,
       notes
     );
 
@@ -270,6 +312,7 @@ export class CustomersService {
       [CustomerStatus.APPROVED]: 0,
       [CustomerStatus.DECLINED]: 0,
       [CustomerStatus.PENDING]: 0,
+      [CustomerStatus.DRAFT]: 0
     };
 
     const applicationStatusResult: Record<string, number> = {};
@@ -298,7 +341,7 @@ export class CustomersService {
     return this.findAll(modifiedQuery);
   }
 
-  async uploadFile(file:Express.Multer.File): Promise<any> {
+  async uploadFile(file: Express.Multer.File): Promise<any> {
     const result = await this.storageService.uploadFile('customer', file.originalname, file);
     return result;
   }

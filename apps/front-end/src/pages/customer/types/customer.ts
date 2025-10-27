@@ -174,3 +174,60 @@ export interface CreateCustomerWithFiles {
     bankFiles?: FileList;
   };
 }
+
+
+export interface Address {
+  id: string;
+  type: 'billing' | 'shipping' | 'general';
+  address: string;
+  city: string;
+  district: string;
+  country: string;
+  pinCode: string;
+  isPrimary?: boolean;
+}
+
+export interface CustomerData {
+  id: string;
+  customerId: string;
+  customerName: string;
+  email: string;
+  contactNo: string;
+  status: 'draft' | 'pending' | 'approved' | 'rejected';
+  metadata: {
+    addresses?: Address[];
+    contactPerson?: string;
+    mobileNo?: string;
+    panNo?: string;
+    cin?: string;
+    iecNo?: string;
+    gstNo?: string;
+    bankName?: string;
+    accountNo?: string;
+    branch?: string;
+    ifscCode?: string;
+    micrCode?: string;
+    accountHolderName?: string;
+    [key: string]: any;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+
+export interface ExtractedFileData {
+  gstin?: string;
+  address?: string;
+  city?: string;
+  district?: string;
+  country?: string;
+  pinCode?: string;
+}
+
+export interface FileUploadResponse {
+  url: string;
+  key: string;
+  fileName: string;
+  size: number;
+  extractedData?: ExtractedFileData;
+}
