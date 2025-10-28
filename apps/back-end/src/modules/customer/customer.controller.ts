@@ -30,7 +30,7 @@ export class CustomersController {
   ) {}
 
   @Post()
-  async create(@Body() createCustomerDto: CreateCustomerDto) {
+  async create(@Body() createCustomerDto: Partial<any>) {
     const customer = await this.customersService.create(createCustomerDto);
     return {
       statusCode: HttpStatus.CREATED,
@@ -38,6 +38,13 @@ export class CustomersController {
       data: customer,
     };
   }
+
+
+  @Post('/signed_url')
+  async getSighnedURL(@Body() path:string){
+        return await this.getSighnedURL(path);
+  }
+
 
   @Get()
   async findAll(@Query() query: CustomerQueryDto) {

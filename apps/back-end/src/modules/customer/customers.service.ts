@@ -27,7 +27,7 @@ export class CustomersService {
     private storageService: StorageService
   ) { }
 
-  async create(createCustomerDto: CreateCustomerDto): Promise<Customer> {
+  async create(createCustomerDto: any) {
     // Generate customer ID
     const { metadata } = createCustomerDto
     const latestCustomer = await this.customersRepository.findOne({
@@ -128,6 +128,10 @@ export class CustomersService {
     };
   }
 
+
+  async getSignedUrl(path: string) {
+    return await this.storageService.getSignedUrl(path);
+  }
   async findOne(id: string): Promise<Customer> {
     const customer = await this.customersRepository.findOne({ where: { id } });
     if (!customer) {

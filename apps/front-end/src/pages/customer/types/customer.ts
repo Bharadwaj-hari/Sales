@@ -231,3 +231,23 @@ export interface FileUploadResponse {
   size: number;
   extractedData?: ExtractedFileData;
 }
+
+
+// types/customer.ts
+export interface ExtractedFileData {
+  gstin?: string; // Existing field
+  customerName?: string;
+  email?: string;
+  contactNo?: string;
+  addresses?: Address[];
+  searchTerm1?: string;
+  companyCode?: string;
+  reconciliationAccount?: string;
+  paymentTerms?: string;
+  salesOrganization?: string;
+  distributionChannel?: string;
+  division?: string;
+  currency?: string;
+  // Add other metadata fields as needed
+  [key: string]: any; // For flexibility with other metadata fields
+}

@@ -23,7 +23,7 @@ import { EmailConfigService } from './emailconfig.service';
 import { MailService } from 'src/util/mail/mail.service';
 import { ACTIONS } from '../../../config/actions.config';
 import { Template } from 'src/config/enum/template.enum';
-import {ActionsService} from '../services/actions.service'
+import { ActionsService } from '../services/actions.service'
 
 
 interface PriceDataItem {
@@ -47,6 +47,7 @@ export interface PriceResponse {
 }
 import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 import { editShipToParty, IncotermsClassification } from 'src/util/extended/SalesOrder/api.editHedder';
+import { CreateUserDto } from 'src/util/extended/Customer_creation/createUser';
 
 
 
@@ -58,8 +59,8 @@ export interface ApprovalResponse {
   requestType: string;
   requestedBy: string;
   requestedDate: string;
-   createdAt: string; 
-  updatedAt: string; 
+  createdAt: string;
+  updatedAt: string;
   status: 'Approved' | 'Declined' | 'Pending' | 'Partial Approved';
   paymentRefNo?: string;
   paymentMethod?: string;
@@ -92,9 +93,9 @@ export class ApprovalService {
     @InjectRepository(Approval)
     private approvalRepo: Repository<Approval>,
     private salesService: SalesService,
-     private emailConfigService: EmailConfigService, // ✅ inject here
-    private mailService: MailService ,
-    private actionsSercice :ActionsService
+    private emailConfigService: EmailConfigService, // ✅ inject here
+    private mailService: MailService,
+    private actionsSercice: ActionsService
   ) { }
 
 
@@ -130,7 +131,7 @@ export class ApprovalService {
   }
 
   async createApproval(dto: CreateApprovalDto) {
-    
+
     const approval = this.approvalRepo.create({
       ...dto,
       requestedBy: dto.requestedBy
@@ -184,24 +185,24 @@ export class ApprovalService {
 
       approval.details.changedProducts = updatedProducts;
     }
- const savedApproval = await this.approvalRepo.save(approval);
+    const savedApproval = await this.approvalRepo.save(approval);
 
-   if (savedApproval.requestedBy?.email) {
-    await this.mailService.sendMail({
-      to: savedApproval.requestedBy.email,
-      subject: `Approval Notification: ${savedApproval.requestType}`,
-       template: Template.approval, // your Handlebars template filename
-      dynamicData: {
-        name: savedApproval.requestedBy?.email,
-        requestType: savedApproval.requestType,
-        orderId: savedApproval.orderId,
-        orderAmount: savedApproval.orderAmount,
-        status: savedApproval.status,
-      },
-    });
-  }
+    if (savedApproval.requestedBy?.email) {
+      await this.mailService.sendMail({
+        to: savedApproval.requestedBy.email,
+        subject: `Approval Notification: ${savedApproval.requestType}`,
+        template: Template.approval, // your Handlebars template filename
+        dynamicData: {
+          name: savedApproval.requestedBy?.email,
+          requestType: savedApproval.requestType,
+          orderId: savedApproval.orderId,
+          orderAmount: savedApproval.orderAmount,
+          status: savedApproval.status,
+        },
+      });
+    }
 
-await this.sendEmailForAction(savedApproval);
+    await this.sendEmailForAction(savedApproval);
 
 
     return savedApproval;
@@ -224,15 +225,15 @@ await this.sendEmailForAction(savedApproval);
       requestType: approval.requestType,
       requestedBy: approval.requestedBy?.email || '',
       requestedDate: approval.requestedDate,
-        createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include createdAt
-    updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', // ✅ Include updatedAt
+      createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include createdAt
+      updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', // ✅ Include updatedAt
       status: approval.status,
       details: {
         ...approval.details,
         changedProducts: approval.details?.changedProducts?.map((p: any) => ({
           ...p,
           salesOrderItem: p.salesOrderItem || null,
-           originalWp: p.originalWp  || null, 
+          originalWp: p.originalWp || null,
         })) || [],
       },
 
@@ -281,32 +282,32 @@ await this.sendEmailForAction(savedApproval);
 
     if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
 
-   // 1️⃣ If this is the first approval triggered to R1 → mark as Partial Approved
-if (status === 'APPROVED') {
-  const normalizedType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
+    // 1️⃣ If this is the first approval triggered to R1 → mark as Partial Approved
+    if (status === 'APPROVED') {
+      const normalizedType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
 
-  // ✅ Apply Partial Approved only for PAYMENT and EXCEPTION approvals
-  if (['PAYMENT', 'EXCEPTION'].includes(normalizedType)) {
-    if (approval.status === 'Pending') {
-      // First approval → Partial Approved (R1)
-      status = 'PARTIAL_APPROVED';
-      console.log(`[R1 TRIGGER] First approval for ${normalizedType} requestId=${requestId}`);
-    } else if (approval.status === 'PARTIAL_APPROVED') {
-      // Second approval → Fully Approved (R2)
-      status = 'APPROVED';
-      console.log(`[R2 TRIGGER] Second approval for ${normalizedType} requestId=${requestId}`);
+      // ✅ Apply Partial Approved only for PAYMENT and EXCEPTION approvals
+      if (['PAYMENT', 'EXCEPTION'].includes(normalizedType)) {
+        if (approval.status === 'Pending') {
+          // First approval → Partial Approved (R1)
+          status = 'PARTIAL_APPROVED';
+          console.log(`[R1 TRIGGER] First approval for ${normalizedType} requestId=${requestId}`);
+        } else if (approval.status === 'PARTIAL_APPROVED') {
+          // Second approval → Fully Approved (R2)
+          status = 'APPROVED';
+          console.log(`[R2 TRIGGER] Second approval for ${normalizedType} requestId=${requestId}`);
+        }
+      } else {
+        // For all other types (e.g., PRICE_CHANGE, LINE_ITEM, etc.)
+        status = 'APPROVED';
+        console.log(`[Direct APPROVAL] ${normalizedType} → directly marked as APPROVED`);
+      }
     }
-  } else {
-    // For all other types (e.g., PRICE_CHANGE, LINE_ITEM, etc.)
-    status = 'APPROVED';
-    console.log(`[Direct APPROVAL] ${normalizedType} → directly marked as APPROVED`);
-  }
-}
 
-approval.status = status;
-const updatedApproval = await this.approvalRepo.save(approval);
+    approval.status = status;
+    const updatedApproval = await this.approvalRepo.save(approval);
 
-  console.log(`Status updated in DB: ${updatedApproval.status}`);
+    console.log(`Status updated in DB: ${updatedApproval.status}`);
 
     await this.approvalRepo.save({ ...updatedApproval, status });
     console.log('Fetched approval from DB:', approval);
@@ -365,7 +366,7 @@ const updatedApproval = await this.approvalRepo.save(approval);
                 ? [
                   {
                     ConditionType: matchedProduct.Condition_Type || "ZEWP",
-                   ConditionRateValue: product.originalWp?.toString() || "00",
+                    ConditionRateValue: product.originalWp?.toString() || "00",
                     ConditionQuantity: "1",
                     ConditionQuantityUnit: "W",
                   },
@@ -378,49 +379,49 @@ const updatedApproval = await this.approvalRepo.save(approval);
                 ]
                 : [
                   // Dummy fallback
-                  { ConditionType: "ZEWP",   ConditionRateValue: product.originalWp?.toString() || "00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
+                  { ConditionType: "ZEWP", ConditionRateValue: product.originalWp?.toString() || "00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
                   { ConditionType: "ZMDR", ConditionRateValue: product.pricePerWp?.toString() || "0", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
                 ];
 
               const newProducts = approval.details.changedProducts.filter(p => p.isNew);
 
-            for (const product of newProducts) {
-  const payload = {
-    soNumber: approval.orderId,
-    salesOrderItem: product.salesOrderItem,
-    material: product.materialCode,
-    requestedQuantity: product.newQuantity,
-    shipFrom: product.shipFrom || "1015",
-    pricingElements: [
-      {
-        ConditionType: "ZEWP",
-        ConditionRateValue: product.originalWp?.toString(),
-        ConditionQuantity: "1",
-        ConditionQuantityUnit: "W",
-      },
-      {
-        ConditionType: "ZMDR",
-        ConditionRateValue:  product.pricePerWp?.toString(),
-        ConditionQuantity: "1",
-        ConditionQuantityUnit: "W",
-      },
-    ],
-    // 👇 Log these additional properties if available
-    originalWp: product.originalWp,
-    pricePerWp: product.pricePerWp,
-  };
+              for (const product of newProducts) {
+                const payload = {
+                  soNumber: approval.orderId,
+                  salesOrderItem: product.salesOrderItem,
+                  material: product.materialCode,
+                  requestedQuantity: product.newQuantity,
+                  shipFrom: product.shipFrom || "1015",
+                  pricingElements: [
+                    {
+                      ConditionType: "ZEWP",
+                      ConditionRateValue: product.originalWp?.toString(),
+                      ConditionQuantity: "1",
+                      ConditionQuantityUnit: "W",
+                    },
+                    {
+                      ConditionType: "ZMDR",
+                      ConditionRateValue: product.pricePerWp?.toString(),
+                      ConditionQuantity: "1",
+                      ConditionQuantityUnit: "W",
+                    },
+                  ],
+                  // 👇 Log these additional properties if available
+                  originalWp: product.originalWp,
+                  pricePerWp: product.pricePerWp,
+                };
 
-  // ✅ Add detailed debug log
-  console.log(
-    `[LINE_ITEM] addLineItemsSoNumber payload for product ${product.materialCode}:`,
-    JSON.stringify(payload, null, 2)
-  );
+                // ✅ Add detailed debug log
+                console.log(
+                  `[LINE_ITEM] addLineItemsSoNumber payload for product ${product.materialCode}:`,
+                  JSON.stringify(payload, null, 2)
+                );
 
-  await addLineItemsSoNumber(payload);
+                await addLineItemsSoNumber(payload);
 
-  // Mark it as no longer new
-  product.isNew = false;
-}
+                // Mark it as no longer new
+                product.isNew = false;
+              }
 
             }
             approval.details = {
@@ -479,50 +480,50 @@ const updatedApproval = await this.approvalRepo.save(approval);
             console.log('Updated approval after PRICE_CHANGE:', approval);
           },
 
-         /* EXCEPTION: async () => {
-
+          /* EXCEPTION: async () => {
+ 
+             if (status === "PARTIAL_APPROVED") {
+               updateSoDetailsR2R3(orderId, 'X');
+             } else {
+               updateSoDetailsR2R3(orderId, ' ');
+             }
+           },*/
+          EXCEPTION: async () => {
+            // Update SAP R2/R3 flag
             if (status === "PARTIAL_APPROVED") {
               updateSoDetailsR2R3(orderId, 'X');
+
+              // ✅ Trigger Exceptional Approval 2
+              const existingSecondApproval = await this.approvalRepo.findOne({
+                where: {
+                  orderSplitId: approval.orderSplitId,
+                  requestType: 'EXCEPTION',
+                  status: 'PENDING',
+                },
+                order: { createdAt: 'DESC' },
+              });
+
+              if (!existingSecondApproval) {
+                const secondApproval = this.approvalRepo.create({
+                  orderId: approval.orderId,
+                  orderSplitId: approval.orderSplitId,
+                  requestType: 'EXCEPTION',
+                  status: 'PENDING',
+                  requestedBy: approval.requestedBy,
+                  requestedDate: new Date(),
+                  details: approval.details, // copy details
+                });
+
+                await this.approvalRepo.save(secondApproval);
+                this.logger.log(`Triggered Exceptional Approval 2 for orderSplitId=${approval.orderSplitId}`);
+                await this.sendEmailForAction(secondApproval); // notify responsible users
+              } else {
+                this.logger.log(`Exceptional Approval 2 already exists for orderSplitId=${approval.orderSplitId}`);
+              }
             } else {
               updateSoDetailsR2R3(orderId, ' ');
             }
-          },*/
-EXCEPTION: async () => {
-  // Update SAP R2/R3 flag
-  if (status === "PARTIAL_APPROVED") {
-    updateSoDetailsR2R3(orderId, 'X');
-
-    // ✅ Trigger Exceptional Approval 2
-    const existingSecondApproval = await this.approvalRepo.findOne({
-      where: {
-        orderSplitId: approval.orderSplitId,
-        requestType: 'EXCEPTION',
-        status: 'PENDING',
-      },
-      order: { createdAt: 'DESC' },
-    });
-
-    if (!existingSecondApproval) {
-      const secondApproval = this.approvalRepo.create({
-        orderId: approval.orderId,
-        orderSplitId: approval.orderSplitId,
-        requestType: 'EXCEPTION',
-        status: 'PENDING',
-        requestedBy: approval.requestedBy,
-        requestedDate: new Date(),
-        details: approval.details, // copy details
-      });
-
-      await this.approvalRepo.save(secondApproval);
-      this.logger.log(`Triggered Exceptional Approval 2 for orderSplitId=${approval.orderSplitId}`);
-      await this.sendEmailForAction(secondApproval); // notify responsible users
-    } else {
-      this.logger.log(`Exceptional Approval 2 already exists for orderSplitId=${approval.orderSplitId}`);
-    }
-  } else {
-    updateSoDetailsR2R3(orderId, ' ');
-  }
-},
+          },
 
           DELIVERY_EDIT: async () => {
             console.log(requestId);
@@ -582,8 +583,15 @@ EXCEPTION: async () => {
             console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
           },
 
+          CUSTOMER_CREATE:async()=>{
+              console.log("backend approving",approval.details)
+              CreateUserDto(approval.details)
+              
+          }
 
-          
+
+
+
         };
 
 
@@ -614,12 +622,12 @@ EXCEPTION: async () => {
   } = {}): Promise<{ approvals: ApprovalResponse[]; count: number }> {
     const [approvals, count] = await this.approvalRepo.findAndCount({
       relations: ['salesOrder', 'salesOrder.paymentDetails', 'requestedBy'], // include user
-       order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });
 
-    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending'| 'Partial Approved'> = {
+    const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending' | 'Partial Approved'> = {
       APPROVED: 'Approved',
       REJECTED: 'Declined',
       Pending: 'Pending',
@@ -656,21 +664,21 @@ EXCEPTION: async () => {
         requestedDate: approval.requestedDate
           ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
           : '',
-         createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include
-      updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', 
+        createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include
+        updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '',
         status: statusMap[approval.status] ?? 'Pending',
-         details: {
-        ...approval.details,
-        changedProducts: approval.details?.changedProducts?.map((p: any) => ({
-          ...p,
-          salesOrderItem: p.salesOrderItem || null,
-          originalWp: p.originalWp || null, // This should be inside changedProducts
-        })) || [],
-      },
+        details: {
+          ...approval.details,
+          changedProducts: approval.details?.changedProducts?.map((p: any) => ({
+            ...p,
+            salesOrderItem: p.salesOrderItem || null,
+            originalWp: p.originalWp || null, // This should be inside changedProducts
+          })) || [],
+        },
         paymentDownloadUrl: order?.documents?.[0]?.fileUrl || '',
         orderSplitId: approval.orderSplitId,
         salesPerson: order?.salesPerson || null,
-        
+
       };
     });
     //  console.log('formattedApprovals',formattedApprovals);
@@ -697,15 +705,15 @@ EXCEPTION: async () => {
     const extracted = payment?.extractedData || {};
 
     // Find the payment document (assumes the first document is the payment file)
- // Try to find a payment-related document
-const paymentDoc =
-  order?.documents?.find(
-    (doc) =>
-      doc.fileName.toLowerCase().includes('payment') ||
-      doc.fileName.toLowerCase().includes('receipt') ||
-      doc.fileName.toLowerCase().includes('lc') ||
-      doc.fileName.toLowerCase().includes('bg')
-  ) || order?.documents?.[0]; // fallback to first if none matched
+    // Try to find a payment-related document
+    const paymentDoc =
+      order?.documents?.find(
+        (doc) =>
+          doc.fileName.toLowerCase().includes('payment') ||
+          doc.fileName.toLowerCase().includes('receipt') ||
+          doc.fileName.toLowerCase().includes('lc') ||
+          doc.fileName.toLowerCase().includes('bg')
+      ) || order?.documents?.[0]; // fallback to first if none matched
 
 
     const statusMap: Record<string, 'Approved' | 'Declined' | 'Pending' | 'Partial Approved'> = {
@@ -736,15 +744,15 @@ const paymentDoc =
       requestedDate: approval.requestedDate
         ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
         : '',
-         createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include
-    updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', // ✅ Include
+      createdAt: approval.createdAt ? approval.createdAt.toISOString() : '', // ✅ Include
+      updatedAt: approval.updatedAt ? approval.updatedAt.toISOString() : '', // ✅ Include
       status: statusMap[approval.status] ?? 'Pending',
       details: {
         ...approval.details,
         changedProducts: approval.details?.changedProducts?.map((p: any) => ({
           ...p,
           salesOrderItem: p.salesOrderItem || null,
-           originalWp: p.originalWp  || null,
+          originalWp: p.originalWp || null,
         })) || [],
       },
 
@@ -1006,48 +1014,48 @@ const paymentDoc =
     return { message: 'SAP updated, but no approval record found', sapResponse };
   }
 
-private async getActionByRequestType(requestType: string) {
-  const normalized = requestType.replace(/\s+/g, '_').toUpperCase();
-  return await this.approvalRepo.manager
-    .getRepository('Action')
-    .createQueryBuilder('action')
-    .where('UPPER(action.action) = :normalized', { normalized })
-    .getOne();
-}
-
-
-private async sendEmailForAction(approval: Approval) {
-  if (!approval.requestType) return;
-
-  const actions = await this.actionsSercice.getActions();
-  this.logger.log(`Available actions: ${JSON.stringify(actions, null, 2)}`);
-
-  let actionToUse: any;
-
-  const normalizedType = approval.requestType.toUpperCase().replace(/\s+/g, '_');
-
-  // Map approval status to action stage index
-  const statusStageMap: Record<string, RegExp> = {
-    PENDING: new RegExp(`${normalizedType}.*1`, 'i'),
-    PARTIAL_APPROVED: new RegExp(`${normalizedType}.*1`, 'i'),
-    APPROVED: new RegExp(`${normalizedType}.*2`, 'i'),
-  };
-
-  const regex = statusStageMap[approval.status] || new RegExp(normalizedType, 'i');
-
-  actionToUse = actions.find(a => regex.test(a.name));
-
-  if (!actionToUse) {
-    this.logger.warn(`No action found for requestType: ${approval.requestType}, status: ${approval.status}`);
-    return;
+  private async getActionByRequestType(requestType: string) {
+    const normalized = requestType.replace(/\s+/g, '_').toUpperCase();
+    return await this.approvalRepo.manager
+      .getRepository('Action')
+      .createQueryBuilder('action')
+      .where('UPPER(action.action) = :normalized', { normalized })
+      .getOne();
   }
 
-  const config = await this.emailConfigService.getConfig(actionToUse.action);
-  if (!config?.users?.length) return;
 
-  const emails = config.users.map(u => u.email);
-  const subject = `Approval Notification: ${approval.requestType}`;
-  const body = `
+  private async sendEmailForAction(approval: Approval) {
+    if (!approval.requestType) return;
+
+    const actions = await this.actionsSercice.getActions();
+    this.logger.log(`Available actions: ${JSON.stringify(actions, null, 2)}`);
+
+    let actionToUse: any;
+
+    const normalizedType = approval.requestType.toUpperCase().replace(/\s+/g, '_');
+
+    // Map approval status to action stage index
+    const statusStageMap: Record<string, RegExp> = {
+      PENDING: new RegExp(`${normalizedType}.*1`, 'i'),
+      PARTIAL_APPROVED: new RegExp(`${normalizedType}.*1`, 'i'),
+      APPROVED: new RegExp(`${normalizedType}.*2`, 'i'),
+    };
+
+    const regex = statusStageMap[approval.status] || new RegExp(normalizedType, 'i');
+
+    actionToUse = actions.find(a => regex.test(a.name));
+
+    if (!actionToUse) {
+      this.logger.warn(`No action found for requestType: ${approval.requestType}, status: ${approval.status}`);
+      return;
+    }
+
+    const config = await this.emailConfigService.getConfig(actionToUse.action);
+    if (!config?.users?.length) return;
+
+    const emails = config.users.map(u => u.email);
+    const subject = `Approval Notification: ${approval.requestType}`;
+    const body = `
 Hello,
 
 A new ${approval.requestType} approval has been created.
@@ -1058,12 +1066,12 @@ Status: ${approval.status}
 You can view the details in the portal.
 `;
 
-  for (const email of emails) {
-    await this.mailService.sendMail({ to: email, subject, text: body });
-  }
+    for (const email of emails) {
+      await this.mailService.sendMail({ to: email, subject, text: body });
+    }
 
-  this.logger.log(`[Email] Sent for action ${actionToUse.action} to: ${emails.join(', ')}`);
-}
+    this.logger.log(`[Email] Sent for action ${actionToUse.action} to: ${emails.join(', ')}`);
+  }
 
 
 }

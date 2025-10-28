@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle, XCircle, Eye } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useApprovalStore } from "../../store/approval.store";
 import { useAuthStore } from "../../store/auth.store";
+import { customerService } from "../customer/service/customer.service";
+import PDFViewerSidebar from "../../components/common/pdfFileView/pdfView";
 
 const CustomerApproval: React.FC = () => {
   const { id: approvalId } = useParams<{ id: string }>();
@@ -12,6 +14,12 @@ const CustomerApproval: React.FC = () => {
   const [status, setStatus] = useState<"Pending" | "Approved" | "Rejected">("Pending");
   const [comment, setComment] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [pdfViewer, setPdfViewer] = useState<{ isOpen: boolean; url: string; fileName: string }>({ 
+    isOpen: false, 
+    url: '', 
+    fileName: '' 
+  });
+  const [loadingPdf, setLoadingPdf] = useState<string | null>(null);
 
   // Fetch approval data when component mounts
   useEffect(() => {
@@ -28,6 +36,32 @@ const CustomerApproval: React.FC = () => {
     }
   }, [selectedApproval]);
 
+  // Function to open PDF viewer with signed URL
+  const openPdfViewer = async (fileUrl: string, fileName: string) => {
+    try {
+      setLoadingPdf(fileUrl);
+      
+      // Get signed URL for the PDF
+      const signedUrl = await customerService.getSignedURL(fileUrl);
+      
+      setPdfViewer({ 
+        isOpen: true, 
+        url: signedUrl, 
+        fileName: fileName || "Document" 
+      });
+    } catch (error) {
+      console.error('Failed to get signed URL:', error);
+      alert('Failed to load document. Please try again.');
+    } finally {
+      setLoadingPdf(null);
+    }
+  };
+
+  // Function to close PDF viewer
+  const closePdfViewer = () => {
+    setPdfViewer({ isOpen: false, url: '', fileName: '' });
+  };
+
   const handleApprove = async () => {
     if (!user?.id || !approvalId) {
       alert("User not authenticated or approval ID missing");
@@ -36,18 +70,15 @@ const CustomerApproval: React.FC = () => {
 
     setIsProcessing(true);
     try {
-      // Use the updateStatus function from approval store
       await updateStatus(
         Number(approvalId), 
         "APPROVED", 
-        undefined, // No LC data needed for customer approval
-        selectedApproval?.orderId // Pass orderId if needed
+        undefined,
+        selectedApproval?.orderId
       );
       
       setStatus("Approved");
-      // Refresh the approval data to get updated status from backend
       await fetchApprovalById(Number(approvalId));
-      
       alert("Customer approved successfully!");
       
     } catch (err) {
@@ -71,18 +102,15 @@ const CustomerApproval: React.FC = () => {
 
     setIsProcessing(true);
     try {
-      // Use the updateStatus function from approval store
       await updateStatus(
         Number(approvalId), 
         "REJECTED", 
-        undefined, // No LC data needed for customer approval
-        selectedApproval?.orderId // Pass orderId if needed
+        undefined,
+        selectedApproval?.orderId
       );
       
       setStatus("Rejected");
-      // Refresh the approval data to get updated status from backend
       await fetchApprovalById(Number(approvalId));
-      
       alert("Customer rejected successfully!");
       
     } catch (err) {
@@ -93,25 +121,187 @@ const CustomerApproval: React.FC = () => {
     }
   };
 
-  const renderField = (label: string, value?: string | number) => (
-    <div key={label} className="flex flex-col p-2 w-1/4 min-w-[220px]">
-      <span className="text-gray-500 text-sm">{label}</span>
-      <span className="font-medium text-gray-800">{value || "-"}</span>
-    </div>
-  );
+  const renderField = (label: string, value?: string | number | string[] | any) => {
+    // Handle array values (like GST numbers)
+    let displayValue = value;
+    if (Array.isArray(value)) {
+      displayValue = value.join(", ");
+    } else if (value === null || value === undefined || value === "") {
+      displayValue = "-";
+    } else if (typeof value === "object") {
+      displayValue = JSON.stringify(value);
+    }
+    
+    return (
+      <div key={label} className="flex flex-col p-2 w-1/4 min-w-[220px]">
+        <span className="text-gray-500 text-sm">{label}</span>
+        <span className="font-medium text-gray-800 break-words">{displayValue}</span>
+      </div>
+    );
+  };
 
-  const renderSection = (title: string, fields: { label: string; key: string }[]) => {
-    // Get customer data from selectedApproval metadata or details
-    const customerData = selectedApproval?.metadata || selectedApproval?.details || {};
+  // Render document link with PDF viewing capability
+  const renderDocumentLink = (url: string, index: number, documentType: string) => {
+    const fileName = `Document_${documentType}_${index + 1}.pdf`;
+    
+    return (
+      <div key={index} className="flex flex-col p-2 w-1/3 min-w-[200px]">
+        <span className="text-gray-500 text-sm">{documentType} {index + 1}</span>
+        <button
+          onClick={() => openPdfViewer(url, fileName)}
+          disabled={loadingPdf === url}
+          className="flex items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Eye className="w-4 h-4" />
+          {loadingPdf === url ? "Loading..." : "View Document"}
+        </button>
+      </div>
+    );
+  };
+
+  const renderSection = (title: string, fields: { label: string; key: string; nestedKey?: string }[]) => {
+    // Get customer data from the nested structure
+    const customerData = selectedApproval?.details || {};
+    const metadata = customerData.metadata || {};
     
     return (
       <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
         <h3 className="font-semibold text-blue-600 mb-3">{title}</h3>
-        <div className="flex flex-wrap border-b border-dotted pb-3 mb-3">
-          {fields.slice(0, 6).map((f) => renderField(f.label, customerData?.[f.key]))}
-        </div>
         <div className="flex flex-wrap">
-          {fields.slice(6).map((f) => renderField(f.label, customerData?.[f.key]))}
+          {fields.map((f, index) => {
+            let value;
+            if (f.nestedKey === 'metadata') {
+              value = metadata[f.key];
+            } else if (f.nestedKey === 'details') {
+              value = customerData[f.key];
+            } else {
+              // Try both locations
+              value = customerData[f.key] || metadata[f.key];
+            }
+            
+            return (
+              <React.Fragment key={f.key}>
+                {renderField(f.label, value)}
+                {/* Add border after every 4 fields for better visual separation */}
+                {(index + 1) % 4 === 0 && index !== fields.length - 1 && (
+                  <div className="w-full border-b border-dotted my-2"></div>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  // Get documents for a specific address from the address array
+  const getAddressDocuments = (address: any) => {
+    const documents: { type: string; urls: string[] }[] = [];
+    
+    // Check for GST certificates in the address object
+    if (address.gstCertificates && Array.isArray(address.gstCertificates) && address.gstCertificates.length > 0) {
+      documents.push({
+        type: "GST Certificates",
+        urls: address.gstCertificates
+      });
+    }
+
+    // Check for intransit certificates in the address object
+    if (address.intransitCertificates && Array.isArray(address.intransitCertificates) && address.intransitCertificates.length > 0) {
+      documents.push({
+        type: "Intransit Declaration Certificates",
+        urls: address.intransitCertificates
+      });
+    }
+
+    return documents;
+  };
+
+  const renderAddressSection = (type: 'billing' | 'shipping', title: string) => {
+    const customerData = selectedApproval?.details || {};
+    const metadata = customerData.metadata || {};
+    const addresses = metadata.addresses || customerData.addresses || [];
+    const filteredAddresses = addresses.filter((addr: any) => addr.type === type);
+    
+    if (filteredAddresses.length === 0) {
+      return (
+        <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+          <h3 className="font-semibold text-blue-600 mb-3">{title}</h3>
+          <div className="text-center text-gray-500 py-4">
+            No {type} addresses found
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+        <h3 className="font-semibold text-blue-600 mb-3">{title}</h3>
+        <div className="space-y-4">
+          {filteredAddresses.map((address: any, index: number) => {
+            const addressDocuments = getAddressDocuments(address);
+            
+            return (
+              <div key={address.id || index} className="border rounded-lg p-4 bg-gray-50">
+                <div className="flex justify-between items-start mb-3">
+                  <h4 className="font-medium text-gray-700">
+                    {type.charAt(0).toUpperCase() + type.slice(1)} Address {index + 1}
+                    {address.isPrimary && (
+                      <span className="ml-2 px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">
+                        Primary
+                      </span>
+                    )}
+                  </h4>
+                </div>
+                <div className="flex flex-wrap">
+                  {renderField("Street Name", address.streetName)}
+                  {renderField("House Number", address.houseNumber)}
+                  {renderField("City", address.city)}
+                  {renderField("Region", address.region)}
+                  {renderField("Country", address.country)}
+                  {renderField("Postal Code", address.postalCode)}
+                  {renderField("PO Box", address.poBox)}
+                  {renderField("GST Number", address.gstNumber)}
+                </div>
+                
+                {/* Tax Information */}
+                {address.taxDetails && address.taxDetails.taxCategories && (
+                  <div className="mt-4 pt-4 border-t">
+                    <h5 className="font-medium text-gray-700 mb-2">Tax Information</h5>
+                    <div className="flex flex-wrap">
+                      {address.taxDetails.taxCategories.map((tax: any, taxIndex: number) => (
+                        <div key={taxIndex} className="flex flex-col p-2 w-1/3 min-w-[200px]">
+                          <span className="text-gray-500 text-sm">{tax.CustomerTaxCategory}</span>
+                          <span className="font-medium text-gray-800">
+                            Classification: {tax.CustomerTaxClassification}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Address-specific Documents */}
+                {addressDocuments.length > 0 && (
+                  <div className="mt-4 pt-4 border-t">
+                    <h5 className="font-medium text-gray-700 mb-2">Uploaded Documents</h5>
+                    <div className="space-y-3">
+                      {addressDocuments.map((docGroup, docIndex) => (
+                        <div key={docIndex}>
+                          <h6 className="font-medium text-gray-600 text-sm mb-2">{docGroup.type}</h6>
+                          <div className="flex flex-wrap">
+                            {docGroup.urls.map((url: string, urlIndex: number) => 
+                              renderDocumentLink(url, urlIndex, `${address.type.charAt(0).toUpperCase() + address.type.slice(1)} ${docGroup.type}`)
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     );
@@ -120,14 +310,33 @@ const CustomerApproval: React.FC = () => {
   // Check if actions should be disabled
   const isActionDisabled = status !== "Pending" || isProcessing;
 
-  // Get customer data from selectedApproval
-  const customerData = selectedApproval?.metadata || selectedApproval?.details || {};
+  // Get customer data from the nested structure
+  const customerData = selectedApproval?.details || {};
+  const metadata = customerData.metadata || {};
   const customerName = customerData.customerName || selectedApproval?.customer || "N/A";
   const email = customerData.email || "N/A";
   const contactNo = customerData.contactNo || "N/A";
 
+  // Get bank documents (these are not address-specific)
+  const getBankDocuments = () => {
+    if (metadata.bankDocuments && Array.isArray(metadata.bankDocuments)) {
+      return metadata.bankDocuments;
+    }
+    return [];
+  };
+
+  const bankDocuments = getBankDocuments();
+
   return (
     <div className="p-6 space-y-6">
+      {/* PDF Viewer Modal */}
+      {pdfViewer.isOpen && (
+        <PDFViewerSidebar
+          fileUrl={pdfViewer.url}
+          onClose={closePdfViewer}
+        />
+      )}
+
       {/* Header */}
       <div className="flex justify-between items-center border-b pb-3">
         <h2 className="text-lg font-semibold text-gray-800">Customer Approval</h2>
@@ -147,59 +356,100 @@ const CustomerApproval: React.FC = () => {
         </div>
       </div>
 
-      {/* Customer Basic Info */}
+      {/* Approval Information */}
+      <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+        <h3 className="font-semibold text-blue-600 mb-3">Approval Information</h3>
+        <div className="flex flex-wrap">
+          {renderField("Approval ID", selectedApproval?.id)}
+          {renderField("Request Type", selectedApproval?.requestType)}
+          {renderField("Requested By", selectedApproval?.requestedBy)}
+          {renderField("Requested Date", selectedApproval?.requestedDate)}
+          {renderField("Customer ID", customerData.id)}
+        </div>
+      </div>
+
+      {/* Customer Basic Information */}
       <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
         <h3 className="font-semibold text-blue-600 mb-3">Customer Basic Information</h3>
         <div className="flex flex-wrap">
           {renderField("Company Name", customerName)}
           {renderField("E-mail", email)}
           {renderField("Contact No", contactNo)}
+          {renderField("Status", customerData.status)}
         </div>
       </div>
 
-      {/* General Info */}
-      {renderSection("General Information", [
-        { label: "Company Name", key: "customerName" },
-        { label: "E-mail", key: "email" },
-        { label: "Contact No", key: "contactNo" },
-        { label: "Contact Person", key: "contactPerson" },
-        { label: "Address", key: "address" },
-        { label: "City", key: "city" },
-        { label: "District", key: "district" },
-        { label: "Country", key: "country" },
-        { label: "Pin Code", key: "pinCode" },
-        { label: "PAN No", key: "panno" },
-        { label: "CIN", key: "cin" },
-        { label: "IEC No", key: "iecno" },
-        { label: "GST No", key: "gstno" },
+      {/* Sold-to Party Information */}
+      {renderSection("Sold-to Party Information", [
+        { label: "Company Name", key: "customerName", nestedKey: "details" },
+        { label: "Search Term", key: "searchTerm1", nestedKey: "metadata" },
       ])}
 
-      {/* Billing Address */}
-      {renderSection("Billing Address", [
-        { label: "Address", key: "billing_address" },
-        { label: "City", key: "billing_city" },
-        { label: "District", key: "billing_district" },
-        { label: "Country", key: "billing_country" },
-        { label: "Pin Code", key: "billing_pincode" },
+      {/* Contact Information */}
+      {renderSection("Contact Information", [
+        { label: "E-mail", key: "email", nestedKey: "details" },
+        { label: "Contact No", key: "contactNo", nestedKey: "details" },
+        { label: "GST No", key: "gstno", nestedKey: "metadata" },
+        { label: "Customer Account Group", key: "customerAccountGroup", nestedKey: "metadata" },
       ])}
 
-      {/* Shipping Address */}
-      {renderSection("Shipping Address", [
-        { label: "Address", key: "shipping_address" },
-        { label: "City", key: "shipping_city" },
-        { label: "District", key: "shipping_district" },
-        { label: "Country", key: "shipping_country" },
-        { label: "Pin Code", key: "shipping_pincode" },
+      {/* Sales Data */}
+      {renderSection("Sales Data", [
+        { label: "Company Code", key: "companyCode", nestedKey: "metadata" },
+        { label: "Reconciliation Account", key: "reconciliationAccount", nestedKey: "metadata" },
+        { label: "Payment Terms", key: "paymentTerms", nestedKey: "metadata" },
+        { label: "Sales Organization", key: "salesOrganization", nestedKey: "metadata" },
+        { label: "Distribution Channel", key: "distributionChannel", nestedKey: "metadata" },
+        { label: "Division", key: "division", nestedKey: "metadata" },
+        { label: "Currency", key: "currency", nestedKey: "metadata" },
+        { label: "Customer Pricing Procedure", key: "customerPricingProcedure", nestedKey: "metadata" },
+        { label: "Delivery Priority", key: "deliveryPriority", nestedKey: "metadata" },
+        { label: "Incoterms Classification", key: "incotermsClassification", nestedKey: "metadata" },
+        { label: "Customer Payment Terms", key: "customerPaymentTerms", nestedKey: "metadata" },
+        { label: "Shipping Condition", key: "shippingCondition", nestedKey: "metadata" },
+        { label: "Sales Group", key: "salesGroup", nestedKey: "metadata" },
+        { label: "Sales Office", key: "salesOffice", nestedKey: "metadata" },
+        { label: "Price List Type", key: "priceListType", nestedKey: "metadata" },
+        { label: "Supplying Plant", key: "supplyingPlant", nestedKey: "metadata" },
+        { label: "Customer Group", key: "customerGroup", nestedKey: "metadata" },
+        { label: "Customer Account Assignment Group", key: "customerAccountAssignmentGroup", nestedKey: "metadata" },
       ])}
+
+      {/* Billing Addresses */}
+      {renderAddressSection('billing', "Billing Addresses")}
+
+      {/* Shipping Addresses */}
+      {renderAddressSection('shipping', "Shipping Addresses")}
 
       {/* Bank Details */}
-      {renderSection("Customer Bank Details", [
-        { label: "Bank Name", key: "bankname" },
-        { label: "Account No", key: "accountno" },
-        { label: "Branch", key: "branch" },
-        { label: "Account Holder Name", key: "accountholdername" },
-        { label: "IFSC Code", key: "ifsccode" },
-        { label: "MICR Code", key: "micrcode" },
+      <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+        <h3 className="font-semibold text-blue-600 mb-3">Bank Details</h3>
+        <div className="flex flex-wrap">
+          {renderField("Bank Country Key", metadata.bankCountryKey)}
+          {renderField("Bank Number", metadata.bankNumber)}
+          {renderField("Bank Account", metadata.bankAccount)}
+          {renderField("Bank Account Name", metadata.bankAccountName)}
+        </div>
+        
+        {/* Bank Documents */}
+        {bankDocuments.length > 0 && (
+          <div className="mt-4 pt-4 border-t">
+            <h4 className="font-medium text-gray-700 mb-2">Bank Documents</h4>
+            <div className="flex flex-wrap">
+              {bankDocuments.map((url: string, index: number) => 
+                renderDocumentLink(url, index, "Bank Document")
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Business Partner Information */}
+      {renderSection("Business Partner Information", [
+        { label: "Business Partner Category", key: "businessPartnerCategory", nestedKey: "metadata" },
+        { label: "Business Partner Grouping", key: "businessPartnerGrouping", nestedKey: "metadata" },
+        { label: "Language", key: "language", nestedKey: "metadata" },
+        { label: "Business Partner Roles", key: "businessPartnerRoles", nestedKey: "metadata" },
       ])}
 
       {/* Comment + Actions */}
