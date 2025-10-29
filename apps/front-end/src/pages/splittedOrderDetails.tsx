@@ -20,6 +20,7 @@ import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import Upload from '../assets/icons/UploadIcon.png'
 import { useProformaInvoiceStore } from "../store/performaInvoice.store";
+import Redirect from '../assets/Redirect.png'
 
 
 interface Product {
@@ -334,8 +335,9 @@ export default function SubOrderFullDetails() {
   }>({});
   const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
   const [isSendingException, setIsSendingException] = useState(false);
-   const  {createInvoice}  = useProformaInvoiceStore();
-  
+  const { createInvoice } = useProformaInvoiceStore();
+
+
 
   // Add this state to track if delivery has been modified
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
@@ -394,31 +396,38 @@ export default function SubOrderFullDetails() {
     }
   }, [materialSearch, materialDropdownOpen]);
 
+  const handleRedirectToProformaInvoices = () => {
+  navigate('/performa-invoices', { 
+    state: { splitOrderId: splitId } 
+  });
+};
+
   // Add this to debug editData changes
   useEffect(() => {
     console.log('Current editData products:', editData?.subOrder.products);
   }, [editData?.subOrder.products]);
 
   const handleGenerateProformaInvoice = async () => {
-  try {
-    const payload = {
-      opportunityId: null,
-      splitOrderId: splitId,
-      invoiceData: {},
-    };
+    try {
+      const payload = {
+        opportunityId: null,
+        splitOrderId: splitId,
+        invoiceData: {},
+        createdBy: user.id,
+      };
 
-    const response = await createInvoice(payload);
+      const response = await createInvoice(payload);
 
-    if (response) {
-      alert("✅ Proforma Invoice created successfully");
-      console.log("Created Invoice:", response);
-      navigate(`/performa-invoice/${response.id}`);
+      if (response) {
+        alert("✅ Proforma Invoice created successfully");
+        console.log("Created Invoice:", response);
+        navigate(`/performa-invoice/${response.id}`);
+      }
+    } catch (error) {
+      console.error("❌ Failed to create Proforma Invoice:", error);
+      alert("Error creating Proforma Invoice. Check console for details.");
     }
-  } catch (error) {
-    console.error("❌ Failed to create Proforma Invoice:", error);
-    alert("Error creating Proforma Invoice. Check console for details.");
-  }
-};
+  };
 
 
   const validateLineItemChanges = (): boolean => {
@@ -1580,7 +1589,7 @@ export default function SubOrderFullDetails() {
               oldTotal: product.newQuantity * product.pricePerWp * materialMultiplier,
               reason: reason,
               salesOrderItem: product.salesOrderItem,
-              crdd:subOrderData.masterOrder.crdd,
+              crdd: subOrderData.masterOrder.crdd,
               isNew: product.isNew,
               source: 'approval_section',
               approvalIndex: approvalIndex,
@@ -1818,7 +1827,7 @@ export default function SubOrderFullDetails() {
           totalValue: totalAmount,
           opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
           salesPerson: selectedOrder.salesPerson || "N/A",
-          totalquantity:originalTotalQuantity,
+          totalquantity: originalTotalQuantity,
           crdd: subOrderData.subOrder.requestedDeliveryDate,
           masterOrderQuantity: subOrderData.masterOrder.quantity,
           masterOrderTotalvalue: subOrderData.masterOrder.totalValue,
@@ -2781,17 +2790,18 @@ export default function SubOrderFullDetails() {
                 </button>
               </>
             ) : (
-                       <div>
-                        <button
-              onClick={handleGenerateProformaInvoice}
-               className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
-              >
-                Generate Perfoma Invoice
-              </button>
-              <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
-                Edit
-              </button>
-                       </div>
+              <div  className="flex gap-x-2">
+                <button
+                  onClick={handleGenerateProformaInvoice}
+                  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+                >
+                  Generate Perfoma Invoice
+                </button>
+                <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
+                  Edit
+                </button>
+                <button><img src={Redirect}  onClick={handleRedirectToProformaInvoices} /></button>
+              </div>
 
             )}
           </div>

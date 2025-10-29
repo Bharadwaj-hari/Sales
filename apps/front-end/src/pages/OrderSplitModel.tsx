@@ -168,8 +168,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     completeDeliveryIsDefined: false,
     incotermsClassification: 'EXW',
     priceListType: '01',
-    salesGroup: accountInfo?.salesGroups[0]?.value || '',
-    salesOffice: accountInfo?.salesOffices[0]?.value || '',
+   salesGroup: accountInfo?.salesGroups?.[0]?.value || '', // Add optional chaining
+  salesOffice: accountInfo?.salesOffices?.[0]?.value || '',
     sdDocumentReason: 'A01'
   });
 

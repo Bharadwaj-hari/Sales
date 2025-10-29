@@ -99,11 +99,14 @@ export const privateRoutes: RouteConfig[] = [
   component:lazy(()=> import("../pages/PerformaInvoice"))
 },
 
-  
+{
+  path:"/performa-invoices",
+  component:lazy(()=> import("../pages/PerformaInvoiceList"))
+},
 
   {
     path: "/paymentDetails/:id",
-    component: lazy(() => import("../pages/approvals/payment")),
+    component: lazy(() => import("../pages/approvals/payment"))
   },
   {
     path: "/Calender",

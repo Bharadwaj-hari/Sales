@@ -107,7 +107,15 @@ function transformOrder(master: any,prices: any[] = []): OrderData {
 
 export default function OrderDetailsCard() {
   const [showModal, setShowModal] = useState(false);
-  const [account, setAccount] = useState({});
+const [account, setAccount] = useState({
+  salesOffices: [],
+  salesGroups: [],
+  soldToParties: [],
+  billToParties: [],
+  shipToParties: [],
+  paymentTerms: [],
+  salesPerson: ""
+});
   const { id } = useParams();
   const navigate = useNavigate();
   const { getDataPerOrder, orderSelected: orderData } = useSalesStore();
@@ -475,6 +483,7 @@ const handleGenerateProformaInvoice = async () => {
       opportunityId: orderData?.opportunity?.opportunity_id,
       splitOrderId: null,
       invoiceData: {},
+      createdBy: user.id,
     };
 
     const response = await createInvoice(payload);

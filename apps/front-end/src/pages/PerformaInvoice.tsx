@@ -179,13 +179,13 @@ const ProFormaInvoice: React.FC = () => {
                   <div className="text-center px-4">
                     <div className="max-w-full">
                       <h1 className="text-xl font-bold text-gray-800 uppercase break-words leading-tight">
-                        {invoiceData?.company.name}
+                        {invoiceData?.company?.name}
                       </h1>
                       <p className="text-gray-600 text-sm break-words leading-tight mt-1">
-                        {invoiceData?.company.address}
+                        {invoiceData?.company?.address}
                       </p>
                       <p className="text-gray-600 text-sm break-words leading-tight">
-                        {invoiceData?.company.city}, {invoiceData?.company.state}, {invoiceData?.company.country}
+                        {invoiceData?.company?.city}, {invoiceData?.company?.state}, {invoiceData?.company?.country}
                       </p>
                     </div>
                   </div>
@@ -196,17 +196,17 @@ const ProFormaInvoice: React.FC = () => {
                       <div className="text-xs text-gray-600">
                         <div className="grid grid-cols-[90px_1fr] gap-x-1 gap-y-1 items-baseline">
                           <span className="font-medium text-left">Fax:</span>
-                          <span className="break-all text-left">{invoiceData?.company.fax}</span>
+                          <span className="break-all text-left">{invoiceData?.company?.fax}</span>
                           <span className="font-medium text-left">Phone:</span>
-                          <span className="break-all text-left">{invoiceData?.company.phone}</span>
+                          <span className="break-all text-left">{invoiceData?.company?.phone}</span>
                           <span className="font-medium text-left">Email:</span>
-                          <span className="break-all text-[#0080F7] text-left">{invoiceData?.company.email}</span>
+                          <span className="break-all text-[#0080F7] text-left">{invoiceData?.company?.email}</span>
                           <span className="font-medium text-left">Web:</span>
-                          <span className="break-all text-left">{invoiceData?.company.web}</span>
+                          <span className="break-all text-left">{invoiceData?.company?.web}</span>
                           <span className="font-medium text-left">CN No:</span>
-                          <span className="break-all text-left">{invoiceData?.company.cnNo}</span>
+                          <span className="break-all text-left">{invoiceData?.company?.cnNo}</span>
                           <span className="font-medium text-left">GSTN PAN:</span>
-                          <span className="break-all text-left">{invoiceData?.company.gstnPanNo}</span>
+                          <span className="break-all text-left">{invoiceData?.company?.gstnPanNo}</span>
                         </div>
                       </div>
                     </div>
@@ -235,8 +235,8 @@ const ProFormaInvoice: React.FC = () => {
                   {/* Section 1: Sold to Party */}
                   <div className="pr-6">
                     <h3 className="font-semibold text-gray-700 text-sm mb-2">Sold to Party:</h3>
-                    <p className="text-[#3D404A] text-xs leading-tight">{invoiceData?.soldTo.name}</p>
-                    <p className="text-[#3D404A] text-xs leading-tight">{invoiceData?.soldTo.address}</p>
+                    <p className="text-[#3D404A] text-xs leading-tight">{invoiceData?.soldTo?.name}</p>
+                    <p className="text-[#3D404A] text-xs leading-tight">{invoiceData?.soldTo?.address}</p>
                   </div>
 
                   {/* First Vertical Line */}
@@ -245,8 +245,8 @@ const ProFormaInvoice: React.FC = () => {
                   {/* Section 2: Customer's PAN & GSTN */}
                   <div className="px-6">
                     <h3 className="font-semibold text-gray-700 text-sm mb-2">Customer's PAN</h3>
-                    <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo.pan}</p>
-                    <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo.gstn}</p>
+                    <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo?.pan}</p>
+                    <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo?.gstn}</p>
                   </div>
 
                   {/* Second Vertical Line */}
@@ -256,7 +256,7 @@ const ProFormaInvoice: React.FC = () => {
                   <div className="px-6">
                     <div className="space-y-2 text-xs">
                       <h3 className="font-semibold text-gray-700 text-sm mb-2">Ship to Party:</h3>
-                      <p className="text-[#3D404A] text-xs leading-tight">{invoiceData?.shipTo.address}</p>
+                      <p className="text-[#3D404A] text-xs leading-tight">{invoiceData?.shipTo?.address}</p>
                     </div>
                   </div>
 
@@ -268,27 +268,27 @@ const ProFormaInvoice: React.FC = () => {
                     <div className="space-y-2 text-xs">
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-[#3D404A] whitespace-nowrap">Billing No:</span>
-                        <span className="text-gray-500 ml-2 text-right">{invoiceData?.billingDetails.billingNo}</span>
+                        <span className="text-gray-500 ml-2 text-right">{invoiceData?.billingDetails?.billingNo}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-gray-700 whitespace-nowrap">Billing Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails.billingDate}</span>
+                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.billingDate}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-gray-700 whitespace-nowrap">Doc. Curr:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails.docCurrency}</span>
+                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.docCurrency}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-gray-700 whitespace-nowrap">Cust. PO:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails.customerPO}</span>
+                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.customerPO}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-gray-700 whitespace-nowrap">PO Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails.poDate}</span>
+                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.poDate}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-gray-700 whitespace-nowrap">PO Amended Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails.poAmendedDate}</span>
+                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.poAmendedDate}</span>
                       </div>
                     </div>
                   </div>
@@ -312,15 +312,15 @@ const ProFormaInvoice: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {invoiceData?.items.map((item, index) => (
+                  {invoiceData?.items?.map((item, index) => (
                     <tr key={index}>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item.itemCode}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item.materialDescription}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item.hsnCode}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">₹{formatCurrency(item.pricePerModule)}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">{formatCurrency(item.quantity)}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item?.itemCode}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item?.materialDescription}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item?.hsnCode}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">₹{formatCurrency(item?.pricePerModule)}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">{formatCurrency(item?.quantity)}</td>
                       <td className="border border-gray-300 px-3 py-2 text-gray-600">{item.unit}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">₹{formatCurrency(item.value)}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">₹{formatCurrency(item?.value)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -336,31 +336,31 @@ const ProFormaInvoice: React.FC = () => {
                 <div className="space-y-0">
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
                     <span className="font-semibold text-gray-700">Basic Value</span>
-                    <span className="font-semibold text-gray-700">₹{formatCurrency(invoiceData?.totals.basicValue)}</span>
+                    <span className="font-semibold text-gray-700">₹{formatCurrency(invoiceData?.totals?.basicValue)}</span>
                   </div>
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
-                    <span className="text-gray-500">GST {invoiceData?.totals.gstPercent}%</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals.gstAmount)}</span>
+                    <span className="text-gray-500">GST {invoiceData?.totals?.gstPercent}%</span>
+                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.gstAmount)}</span>
                   </div>
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
                     <span className="font-semibold text-gray-700">Total</span>
-                    <span className="text-600 text-[#3E97FF]">₹{formatCurrency(invoiceData?.totals.total)}</span>
+                    <span className="text-600 text-[#3E97FF]">₹{formatCurrency(invoiceData?.totals?.total)}</span>
                   </div>
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
                     <span className="text-gray-500">Round Off</span>
-                    <span className="text-gray-600">{formatCurrency(invoiceData?.totals.roundOff)}</span>
+                    <span className="text-gray-600">{formatCurrency(invoiceData?.totals?.roundOff)}</span>
                   </div>
                   <div className="flex justify-between border-b-2 border-gray-400 py-2 px-4">
                     <span className="text-gray-500">Grand Total</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals.grandTotal)}</span>
+                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.grandTotal)}</span>
                   </div>
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
                     <span className="text-gray-500">Advance to be Adjusted</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals.advanceAdjusted)}</span>
+                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.advanceAdjusted)}</span>
                   </div>
                   <div className="flex justify-between border-b-2 border-gray-400 py-2 px-4">
                     <span className="text-gray-500">Balance + GST Amount</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals.balanceAmount)}</span>
+                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.balanceAmount)}</span>
                   </div>
                 </div>
               </div>
@@ -373,13 +373,13 @@ const ProFormaInvoice: React.FC = () => {
                   Grand Total Amount in Words:
                 </p>
                 <p className="text-sm font-semibold text-gray-700">
-                  {numberToWords(invoiceData?.totals.grandTotal)}
+                  {numberToWords(invoiceData?.totals?.grandTotal)}
                 </p>
               </div>
               <div className="flex items-start gap-2">
                 <p className="text-sm font-semibold text-gray-700 whitespace-nowrap">Amount in Words (Balance):</p>
                 <p className="text-sm font-semibold text-gray-700">
-                  {numberToWords(invoiceData?.totals.balanceAmount)}
+                  {numberToWords(invoiceData?.totals?.balanceAmount)}
                 </p>
               </div>
             </div>

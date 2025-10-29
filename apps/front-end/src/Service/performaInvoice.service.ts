@@ -2,6 +2,7 @@ import { api } from "./api.service"; // your axios wrapper
 const PROFORMA_API_ENDPOINTS = {
   CREATE: "/proforma-invoice",
   GET_BY_UUID: (id: string) => `/proforma-invoice/uuid/${id}`,
+    GET_BY_SPLIT_ORDER: (splitOrderId: string) => `/proforma-invoice/split-order/${splitOrderId}`,
 };
 
 export interface ProformaInvoice {
@@ -31,6 +32,11 @@ const ProformaInvoiceService = {
   async getByUuid(uuid: string): Promise<ProformaInvoice> {
     const res = await api.get<ProformaInvoice>(PROFORMA_API_ENDPOINTS.GET_BY_UUID(uuid));
     console.log('FE performa',res);
+    return res;
+  },
+
+   async getAllBySplitOrder(splitOrderId: string): Promise<ProformaInvoice[]> {
+    const res = await api.get<ProformaInvoice[]>(PROFORMA_API_ENDPOINTS.GET_BY_SPLIT_ORDER(splitOrderId));
     return res;
   },
 };

@@ -3,14 +3,18 @@ import ProformaInvoiceService, { ProformaInvoice } from "../Service/performaInvo
 
 interface ProformaInvoiceStore {
   invoice: ProformaInvoice | null;
+  invoices: ProformaInvoice[]; // <-- add list
   loading: boolean;
   fetchInvoiceById: (id: string) => Promise<void>;
+  fetchInvoicesBySplitOrder: (splitOrderId: string) => Promise<void>; // <-- new
   createInvoice: (payload: any) => Promise<ProformaInvoice | null>;
   setInvoice: (invoice: ProformaInvoice) => void;
+  setInvoices: (invoices: ProformaInvoice[]) => void;
 }
 
 export const useProformaInvoiceStore = create<ProformaInvoiceStore>((set) => ({
   invoice: null,
+  invoices: [],
   loading: false,
 
   fetchInvoiceById: async (id: string) => {
@@ -21,6 +25,17 @@ export const useProformaInvoiceStore = create<ProformaInvoiceStore>((set) => ({
     } catch (err) {
       console.error("Failed to fetch invoice:", err);
       set({ loading: false });
+    }
+  },
+
+  fetchInvoicesBySplitOrder: async (splitOrderId: string) => {
+    set({ loading: true });
+    try {
+      const invoices = await ProformaInvoiceService.getAllBySplitOrder(splitOrderId);
+      set({ invoices, loading: false });
+    } catch (err) {
+      console.error("Failed to fetch invoices:", err);
+      set({ invoices: [], loading: false });
     }
   },
 
@@ -38,4 +53,5 @@ export const useProformaInvoiceStore = create<ProformaInvoiceStore>((set) => ({
   },
 
   setInvoice: (invoice: ProformaInvoice) => set({ invoice }),
+  setInvoices: (invoices: ProformaInvoice[]) => set({ invoices }),
 }));
