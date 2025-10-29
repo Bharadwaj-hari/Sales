@@ -18,6 +18,8 @@ import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 import { Approval } from '../entity/approval.entity';
 import { In } from 'typeorm';
 import { OrderSplit } from '../entity/sub.order.entity';
+import { MailService } from '../../../util/mail/mail.service'; // Add this import
+import { emailConfig } from '../../../config/email.config'; 
 
 
 
@@ -35,6 +37,7 @@ export class SalesService {
     @InjectRepository(QuoteLineItem)
     private lineItemRepository: Repository<QuoteLineItem>,
     private dataSource: DataSource,
+     private readonly mailService: MailService,
   ) {}
 
   async createSalesData(createSalesDataDto: CreateSalesDataDto) {
@@ -83,6 +86,22 @@ export class SalesService {
       }
 
       await queryRunner.commitTransaction();
+
+           await this.sendOrderCreationEmail({
+        orderNo: savedOpportunity.opportunity_id,
+        customerName: accountEntity.account_name,
+          orderDate: new Date().toLocaleDateString('en-GB'),
+       capacity: this.extractCapacity(opportunity.opportunity_name),
+        products: savedLineItems.map(item => item.material_code).join(', '),
+        quantity: savedLineItems.reduce((sum, item) => sum + (item.quantity || 0), 0).toString(),
+        wpBinning: this.formatWpBinning(savedLineItems), // You might need to implement this
+      deliveryLocation: quote.ship_to || 'N/A',
+       requestedDeliveryDate: quote.requested_delivery_date
+  ? new Date(quote.requested_delivery_date).toLocaleDateString('en-GB')
+  : 'N/A',
+        totalOrderValue: quote.total_price?.toString() || 'N/A'
+      });
+      
       
       return {
         account: accountEntity,
@@ -97,6 +116,87 @@ export class SalesService {
       await queryRunner.release();
     }
   }
+
+
+private async sendOrderCreationEmail(orderData: {
+  orderNo: string;
+  customerName: string;
+  orderDate: string;
+  capacity: string;
+  products: string;
+  quantity: string;
+  wpBinning: string;
+  deliveryLocation: string;
+  requestedDeliveryDate: string;
+  totalOrderValue: string;
+}): Promise<void> {
+  try {
+    // SCM team
+    for (const scmEmail of emailConfig.scmTeam) {
+      await this.mailService.sendMail({
+        to: scmEmail,
+        subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
+        template: 'order-created',
+        dynamicData: {
+          ...orderData,
+          actionRequiredLabel: 'Action Required (SCM)', // ✅ Add dynamic label
+          recipientType: 'SCM Team'
+        },
+      });
+      console.log(`📩 Sent order creation email to SCM: ${scmEmail}`);
+    }
+
+    // PPC team
+    for (const ppcEmail of emailConfig.ppcTeam) {
+      await this.mailService.sendMail({
+        to: ppcEmail,
+        subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
+        template: 'order-created',
+        dynamicData: {
+          ...orderData,
+          actionRequiredLabel: 'Action Required (PPC)', // ✅ Different label for PPC
+          recipientType: 'PPC Team'
+        },
+      });
+      console.log(`📩 Sent order creation email to PPC: ${ppcEmail}`);
+    }
+
+    console.log(`✅ Order creation emails sent successfully for order ${orderData.orderNo}`);
+  } catch (error) {
+    console.error('❌ Failed to send order creation emails:', error);
+  }
+}
+
+
+
+private extractCapacity(opportunityName: string): string {
+  if (!opportunityName) return 'N/A';
+  
+  // Split by pipe and take the last part
+  const parts = opportunityName.split('|');
+  const lastPart = parts[parts.length - 1]?.trim() || '';
+
+  // Extract numeric + MW pattern
+  const match = lastPart.match(/(\d+(\.\d+)?)\s*MW/i);
+  return match ? `${match[1]} MW` : 'N/A';
+}
+
+private formatWpBinning(lineItems: QuoteLineItem[]): string {
+  if (!lineItems || lineItems.length === 0) return 'N/A';
+
+  const totalQty = lineItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  if (totalQty === 0) return 'N/A';
+
+  // Build string like: "535 - 30% & 540 - 70%"
+  const binningStrings = lineItems.map(item => {
+    const wp = item.wattPeak || 'N/A'; // extract Wp value if numeric
+    const percentage = ((item.quantity / totalQty) * 100).toFixed(0); // round to nearest integer
+    return `${wp} - ${percentage}%`;
+  });
+
+  return binningStrings.join(' & ');
+}
+
 
   async updateSalesData(quoteId: string, updateDto: CreateSalesDataDto) {
   const queryRunner = this.dataSource.createQueryRunner();

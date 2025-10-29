@@ -24,6 +24,8 @@ import { MailService } from 'src/util/mail/mail.service';
 import { ACTIONS } from '../../../config/actions.config';
 import { Template } from 'src/config/enum/template.enum';
 import { ActionsService } from '../services/actions.service'
+import { ProformaInvoiceService } from '../services/performa-invoice.service';
+
 
 interface PriceDataItem {
   Material: string;
@@ -101,7 +103,8 @@ export class ApprovalService {
     private salesService: SalesService,
     private emailConfigService: EmailConfigService,
     private mailService: MailService,
-    private actionsService: ActionsService
+    private actionsService: ActionsService,
+    private readonly proformaInvoiceService: ProformaInvoiceService,
   ) { }
 
   async getMaterialPrices() {
@@ -283,30 +286,20 @@ export class ApprovalService {
     if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
 
     // Handle approval status logic
-    if (status === 'APPROVED') {
-      const normalizedType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
 
-      if (['PAYMENT', 'EXCEPTION'].includes(normalizedType)) {
-        if (approval.status === 'Pending') {
-          status = 'PARTIAL_APPROVED';
-          console.log(`[R1 TRIGGER] First approval for ${normalizedType} requestId=${requestId}`);
-        } else if (approval.status === 'PARTIAL_APPROVED') {
-          status = 'APPROVED';
-          console.log(`[R2 TRIGGER] Second approval for ${normalizedType} requestId=${requestId}`);
-        }
-      } else {
-        status = 'APPROVED';
-        console.log(`[Direct APPROVAL] ${normalizedType} → directly marked as APPROVED`);
-      }
-    }
+ // Store previous status BEFORE updating
+const previousStatus = approval.status;
 
-    approval.status = status;
-    const updatedApproval = await this.approvalRepo.save(approval);
+// Update status in approval
+approval.status = status;
+const updatedApproval = await this.approvalRepo.save(approval);
+console.log(`Status updated in DB: ${updatedApproval.status}`);
+await this.salesService.syncApprovalStatusToQuote(requestId);
+
+// --- Trigger ProformaInvoice for LINE_ITEM or PRICE_CHANGE only when transitioning from Pending → Approved ---
 
 
 
-    console.log(`Status updated in DB: ${updatedApproval.status}`);
-    await this.salesService.syncApprovalStatusToQuote(requestId);
 
     const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
     console.log('Normalized requestType:', requestType);
@@ -395,6 +388,26 @@ export class ApprovalService {
             await this.approvalRepo.save(approval);
 
             console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
+                  if (status === 'APPROVED') {
+  console.log(`[ApprovalService] 🧾 Triggering ProformaInvoice generation for LINE_ITEM`);
+
+  const approvalWithRelations = await this.approvalRepo.findOne({
+    where: { requestId },
+    relations: ['salesOrder'],  // <- important
+  });
+
+  if (!approvalWithRelations?.salesOrder) {
+    throw new InternalServerErrorException('Cannot generate ProformaInvoice: salesOrder is missing');
+  }
+
+  await this.proformaInvoiceService.generateNewVersion(
+    approvalWithRelations.salesOrder.id.toString(),
+    'LINE_ITEM'
+  );
+  console.log(`[ApprovalService] ✅ ProformaInvoice generation triggered successfully`);
+}
+
+    
             
             // Send email for LINE_ITEM approval
             await this.sendEmailForAction(approval, status);
@@ -439,30 +452,61 @@ export class ApprovalService {
             approval.status = status;
             await this.approvalRepo.save(approval);
             console.log('Updated approval after PRICE_CHANGE:', approval);
-            
+
+            if (status === 'APPROVED') {
+  console.log(`[ApprovalService] 🧾 Triggering ProformaInvoice generation for PRICE_CHANGE`);
+
+  const approvalWithRelations = await this.approvalRepo.findOne({
+    where: { requestId },
+    relations: ['salesOrder'],  // <- important
+  });
+
+  if (!approvalWithRelations?.salesOrder) {
+    throw new InternalServerErrorException('Cannot generate ProformaInvoice: salesOrder is missing');
+  }
+
+  await this.proformaInvoiceService.generateNewVersion(
+    approvalWithRelations.salesOrder.id.toString(),
+    'PRICE_CHANGE'
+  );
+  console.log(`[ApprovalService] ✅ ProformaInvoice generation triggered successfully`);
+}
             // Send email for PRICE_CHANGE approval
             await this.sendEmailForAction(approval, status);
           },
 
 EXCEPTION: async () => {
-  // Update SAP R2/R3 flag
-  if (status === "PARTIAL_APPROVED") {
-    updateSoDetailsR2R3(orderId, 'X');
+  // Use the previous status (before overwrite)
+  if (previousStatus !== "PARTIAL_APPROVED" && status === "APPROVED") {
+    // first approval click
+    approval.status = "PARTIAL_APPROVED";
+    await this.approvalRepo.save(approval);
 
-    // Send email to Level 2 users for partial approval
+    await updateSoDetailsR2R3(orderId, 'X');
     await this.sendEmailForAction(approval, 'PARTIAL_APPROVED');
 
-    // ✅ REMOVED the automatic second approval creation
-    // The workflow stops here - no second approval is created
-    this.logger.log(`EXCEPTION request partially approved. SAP updated and Level 2 users notified.`);
-    
-  } else if (status === "APPROVED") {
-    updateSoDetailsR2R3(orderId, ' ');
-    
-    // Send final approval email to all involved users
-    await this.sendEmailForAction(approval, status);
+    this.logger.log(`EXCEPTION request partially approved (first click). SAP updated, Level 2 notified.`);
+    return;
   }
+
+  if (previousStatus === "PARTIAL_APPROVED" && status === "APPROVED") {
+    // second click — finalize approval
+    approval.status = "APPROVED";
+    await this.approvalRepo.save(approval);
+
+    await updateSoDetailsR2R3(orderId, ' ');
+    await this.sendEmailForAction(approval, 'APPROVED');
+
+    this.logger.log(`EXCEPTION request fully approved (second click). Final approval done.`);
+    return;
+  }
+
+  // Fallback (e.g., rejected)
+  approval.status = status;
+  await this.approvalRepo.save(approval);
+  await this.sendEmailForAction(approval, status);
 },
+
 
           DELIVERY_EDIT: async () => {
             console.log(requestId);
@@ -545,6 +589,8 @@ EXCEPTION: async () => {
       'requestedBy'
     ],
   });
+
+  
 console.log('refreshedApproval',refreshedApproval);
  return this.getApprovalById(requestId);
   }

@@ -16,6 +16,8 @@ import { useActivityStore } from "../store/activity.store";
 import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import _ from "lodash";
+import axios from "axios";
+import { useProformaInvoiceStore } from "../store/performaInvoice.store";
 
 interface Product {
   code: string;
@@ -105,7 +107,15 @@ function transformOrder(master: any,prices: any[] = []): OrderData {
 
 export default function OrderDetailsCard() {
   const [showModal, setShowModal] = useState(false);
-  const [account, setAccount] = useState({});
+const [account, setAccount] = useState({
+  salesOffices: [],
+  salesGroups: [],
+  soldToParties: [],
+  billToParties: [],
+  shipToParties: [],
+  paymentTerms: [],
+  salesPerson: ""
+});
   const { id } = useParams();
   const navigate = useNavigate();
   const { getDataPerOrder, orderSelected: orderData } = useSalesStore();
@@ -130,6 +140,7 @@ export default function OrderDetailsCard() {
     const { activities, fetchActivities, addActivity } = useActivityStore();
     const [processedSuborders, setProcessedSuborders] = useState<Set<string>>(new Set());
     const lastProcessedCount = useRef(0);
+    const  {createInvoice}  = useProformaInvoiceStore();
 
   useEffect(() => {
     if (id) getDataPerOrder(id);
@@ -465,6 +476,29 @@ const handleExtractedSave = async () => {
     });
   };
 
+
+const handleGenerateProformaInvoice = async () => {
+  try {
+    const payload = {
+      opportunityId: orderData?.opportunity?.opportunity_id,
+      splitOrderId: null,
+      invoiceData: {},
+      createdBy: user.id,
+    };
+
+    const response = await createInvoice(payload);
+
+    if (response) {
+      alert("✅ Proforma Invoice created successfully");
+      console.log("Created Invoice:", response);
+      navigate(`/performa-invoice/${response.id}`);
+    }
+  } catch (error) {
+    console.error("❌ Failed to create Proforma Invoice:", error);
+    alert("Error creating Proforma Invoice. Check console for details.");
+  }
+};
+
   const handleAddLineItem = () => {
     setLineItemChanged(true);
     setEditData(prev => {
@@ -580,14 +614,12 @@ const handleExtractedSave = async () => {
               </>
             ) : (
               <>
-                {/*
-                <button 
-                  onClick={handleEdit}
-                  className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                >
-                  Edit
-                </button>
-                 */}
+               <button
+              onClick={handleGenerateProformaInvoice}
+               className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+              >
+                Generate Perfoma Invoice
+              </button>
                 <button className="px-4 py-2 text-sm font-medium text-white bg-[#1177FF] rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
                   + Split order
                 </button>

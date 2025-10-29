@@ -106,7 +106,22 @@
                     "/solar-application",
                     "/solar-application/:id"
                 ]
-            }
+            },
+              {
+  "frontEndRoute": "/performa-invoice/:invoiceId",
+   "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+},
+
+ {
+  "frontEndRoute": "/performa-invoices",
+   "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+}
             
         ]
     },
