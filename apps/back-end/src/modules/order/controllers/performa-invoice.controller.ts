@@ -56,4 +56,22 @@ async downloadPDFById(@Param('id') id: string, @Res() res: Response) {
     res.setHeader('Content-Disposition', `inline; filename=${path.basename(invoice.pdfPath)}`);
     stream.pipe(res);
   }
+
+  // GET /proforma-invoice/split-order/:splitOrderId
+@Get('split-order/:splitOrderId')
+async getAllBySplitOrder(@Param('splitOrderId') splitOrderId: string) {
+  return this.service.findAllBySplitOrder(splitOrderId);
+}
+
+@Get(':id/download')
+async downloadProformaInvoice(@Param('id') id: string, @Res() res: Response) {
+  const { buffer, filename } = await this.service.downloadProformaInvoice(id);
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+  });
+  res.send(buffer);
+}
+
+
 }

@@ -17,6 +17,7 @@ import { MailModule } from 'src/util/mail/mail.module';
 import { ProformaInvoice } from '../order/entity/performa-invoice.entity';
 import { ProformaInvoiceService } from '../order/services/performa-invoice.service';
 import { ProformaInvoiceController } from '../order/controllers/performa-invoice.controller';
+import { FileUploadModule } from 'src/util/file-upload/file-upload.module';
 
 
 
@@ -33,7 +34,8 @@ import { ProformaInvoiceController } from '../order/controllers/performa-invoice
     ProformaInvoice
   ]),
    EmailConfigModule,
-   MailModule
+   MailModule,
+  FileUploadModule
 ],
   providers: [SalesService,OrderSplitService,ApprovalService,ProformaInvoiceService],
   controllers: [SalesController,ApprovalController, ProformaInvoiceController],

@@ -7,5 +7,6 @@ export enum Template{
     paymentApproval = 'payment-approval',
     lineItemApproval = 'line-item-approval',
     priceChangeApproval = 'price-change-approval',
-    deliveryEditApproval = 'delivery-edit-approval'
+    deliveryEditApproval = 'delivery-edit-approval',
+      ORDER_CREATED = 'order-created',
 }

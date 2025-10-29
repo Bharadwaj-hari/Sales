@@ -20,4 +20,8 @@ export class CreateProformaInvoiceDto {
     @IsOptional()
   @IsBoolean()
   newApproval?: boolean;
+
+  @IsOptional()
+  @IsString()
+  createdBy?: string;
 }
