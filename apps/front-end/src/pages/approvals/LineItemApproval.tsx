@@ -328,7 +328,7 @@ function formatDate(dateString?: string) {
       setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '')
       setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
       console.log('requestedDate value:', selectedApproval?.requestedDate);
-   setExpectedDeliveryDate(formatDate(selectedApproval.requestedDate));
+   setExpectedDeliveryDate(formatDate(selectedApproval.details.expectedDeliveryDate));
       setOpportunityId(selectedApproval?.details.opportunityId || '');
       setQuantity(selectedApproval?.details.quantity || '');
        const salesPersonValue = 

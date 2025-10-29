@@ -397,10 +397,10 @@ export default function SubOrderFullDetails() {
   }, [materialSearch, materialDropdownOpen]);
 
   const handleRedirectToProformaInvoices = () => {
-  navigate('/performa-invoices', { 
-    state: { splitOrderId: splitId } 
-  });
-};
+    navigate('/performa-invoices', {
+      state: { splitOrderId: splitId }
+    });
+  };
 
   // Add this to debug editData changes
   useEffect(() => {
@@ -1707,9 +1707,9 @@ export default function SubOrderFullDetails() {
         return !processedLineItems.has(p.lineItemKey) && !isPriceChange && hasQuantityChange;
       })
       .map(p => ({
-        materialCode: p.code,
-        materialDescription: p.name,
-        wattPeak: p.wattPeak,
+        materialCode:selectedOrder.lineItems[0].material_code,
+        materialDescription:selectedOrder.lineItems[0].material_description,
+        wattPeak: selectedOrder.lineItems[0].wattPeak,
         oldQuantity: p.latestQuantity,
         newQuantity: p.quantity,
         oldPricePerWp: p.pricePerWp,
@@ -1750,6 +1750,7 @@ export default function SubOrderFullDetails() {
           changeType: "COMBINED",
           masterOrderQuantity: subOrderData.masterOrder.quantity,
           masterOrderTotalvalue: subOrderData.masterOrder.totalValue,
+           expectedDeliveryDate:subOrderData?.subOrder?.requestedDeliveryDate|| '',
         },
       };
 
@@ -1794,8 +1795,8 @@ export default function SubOrderFullDetails() {
 
         allPriceChanges.push({
           materialCode: product.code,
-          materialDescription: product.name,
-          wattPeak: product.wattPeak,
+          materialDescription: selectedOrder.lineItems[0].material_description,
+          wattPeak: selectedOrder.lineItems[0].wattPeak,
           oldQuantity: product.oldQuantity || product.quantity,
           newQuantity: product.quantity,
           oldPricePerWp: correctOldPrice,
@@ -1834,7 +1835,8 @@ export default function SubOrderFullDetails() {
           changedProducts: allPriceChanges,
           changeType: "COMBINED_PRICE_CHANGE",
           totalOldValue: allPriceChanges.reduce((sum, p) => sum + p.oldTotal, 0),
-          totalNewValue: allPriceChanges.reduce((sum, p) => sum + p.newTotal, 0)
+          totalNewValue: allPriceChanges.reduce((sum, p) => sum + p.newTotal, 0),
+           expectedDeliveryDate:subOrderData?.subOrder?.requestedDeliveryDate|| '',
         },
       };
 
@@ -2790,7 +2792,7 @@ export default function SubOrderFullDetails() {
                 </button>
               </>
             ) : (
-              <div  className="flex gap-x-2">
+              <div className="flex gap-x-2">
                 <button
                   onClick={handleGenerateProformaInvoice}
                   className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
@@ -2800,7 +2802,7 @@ export default function SubOrderFullDetails() {
                 <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                   Edit
                 </button>
-                <button><img src={Redirect}  onClick={handleRedirectToProformaInvoices} /></button>
+                <button><img src={Redirect} onClick={handleRedirectToProformaInvoices} /></button>
               </div>
 
             )}

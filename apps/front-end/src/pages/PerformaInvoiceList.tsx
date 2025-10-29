@@ -98,7 +98,7 @@ const ProformaInvoiceList: React.FC<ProformaInvoiceListProps> = ({
   // Helper function to format user display name
   const getUserDisplayName = (userId: string): string => {
     const email = getUserEmail(userId);
-    if (email.includes('@')) {
+    if (email?.includes('@')) {
       return email.split('@')[0];
     }
     return email;
