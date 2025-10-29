@@ -476,24 +476,37 @@ await this.salesService.syncApprovalStatusToQuote(requestId);
           },
 
 EXCEPTION: async () => {
-  // Update SAP R2/R3 flag
-  if (status === "PARTIAL_APPROVED") {
-    updateSoDetailsR2R3(orderId, 'X');
+  // Use the previous status (before overwrite)
+  if (previousStatus !== "PARTIAL_APPROVED" && status === "APPROVED") {
+    // first approval click
+    approval.status = "PARTIAL_APPROVED";
+    await this.approvalRepo.save(approval);
 
-    // Send email to Level 2 users for partial approval
+    await updateSoDetailsR2R3(orderId, 'X');
     await this.sendEmailForAction(approval, 'PARTIAL_APPROVED');
 
-    // ✅ REMOVED the automatic second approval creation
-    // The workflow stops here - no second approval is created
-    this.logger.log(`EXCEPTION request partially approved. SAP updated and Level 2 users notified.`);
-    
-  } else if (status === "APPROVED") {
-    updateSoDetailsR2R3(orderId, ' ');
-    
-    // Send final approval email to all involved users
-    await this.sendEmailForAction(approval, status);
+    this.logger.log(`EXCEPTION request partially approved (first click). SAP updated, Level 2 notified.`);
+    return;
   }
+
+  if (previousStatus === "PARTIAL_APPROVED" && status === "APPROVED") {
+    // second click — finalize approval
+    approval.status = "APPROVED";
+    await this.approvalRepo.save(approval);
+
+    await updateSoDetailsR2R3(orderId, ' ');
+    await this.sendEmailForAction(approval, 'APPROVED');
+
+    this.logger.log(`EXCEPTION request fully approved (second click). Final approval done.`);
+    return;
+  }
+
+  // Fallback (e.g., rejected)
+  approval.status = status;
+  await this.approvalRepo.save(approval);
+  await this.sendEmailForAction(approval, status);
 },
+
 
           DELIVERY_EDIT: async () => {
             console.log(requestId);
