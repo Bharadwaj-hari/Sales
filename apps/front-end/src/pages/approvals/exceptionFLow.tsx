@@ -234,7 +234,7 @@ const ExceptionFlow: React.FC = () => {
           </div>
           <div>
             <p className="text-sm text-gray-600">Order Date</p>
-            <p className="text-sm">{formatDate(subOrder?.orderDate)}</p>
+            <p className="text-sm">{(subOrder?.orderDate)}</p>
           </div>
           <div>
             <p className="text-sm text-gray-600">Total Value</p>
