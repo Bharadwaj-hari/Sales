@@ -307,28 +307,52 @@ await this.salesService.syncApprovalStatusToQuote(requestId);
     try {
       if (status === 'APPROVED' || requestType === 'EXCEPTION' || status === 'PARTIAL_APPROVED') {
         const handlers: Record<string, () => Promise<void>> = {
-          PAYMENT: async () => {
-            const details = approval.details || {};
-            const extracted = details.extractedData || {};
+        PAYMENT: async () => {
+  const details = approval.details || {};
+  const extracted = details.extractedData || {};
 
-            const lcData: LCData = {
-              Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
-              Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
-              Lc_currency: 'INR',
-              Lc_expiry: "20250930",
-            };
-            if (status === "PARTIAL_APPROVED") {
-              updateSoDetailsR2R3(orderId, 'X');
-            } else {
-              updateSoDetailsR2R3(orderId, ' ');
-            }
-            console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
-            const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
-            console.log('SAP Update Response:', sapResponse);
+  const lcData: LCData = {
+    Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
+    Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
+    Lc_currency: 'INR',
+    Lc_expiry: "20250930",
+  };
 
-            // Send email based on status
-            await this.sendEmailForAction(approval, status);
-          },
+  // --- Handle 2-step approval like EXCEPTION ---
+  if (previousStatus !== "PARTIAL_APPROVED" && status === "APPROVED") {
+    // First click → move to partial
+    approval.status = "PARTIAL_APPROVED";
+    await this.approvalRepo.save(approval);
+
+    await updateSoDetailsR2R3(orderId, 'X');
+    await this.sendEmailForAction(approval, 'PARTIAL_APPROVED');
+
+    this.logger.log(`PAYMENT request partially approved (first click). SAP updated, Level 2 notified.`);
+    return;
+  }
+
+  if (previousStatus === "PARTIAL_APPROVED" && status === "APPROVED") {
+    // Second click → finalize
+    approval.status = "APPROVED";
+    await this.approvalRepo.save(approval);
+
+    await updateSoDetailsR2R3(orderId, ' ');
+    console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
+
+    const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
+    console.log('SAP Update Response:', sapResponse);
+
+    await this.sendEmailForAction(approval, 'APPROVED');
+
+    this.logger.log(`PAYMENT request fully approved (second click). Final approval done.`);
+    return;
+  }
+
+  // Fallback (e.g., rejected)
+  approval.status = status;
+  await this.approvalRepo.save(approval);
+  await this.sendEmailForAction(approval, status);
+},
 
           LINE_ITEM: async () => {
             const products = approval.details.changedProducts || [];

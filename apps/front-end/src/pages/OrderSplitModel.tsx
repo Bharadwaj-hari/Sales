@@ -211,6 +211,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     setMaterialItems(materials);
   }, [originalMaterials]);
 
+  useEffect(() => {
+  console.log('Available payment terms:', accountInfo?.paymentTerms);
+}, [accountInfo?.paymentTerms]);
+
+
   // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -232,6 +237,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       try {
         const response = await getPaymentTerms(searchTerm);
         const terms = response.data.data || [];
+              console.log('Fetched payment terms:', response);
+
         setPaymentTerms(terms);
         setFilteredPaymentTerms(terms);
       } catch (error) {
@@ -335,12 +342,16 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     setError(null);
 
     try {
+      const shipToParty = accountInfo.shipToParties.find(p => p.value === formData.shipTo);
       const requestData = {
         ...formData,
          orderDate,
         materials: materialItems,
         additionalDetails: additionalDetails,
-        accountInfo: accountInfo
+        accountInfo: {
+    ...accountInfo,
+    shipToFullAddress: shipToParty?.fullAddress || ''
+  }
     };
 
       const newSplitOrder = await splitOrder(requestData);
@@ -440,9 +451,9 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                {accountInfo.shipToParties.map((party) => (
+                {accountInfo?.shipToParties.map((party) => (
                   <option key={party.value} value={party.value}>
-                    {party.label}
+                   {party.label} - {party.fullAddress}
                   </option>
                 ))}
               </select>
@@ -463,9 +474,9 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                {accountInfo.billToParties.map((party) => (
+                {accountInfo?.billToParties.map((party) => (
                   <option key={party.value} value={party.value}>
-                    {party.label}
+                     {party.label} - {party.fullAddress}
                   </option>
                 ))}
               </select>
@@ -483,12 +494,20 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                {accountInfo.paymentTerms.map((term) => (
+                {accountInfo?.paymentTerms.map((term) => (
                   <option key={term.value} value={term.value}>
                     {term.label}
                   </option>
                 ))}
               </select>
+              {/*<input
+  type="text"
+  placeholder="Search payment terms..."
+  value={paymentTermSearch}
+  onChange={(e) => setPaymentTermSearch(e.target.value)}
+  className="w-full p-2 border border-gray-300 rounded-md"
+/> */}
+
                 </div>
               
 
