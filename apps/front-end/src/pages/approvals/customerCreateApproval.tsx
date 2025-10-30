@@ -513,6 +513,45 @@ const CustomerApproval: React.FC = () => {
         </div>
       )}
 
+
+       {customerData.soldToParty  && (
+        <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+          <h3 className="font-semibold text-blue-600 mb-3">Sold To Party Number</h3>
+          <div className="space-y-2">
+           
+              <div className="border rounded-lg p-3 bg-gray-50">
+                <div className="flex flex-wrap">
+                  {renderField("Sold To Party", customerData.soldToParty.BusinessPartner)}
+                  {/* {renderField("Product Name", product.name)}
+                  {renderField("Quantity", product.quantity)}
+                  {renderField("Price", product.price)} */}
+                </div>
+              </div>
+            
+          </div>
+        </div>
+      )}
+
+
+      {customerData.shipToParties && customerData.shipToParties.length > 0 && (
+  <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties</h3>
+    <div className="space-y-2">
+      {customerData.shipToParties.map((shipToParty, index) => (
+        <div key={index} className="border rounded-lg p-3 bg-gray-50">
+          <div className="flex flex-wrap">
+            {renderField("Ship To Party ", shipToParty.bp)}
+            {/* Add more fields as needed, e.g.:
+            {renderField("Address", shipToParty.address)}
+            {renderField("Contact", shipToParty.contact)}
+            */}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
+
       {/* Comment + Actions */}
       <div className="border rounded-xl p-4 bg-white shadow-sm">
         <h3 className="font-semibold text-gray-700 mb-2">Reviewer Comments</h3>
@@ -569,6 +608,15 @@ const CustomerApproval: React.FC = () => {
           <p className="text-gray-500">Loading customer data...</p>
         </div>
       )}
+
+
+     
+
+
+      
+
+
+
     </div>
   );
 };
