@@ -585,7 +585,11 @@ export class ApprovalService {
 
           CUSTOMER_CREATE:async()=>{
               console.log("backend approving",approval.details)
-              CreateUserDto(approval.details)
+
+              let data=await CreateUserDto(approval.details)
+              await this.approvalRepo.save({...approval,id:approval.requestId,
+                details:{...approval.details,...data},
+                status:"APPROVED"})
               
           }
 
@@ -642,6 +646,7 @@ export class ApprovalService {
         approval.customer ||
         order?.billTo ||
         order?.paymentDetails?.[0]?.extractedData?.customerName ||
+        approval.details.customerName ||
         'Unknown';
 
       const orderId = (approval as any).orderId || '';
@@ -660,7 +665,7 @@ export class ApprovalService {
         orderAmount,
         customer: customerName,
         requestType: approval.requestType,
-        requestedBy: approval.requestedBy?.email || 'Unknown', // ✅ safe access
+        requestedBy: approval.requestedBy?.email || approval.details.requestedBy || 'Unknown', // ✅ safe access
         requestedDate: approval.requestedDate
           ? new Date(approval.requestedDate).toLocaleDateString('en-GB')
           : '',

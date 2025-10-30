@@ -1,37 +1,89 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
+// =============================
+// DEFAULT VALUES
+// =============================
+const DEFAULT_VALUES = {
+  businessPartnerCategory: "2",
+  language: "EN",
+  country: "IN",
+  businessPartnerRoles: ["FLCU00", "FLCU01", "TR0818", "TR0705", "UKM000"],
+
+  companyCode: "IN01",
+  reconciliationAccount: "10190000",
+  paymentTerms: "Z001",
+
+  salesOrganization: "IN01",
+  distributionChannel: "DT",
+  division: "CD",
+  currency: "INR",
+  customerPricingProcedure: "1",
+  deliveryPriority: "02",
+  incotermsClassification: "CIF",
+  customerPaymentTerms: "Z001",
+  shippingCondition: "01",
+  priceListType: "01",
+  supplyingPlant: "1001",
+  customerGroup: "01",
+  customerAccountAssignmentGroup: "01",
+
+  soldToGrouping: "ZSPT",
+  shipToGrouping: "ZSHT",
+
+  transportZones: {
+    "33": "ZIN0000061", // Chennai
+    "29": "ZIN0000062", // Bangalore
+    "07": "ZIN0000063", // Delhi
+    "27": "ZIN0000064", // Mumbai
+  },
+  defaultTransportZone: "ZIN0000061"
+};
+
+// =============================
+// MAIN DTO
+// =============================
 export async function CreateUserDto(data: any): Promise<any> {
   try {
     const details = data.details || data;
     const addresses = details.addresses || [];
-    
-    // Step 1: Create multiple ship-to parties using Promise.all
-    console.log('Creating ship-to parties...');
-    const shipToPartyResults = await createMultipleShipToParties(details, addresses);
-    
-    // Step 2: Create sold-to party
-    console.log('Creating sold-to party...');
-    const soldToPartyResult = await createSoldToParty(details, addresses);
-    
-    // Step 3: Link ship-to parties and bill-to party to sold-to party
-    console.log('Linking partners...');
-    const linkingResults = await linkPartnersToSoldToParty(
-      soldToPartyResult,
-      shipToPartyResults,
-      details
-    );
-    
+
+    if (addresses.length === 0) throw new Error("At least one address is required");
+
+    console.log('Starting BP creation: Ship-to → Sold-to → Link');
+
+    // Step 1: Create Ship-to Parties
+    const shipToResults = await createMultipleShipToParties(details, addresses);
+
+    // Step 2: Create Sold-to Party
+    const primaryAddress = addresses.find(a => a.isPrimary) || addresses[0];
+    const soldToResult = await createSoldToParty(details, primaryAddress);
+
+    // Step 3: Link Partners
+    const linkingResults = await linkPartnersToSoldToParty(soldToResult, shipToResults, details);
+    console.log('linkingResults', 
+      {
+      status: 'success',
+      message: 'All BPs created and linked',
+      soldToParty: soldToResult.response?.d?.BusinessPartner,
+      shipToParties: shipToResults.map((data)=>data.d?.BusinessPartner),
+      linkingResults,
+      timestamp: new Date().toISOString()
+    });
     return {
       status: 'success',
-      message: 'All business partners created and linked successfully',
-      soldToParty: soldToPartyResult,
-      shipToParties: shipToPartyResults,
-      linkingResults: linkingResults,
+      message: 'All BPs created and linked',
+      soldToParty: soldToResult.response,
+      shipToParties: shipToResults,
+      linkingResults,
       timestamp: new Date().toISOString()
     };
-    
-  } catch (error) {
-    console.error('Error in CreateUserDto:', error);
+
+
+
+
+
+  } catch (error: any) {
+    console.error('CreateUserDto Error:', error);
     throw new HttpException(
       {
         status: 'error',
@@ -44,477 +96,599 @@ export async function CreateUserDto(data: any): Promise<any> {
   }
 }
 
-// Create multiple ship-to parties
+// =============================
+// TAX CLASSIFICATIONS
+// =============================
+function getTaxClassifications(taxSettings: any = {}): any[] {
+  const { hasTDS = false, hasTCS = false } = taxSettings;
+
+  const classifications: any = {
+    JOIG: hasTCS ? "1" : "0",
+    JOCG: hasTCS ? "1" : "0",
+    JOUG: hasTCS ? "1" : "0",
+    JOSG: hasTCS ? "1" : "0"
+
+  };
+
+  const categories = [
+    { CustomerTaxCategory: "JOIG", CustomerTaxClassification: classifications.JOIG },
+    { CustomerTaxCategory: "JOCG", CustomerTaxClassification: classifications.JOCG },
+    { CustomerTaxCategory: "JOUG", CustomerTaxClassification: classifications.JOUG },
+    { CustomerTaxCategory: "JOSG", CustomerTaxClassification: classifications.JOSG }
+  ];
+
+  if (hasTDS) {
+    categories.push(
+      { CustomerTaxCategory: "JTC1", CustomerTaxClassification: "2" },
+      { CustomerTaxCategory: "JTC2", CustomerTaxClassification: "2" }
+    );
+  } else if (hasTCS) {
+    categories.push(
+      { CustomerTaxCategory: "JTC1", CustomerTaxClassification: "0" },
+      { CustomerTaxCategory: "JTC2", CustomerTaxClassification: "0" }
+    );
+  }
+
+  return categories;
+}
+
+// =============================
+// GST LOGIC
+// =============================
+function getGSTNumber(gstNo: string = ""): string {
+  return gstNo && gstNo.length === 15 ? gstNo : "UNREGISTERED";
+}
+
+// =============================
+// TRANSPORT ZONE
+// =============================
+function getTransportZone(region: string = ""): string {
+  return DEFAULT_VALUES.transportZones[region] || DEFAULT_VALUES.defaultTransportZone;
+}
+
+// =============================
+// CREATE MULTIPLE SHIP-TO
+// =============================
 async function createMultipleShipToParties(details: any, addresses: any[]): Promise<any[]> {
-  const shipToCreationPromises = addresses.map(async (address, index) => {
+  const promises = addresses.map(async (addr, idx) => {
     try {
-      const shipToPayload = prepareShipToPayload(details, address, index);
-      const result = await createShipToParty(shipToPayload);
+      const payload = prepareShipToPayload(details, addr, idx);
+      const result = await createBusinessPartner(payload);
       return {
-        addressIndex: index,
-        addressType: address.type,
+        index: idx,
+        type: addr.type,
         businessPartner: result.response,
+        bp: result.bp,
+        customer: result.customer,
         success: true
       };
-    } catch (error) {
-      return {
-        addressIndex: index,
-        addressType: address.type,
-        error: error.message,
-        success: false
-      };
+    } catch (error: any) {
+      return { index: idx, type: addr.type, error: error.message, success: false };
     }
   });
-
-  return await Promise.all(shipToCreationPromises);
+  return Promise.all(promises);
 }
 
-// Create sold-to party
-async function createSoldToParty(details: any, addresses: any[]): Promise<any> {
-  const primaryAddress = addresses.find(addr => addr.isPrimary) || addresses[0];
-  const soldToPayload = prepareSoldToPayload(details, primaryAddress);
-  
-  return await createBusinessPartner(soldToPayload);
+// =============================
+// CREATE SOLD-TO
+// =============================
+async function createSoldToParty(details: any, primaryAddress: any): Promise<any> {
+  const payload = prepareSoldToPayload(details, primaryAddress);
+  const result = await createBusinessPartner(payload);
+  return result; // { response, bp, customer }
+}
+function convertToAspNetDate(dateString) {
+    // Parse the input date (assumes UTC midnight if no time is specified)
+    const date = new Date(dateString);
+    
+    // Get the timestamp in milliseconds
+    const timestamp = date.getTime();
+    
+    // Return the formatted string
+    return `\/Date(${timestamp})\/`;
+}
+export async function createCustomerPan({
+  customer,
+  panNo,
+  creditSegment,
+  creditLimit,
+  currency,
+  limitValidDate,
+  limitRule,
+}: {
+  customer: string;
+  panNo: string;
+  creditSegment: string;
+  creditLimit: string;
+  currency: string;
+  limitValidDate: string; // Example: "/Date(1830192000000)/"
+  limitRule: string;
+}) {
+  const url = `${process.env.SAP_API}/sap/opu/odata/sap/ZODATA_PAN_BUSP_SRV/CustomerPanSet`;
+
+  // Encode SAP Basic Auth
+  const auth = Buffer.from(
+    `${process.env.SAP_API_USERNAME}:${process.env.SAP_API_PASSWORD}`
+  ).toString('base64');
+
+  const {csrfToken,cookies}=await authGetCSRFToken();
+
+  const payload = {
+    d: {
+      Customer: customer,
+      PanNo: panNo,
+      CreditSegment: creditSegment,
+      CreditLimit: creditLimit,
+      Currency: currency,
+      LimitValidDate: convertToAspNetDate(limitValidDate),
+      LimitRule: limitRule,
+    },
+  };
+
+ const headers = {
+    Authorization: `Basic ${auth}`,
+    'x-csrf-token': csrfToken,
+    'Content-Type': 'application/json',
+    Cookie: cookies.replace(/path=\/,?/g, '').trim(),
+    Accept: 'application/json'
+  };
+
+  console.log('Posting Customer PAN payload to SAP...');
+  console.log(JSON.stringify(payload, null, 2));
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('SAP Error:', errorText);
+    throw new Error(`SAP API failed: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  console.log('SAP Response:', JSON.stringify(data, null, 2));
+  return data;
 }
 
-// Link all partners to sold-to party
+// =============================
+// LINK PARTNERS
+// =============================
 async function linkPartnersToSoldToParty(
-  soldToPartyResult: any,
-  shipToPartyResults: any[],
+  soldToResult: any,
+  shipToResults: any[],
   details: any
 ): Promise<any[]> {
-  const soldToCustomerNumber = soldToPartyResult.response.Customer;
-  const salesOrganization = details.salesOrganization || 'YOUR_DEFAULT_SALES_ORG';
-  const distributionChannel = details.distributionChannel || 'YOUR_DEFAULT_DIST_CHANNEL';
-  const division = details.division || 'YOUR_DEFAULT_DIVISION';
+  const soldToCustomer = soldToResult.customer;
+  const salesOrg = details.salesOrganization || DEFAULT_VALUES.salesOrganization;
+  const distChannel = details.distributionChannel || DEFAULT_VALUES.distributionChannel;
+  const division = details.division || DEFAULT_VALUES.division;
 
-  const linkingPromises = [];
+  const results: any[] = [];
 
-  // Link successful ship-to parties
-  const successfulShipToParties = shipToPartyResults.filter(result => result.success);
-  for (const shipToResult of successfulShipToParties) {
-    const shipToCustomerNumber = shipToResult.businessPartner.Customer;
-    
-    // Link ship-to to sold-to (SP - Ship-to Party)
-    const shipToLinkPayload = {
-      Customer: soldToCustomerNumber,
-      SalesOrganization: salesOrganization,
-      DistributionChannel: distributionChannel,
+  // Helper to check if partner function already exists
+  const exists = async (partnerFunction: string, bpCustomerNumber: string): Promise<boolean> => {
+    const url = `${process.env.SAP_API}/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_CustomerSalesArea` +
+      `(Customer='${soldToCustomer}',SalesOrganization='${salesOrg}',` +
+      `DistributionChannel='${distChannel}',Division='${division}')/to_PartnerFunction` +
+      `?$filter=PartnerFunction eq '${partnerFunction}' and BPCustomerNumber eq '${bpCustomerNumber}'`;
+
+    const { csrfToken, cookies } = await authGetCSRFToken();
+    const auth = Buffer.from(`${process.env.SAP_API_USERNAME}:${process.env.SAP_API_PASSWORD}`).toString('base64');
+
+    const headers = {
+      Authorization: `Basic ${auth}`,
+      'x-csrf-token': csrfToken,
+      'Cookie': cookies.replace(/path=\/,?/g, '').trim(),
+      'Accept': 'application/json'
+    };
+
+    const response = await fetch(url, { method: 'GET', headers });
+    if (!response.ok) return false; // Assume doesn't exist on error
+
+    const data = await response.json();
+    const count = data.d?.results?.length || 0;
+    return count > 0;
+  };
+
+  // ---- 1. SHIP-TO (SH): Comma-separated, check if any exist ----
+  const successfulShipTos = shipToResults
+    .filter(r => r.success)
+    .map(r => r.customer);
+
+  if (successfulShipTos.length > 0) {
+    const successfulShipTos = shipToResults
+      .filter(r => r.success)
+      .map(r => r.customer);
+
+    for (const shipToCustomer of successfulShipTos) {
+      const shExists = await exists('SH', shipToCustomer);
+
+      if (!shExists) {
+        const shPayload = {
+          Customer: soldToCustomer,
+          SalesOrganization: salesOrg,
+          DistributionChannel: distChannel,
+          Division: division,
+          PartnerFunction: 'SH',
+          BPCustomerNumber: shipToCustomer,
+          PartnerCounter: '3',
+          DefaultPartner: false
+        };
+
+        console.log(`Creating SH for ${shipToCustomer}...`);
+        try {
+          const shResult = await createPartnerFunction(shPayload);
+          results.push({ type: 'SH', customer: shipToCustomer, result: shResult });
+        } catch (error: any) {
+          if (error.message.includes('multiple times')) {
+            console.log(`SH for ${shipToCustomer} already exists - skipping`);
+            results.push({ type: 'SH', customer: shipToCustomer, skipped: true });
+          } else {
+            throw error;
+          }
+        }
+      } else {
+        console.log(`SH for ${shipToCustomer} already exists - skipping`);
+        results.push({ type: 'SH', customer: shipToCustomer, skipped: true });
+      }
+    }
+  }
+
+  // ---- 2. BILL-TO (BP): Single, check existence ----
+  const bpExists = await exists('BP', soldToCustomer);
+  if (!bpExists) {
+    const bpPayload = {
+      Customer: soldToCustomer,
+      SalesOrganization: salesOrg,
+      DistributionChannel: distChannel,
       Division: division,
-      PartnerFunction: 'SP', // Ship-to Party
-      BPCustomerNumber: shipToCustomerNumber,
+      PartnerFunction: 'BP',
+      BPCustomerNumber: soldToCustomer,
       PartnerCounter: '1',
       DefaultPartner: true
     };
-    
-    linkingPromises.push(createPartnerFunction(shipToLinkPayload));
+
+    console.log('Creating BP...');
+    try {
+      const bpResult = await createPartnerFunction(bpPayload);
+      results.push({ type: 'BP', result: bpResult?.d?.BusinessPartner });
+    } catch (error: any) {
+      if (error.message.includes('multiple times')) {
+        console.log('BP already exists - skipping');
+        results.push({ type: 'BP', skipped: true });
+      } else {
+        throw error;
+      }
+    }
+  } else {
+    console.log('BP already exists - skipping');
+    results.push({ type: 'BP', skipped: true });
   }
 
-  // Link bill-to party (if different from sold-to)
-  // For now, we'll link the sold-to party as bill-to party as well
-  // You can modify this if you have separate bill-to party creation
-  const billToLinkPayload = {
-    Customer: soldToCustomerNumber,
-    SalesOrganization: salesOrganization,
-    DistributionChannel: distributionChannel,
-    Division: division,
-    PartnerFunction: 'BP', // Bill-to Party
-    BPCustomerNumber: soldToCustomerNumber, // Same as sold-to for now
-    PartnerCounter: '1',
-    DefaultPartner: true
-  };
-  
-  linkingPromises.push(createPartnerFunction(billToLinkPayload));
+  // ---- 3. PAYER (PY): Single, check existence ----
+  const pyExists = await exists('PY', soldToCustomer);
+  if (!pyExists) {
+    const pyPayload = {
+      Customer: soldToCustomer,
+      SalesOrganization: salesOrg,
+      DistributionChannel: distChannel,
+      Division: division,
+      PartnerFunction: 'PY',
+      BPCustomerNumber: soldToCustomer,
+      PartnerCounter: '1',
+      DefaultPartner: true
+    };
 
-  // Link payer (usually same as sold-to)
-  const payerLinkPayload = {
-    Customer: soldToCustomerNumber,
-    SalesOrganization: salesOrganization,
-    DistributionChannel: distributionChannel,
-    Division: division,
-    PartnerFunction: 'PY', // Payer
-    BPCustomerNumber: soldToCustomerNumber,
-    PartnerCounter: '1',
-    DefaultPartner: true
-  };
-  
-  linkingPromises.push(createPartnerFunction(payerLinkPayload));
+    console.log('Creating PY...');
+    try {
+      const pyResult = await createPartnerFunction(pyPayload);
+      results.push({ type: 'PY', result: pyResult });
+    } catch (error: any) {
+      if (error.message.includes('multiple times')) {
+        console.log('PY already exists - skipping');
+        results.push({ type: 'PY', skipped: true });
+      } else {
+        throw error;
+      }
+    }
+  } else {
+    console.log('PY already exists - skipping');
+    results.push({ type: 'PY', skipped: true });
+  }
 
-  return await Promise.all(linkingPromises);
+  let panNumber=details.metadata?.localInformation.panNo
+  await createCustomerPan({
+    customer: soldToCustomer,
+    panNo: panNumber,
+    creditSegment: details.metadata?.creditSegment,
+    creditLimit: "0.01",
+    currency: details.metadata?.currency,
+    limitValidDate: details.metadata?.localInformation.validDate,
+    limitRule: details.metadata?.rule
+  })
+  
+  return results;
 }
 
-// Prepare payload for ship-to party
+// =============================
+// PREPARE SHIP-TO PAYLOAD
+// =============================
 function prepareShipToPayload(details: any, address: any, index: number): any {
-  const taxCategories = address.taxDetails?.taxCategories || [];
-  
+  const taxCategories = getTaxClassifications(address.taxSettings || details.taxSettings);
+  const transportZone = getTransportZone(address.region);
+
   return {
     customerName: `${details.customerName} - ${address.type} ${index + 1}`,
-    searchTerm: `${details.customerName.substring(0, 10)}_${address.type}_${index + 1}`,
-    region: address.region || '',
-    postalCode: address.postalCode || address.pinCode,
-    city: address.city,
-    street: address.streetName || address.address,
-    houseNumber: address.houseNumber || '',
-    poBox: address.poBox || '',
-    contactNo: details.contactNo,
-    email: details.email,
+    searchTerm: `${(details.customerName || "").substring(0, 10)}_${address.type}_${index + 1}`.toUpperCase(),
+    region: address.region || "",
+    postalCode: address.postalCode || address.pinCode || "",
+    city: address.city || "",
+    street: address.streetName || address.address || "",
+    houseNumber: "1",
+    poBox: address.poBox || (address.postalCode || address.pinCode || ""),
+    contactNo: details.contactNo || "",
+    email: details.email || "",
+    gstNo: getGSTNumber(address.gstNumber || details.gstno?.[index]),
+
+    // Bank
     bankCountryKey: details.bankCountryKey,
     bankNumber: details.bankNumber,
     bankAccount: details.bankAccount,
     bankAccountName: details.bankAccountName,
-    gstNo: address.gstNumber || details.gstno?.[0],
-    companyCode: details.companyCode || 'YOUR_DEFAULT_COMPANY_CODE',
-    reconciliationAccount: details.reconciliationAccount,
-    paymentTerms: details.paymentTerms,
-    salesOrganization: details.salesOrganization || 'YOUR_DEFAULT_SALES_ORG',
-    distributionChannel: details.distributionChannel || 'YOUR_DEFAULT_DIST_CHANNEL',
-    division: details.division || 'YOUR_DEFAULT_DIVISION',
-    currency: details.currency || 'INR',
-    customerPricingProcedure: details.customerPricingProcedure || 'YOUR_DEFAULT_PRICING_PROC',
-    deliveryPriority: details.deliveryPriority || 'YOUR_DEFAULT_PRIORITY',
-    incotermsClassification: details.incotermsClassification || 'YOUR_DEFAULT_INCOTERMS',
-    customerPaymentTerms: details.customerPaymentTerms || details.paymentTerms,
-    shippingCondition: details.shippingCondition || 'YOUR_DEFAULT_SHIPPING_COND',
-    salesGroup: details.salesGroup || 'YOUR_DEFAULT_SALES_GROUP',
-    salesOffice: details.salesOffice || 'YOUR_DEFAULT_SALES_OFFICE',
-    priceListType: details.priceListType || 'YOUR_DEFAULT_PRICE_LIST',
-    supplyingPlant: details.supplyingPlant || 'YOUR_DEFAULT_PLANT',
-    customerGroup: details.customerGroup || 'YOUR_DEFAULT_CUSTOMER_GROUP',
-    customerAccountAssignmentGroup: details.customerAccountAssignmentGroup || 'YOUR_DEFAULT_ASSIGNMENT_GROUP',
-    taxCategories: taxCategories,
-    // Ship-to specific settings
-    BusinessPartnerGrouping: 'ZSHT', // Ship-to party grouping
-    CustomerAccountGroup: 'ZSHT' // Ship-to customer account group
+
+    transportZone,
+
+    // Defaults
+    businessPartnerCategory: DEFAULT_VALUES.businessPartnerCategory,
+    language: DEFAULT_VALUES.language,
+    country: DEFAULT_VALUES.country,
+    businessPartnerRoles: DEFAULT_VALUES.businessPartnerRoles,
+    companyCode: details.companyCode || DEFAULT_VALUES.companyCode,
+    reconciliationAccount: DEFAULT_VALUES.reconciliationAccount,
+    paymentTerms: DEFAULT_VALUES.paymentTerms,
+    salesOrganization: details.salesOrganization || DEFAULT_VALUES.salesOrganization,
+    distributionChannel: DEFAULT_VALUES.distributionChannel,
+    division: DEFAULT_VALUES.division,
+    currency: DEFAULT_VALUES.currency,
+    customerPricingProcedure: DEFAULT_VALUES.customerPricingProcedure,
+    deliveryPriority: DEFAULT_VALUES.deliveryPriority,
+    incotermsClassification: DEFAULT_VALUES.incotermsClassification,
+    customerPaymentTerms: DEFAULT_VALUES.customerPaymentTerms,
+    shippingCondition: DEFAULT_VALUES.shippingCondition,
+    salesGroup: details.salesGroup || "A01",
+    salesOffice: details.salesOffice || "I001",
+    priceListType: DEFAULT_VALUES.priceListType,
+    supplyingPlant: details.supplyingPlant || DEFAULT_VALUES.supplyingPlant,
+    customerGroup: DEFAULT_VALUES.customerGroup,
+    customerAccountAssignmentGroup: DEFAULT_VALUES.customerAccountAssignmentGroup,
+    taxCategories,
+
+    BusinessPartnerGrouping: DEFAULT_VALUES.shipToGrouping,
+    CustomerAccountGroup: DEFAULT_VALUES.shipToGrouping
   };
 }
 
-// Prepare payload for sold-to party
+// =============================
+// PREPARE SOLD-TO PAYLOAD
+// =============================
 function prepareSoldToPayload(details: any, primaryAddress: any): any {
-  const taxCategories = primaryAddress.taxDetails?.taxCategories || [];
-  
+  const taxCategories = getTaxClassifications(details.taxSettings);
+  const transportZone = getTransportZone(primaryAddress.region);
+
   return {
-    customerName: details.customerName,
-    searchTerm: details.searchTerm || details.customerName,
-    region: primaryAddress.region || '',
-    postalCode: primaryAddress.postalCode || primaryAddress.pinCode,
-    city: primaryAddress.city,
-    street: primaryAddress.streetName || primaryAddress.address,
-    houseNumber: primaryAddress.houseNumber || '',
-    poBox: primaryAddress.poBox || '',
-    contactNo: details.contactNo,
-    email: details.email,
-    bankCountryKey: details.bankCountryKey,
-    bankNumber: details.bankNumber,
-    bankAccount: details.bankAccount,
-    bankAccountName: details.bankAccountName,
-    gstNo: primaryAddress.gstNumber || details.gstno?.[0],
-    companyCode: details.companyCode || 'YOUR_DEFAULT_COMPANY_CODE',
-    reconciliationAccount: details.reconciliationAccount,
-    paymentTerms: details.paymentTerms,
-    salesOrganization: details.salesOrganization || 'YOUR_DEFAULT_SALES_ORG',
-    distributionChannel: details.distributionChannel || 'YOUR_DEFAULT_DIST_CHANNEL',
-    division: details.division || 'YOUR_DEFAULT_DIVISION',
-    currency: details.currency || 'INR',
-    customerPricingProcedure: details.customerPricingProcedure || 'YOUR_DEFAULT_PRICING_PROC',
-    deliveryPriority: details.deliveryPriority || 'YOUR_DEFAULT_PRIORITY',
-    incotermsClassification: details.incotermsClassification || 'YOUR_DEFAULT_INCOTERMS',
-    customerPaymentTerms: details.customerPaymentTerms || details.paymentTerms,
-    shippingCondition: details.shippingCondition || 'YOUR_DEFAULT_SHIPPING_COND',
-    salesGroup: details.salesGroup || 'YOUR_DEFAULT_SALES_GROUP',
-    salesOffice: details.salesOffice || 'YOUR_DEFAULT_SALES_OFFICE',
-    priceListType: details.priceListType || 'YOUR_DEFAULT_PRICE_LIST',
-    supplyingPlant: details.supplyingPlant || 'YOUR_DEFAULT_PLANT',
-    customerGroup: details.customerGroup || 'YOUR_DEFAULT_CUSTOMER_GROUP',
-    customerAccountAssignmentGroup: details.customerAccountAssignmentGroup || 'YOUR_DEFAULT_ASSIGNMENT_GROUP',
-    taxCategories: taxCategories,
-    // Sold-to specific settings
-    BusinessPartnerGrouping: 'ZSPT', // Sold-to party grouping
-    CustomerAccountGroup: 'ZSPT' // Sold-to customer account group
+    customerName: details.customerName || "VIki",
+    searchTerm: details.searchTerm || "11",
+    region: primaryAddress.region || "33",
+    postalCode: primaryAddress.postalCode || primaryAddress.pinCode || "600031",
+    city: primaryAddress.city || "Chennai",
+    street: primaryAddress.streetName || primaryAddress.address || "6 Dhanammal Street",
+    houseNumber: "1",
+    poBox: primaryAddress.poBox || (primaryAddress.postalCode || primaryAddress.pinCode || "600031"),
+    contactNo: details.contactNo || "98989992134",
+    email: details.email || "darshan@yopmail.com",
+    gstNo: getGSTNumber(primaryAddress.gstNumber || details.gstno?.[0]),
+
+    // Bank: EMPTY for sold-to
+    bankResults: [],
+
+    transportZone,
+
+    // Defaults
+    businessPartnerCategory: DEFAULT_VALUES.businessPartnerCategory,
+    language: DEFAULT_VALUES.language,
+    country: DEFAULT_VALUES.country,
+    businessPartnerRoles: DEFAULT_VALUES.businessPartnerRoles,
+    companyCode: DEFAULT_VALUES.companyCode,
+    reconciliationAccount: DEFAULT_VALUES.reconciliationAccount,
+    paymentTerms: DEFAULT_VALUES.paymentTerms,
+    salesOrganization: DEFAULT_VALUES.salesOrganization,
+    distributionChannel: DEFAULT_VALUES.distributionChannel,
+    division: DEFAULT_VALUES.division,
+    currency: DEFAULT_VALUES.currency,
+    customerPricingProcedure: DEFAULT_VALUES.customerPricingProcedure,
+    deliveryPriority: DEFAULT_VALUES.deliveryPriority,
+    incotermsClassification: DEFAULT_VALUES.incotermsClassification,
+    customerPaymentTerms: DEFAULT_VALUES.customerPaymentTerms,
+    shippingCondition: DEFAULT_VALUES.shippingCondition,
+    salesGroup: details.salesGroup || "A02",
+    salesOffice: details.salesOffice || "I001",
+    priceListType: DEFAULT_VALUES.priceListType,
+    supplyingPlant: DEFAULT_VALUES.supplyingPlant,
+    customerGroup: DEFAULT_VALUES.customerGroup,
+    customerAccountAssignmentGroup: DEFAULT_VALUES.customerAccountAssignmentGroup,
+    taxCategories,
+
+    BusinessPartnerGrouping: DEFAULT_VALUES.soldToGrouping,
+    CustomerAccountGroup: DEFAULT_VALUES.soldToGrouping
   };
 }
 
-// Your existing functions (keep them as they are)
-async function createShipToParty(payload: any): Promise<any> {
+// =============================
+// CREATE BUSINESS PARTNER (REUSABLE)
+// =============================
+// =============================
+// CREATE BUSINESS PARTNER (REUSABLE) - EXTRACTS BP & CUSTOMER
+// =============================
+async function createBusinessPartner(payload: any): Promise<{ response: any; bp: string; customer: string }> {
   const { csrfToken, cookies } = await authGetCSRFToken();
-  
-  const username = process.env.SAP_API_USERNAME;
-  const password = process.env.SAP_API_PASSWORD;
+  const auth = Buffer.from(`${process.env.SAP_API_USERNAME}:${process.env.SAP_API_PASSWORD}`).toString('base64');
 
-  if (!username || !password) {
-    throw new Error('SAP credentials not configured');
-  }
-
-  const base64Credentials = Buffer.from(`${username}:${password}`).toString('base64');
   const headers = {
-    'Authorization': `Basic ${base64Credentials}`,
+    Authorization: `Basic ${auth}`,
     'x-csrf-token': csrfToken,
     'Content-Type': 'application/json',
-    'Cookie': cookies.replace("path=/", ""),
-    'Accept': 'application/json'
+    Cookie: cookies.replace(/path=\/,?/g, '').trim(),
+    Accept: 'application/json'
   };
 
+  const bankResults = payload.bankResults || (
+    payload.bankNumber && payload.bankCountryKey && payload.bankAccount && payload.bankAccountName
+      ? [{ BankCountryKey: payload.bankCountryKey, BankNumber: payload.bankNumber, BankAccount: payload.bankAccount, BankAccountName: payload.bankAccountName }]
+      : []
+  );
+
   const body = {
-    "BusinessPartnerCategory": "2",
-    "BusinessPartnerGrouping": payload.BusinessPartnerGrouping || "ZSHT",
-    "OrganizationBPName1": payload.customerName,
-    "SearchTerm1": payload.searchTerm || payload.customerName,
-    "Language": "EN",
-    "to_BusinessPartnerAddress": {
-      "results": [
-        {
-          "Country": "IN",
-          "Region": payload.region,
-          "PostalCode": payload.postalCode,
-          "CityName": payload.city,
-          "StreetName": payload.street,
-          "HouseNumber": payload.houseNumber,
-          "Language": "EN",
-          "POBox": payload.poBox,
-          "to_PhoneNumber": {
-            "results": [
-              {
-                "PhoneNumber": payload.contactNo,
-                "IsDefaultPhoneNumber": true
-              }
-            ]
-          },
-          "to_EmailAddress": {
-            "results": [
-              {
-                "EmailAddress": payload.email,
-                "IsDefaultEmailAddress": true
-              }
-            ]
+    BusinessPartnerCategory: payload.businessPartnerCategory,
+    BusinessPartnerGrouping: payload.BusinessPartnerGrouping,
+    OrganizationBPName1: payload.customerName,
+    SearchTerm1: payload.searchTerm,
+    Language: payload.language,
+
+    to_BusinessPartnerAddress: {
+      results: [{
+        Country: payload.country,
+        Region: payload.region,
+        PostalCode: payload.postalCode,
+        CityName: payload.city,
+        StreetName: payload.street,
+        HouseNumber: payload.houseNumber,
+        Language: payload.language,
+        POBox: payload.poBox,
+        TransportZone: payload.transportZone,
+        to_PhoneNumber: { results: payload.contactNo ? [{ PhoneNumber: payload.contactNo, IsDefaultPhoneNumber: true }] : [] },
+        to_EmailAddress: { results: payload.email ? [{ EmailAddress: payload.email, IsDefaultEmailAddress: true }] : [] }
+      }]
+    },
+
+    to_BusinessPartnerRole: { results: payload.businessPartnerRoles.map(r => ({ BusinessPartnerRole: r })) },
+
+    to_BusinessPartnerBank: { results: bankResults },
+
+    to_BusinessPartnerTax: { results: payload.gstNo !== "UNREGISTERED" ? [{ BPTaxType: "IN3", BPTaxNumber: payload.gstNo }] : [] },
+
+    to_Customer: {
+      CustomerAccountGroup: payload.CustomerAccountGroup,
+      to_CustomerCompany: { results: [{ CompanyCode: payload.companyCode, ReconciliationAccount: payload.reconciliationAccount, PaymentTerms: payload.paymentTerms }] },
+      to_CustomerSalesArea: {
+        results: [{
+          SalesOrganization: payload.salesOrganization,
+          DistributionChannel: payload.distributionChannel,
+          Division: payload.division,
+          Currency: payload.currency,
+          CustomerPricingProcedure: payload.customerPricingProcedure,
+          DeliveryPriority: payload.deliveryPriority,
+          IncotermsClassification: payload.incotermsClassification,
+          CustomerPaymentTerms: payload.customerPaymentTerms,
+          ShippingCondition: payload.shippingCondition,
+          SalesGroup: payload.salesGroup,
+          SalesOffice: payload.salesOffice,
+          PriceListType: payload.priceListType,
+          SupplyingPlant: payload.supplyingPlant,
+          CustomerGroup: payload.customerGroup,
+          CustomerAccountAssignmentGroup: payload.customerAccountAssignmentGroup,
+          to_SalesAreaTax: {
+            results: payload.taxCategories.map(t => ({
+              DepartureCountry: payload.country,
+              CustomerTaxCategory: t.CustomerTaxCategory,
+              CustomerTaxClassification: t.CustomerTaxClassification
+            }))
           }
-        }
-      ]
-    },
-    "to_BusinessPartnerRole": {
-      "results": (payload.businessPartnerRoles || []).map(role => ({
-        "BusinessPartnerRole": role
-      }))
-    },
-    "to_BusinessPartnerBank": {
-      "results": [
-        {
-          "BankCountryKey": payload.bankCountryKey,
-          "BankNumber": payload.bankNumber,
-          "BankAccount": payload.bankAccount,
-          "BankAccountName": payload.bankAccountName
-        }
-      ]
-    },
-    "to_BusinessPartnerTax": {
-      "results": [
-        {
-          "BPTaxType": "IN3",
-          "BPTaxNumber": payload.gstNo
-        }
-      ]
-    },
-    "to_Customer": {
-      "CustomerAccountGroup": payload.CustomerAccountGroup || "ZSHT",
-      "to_CustomerCompany": {
-        "results": [
-          {
-            "CompanyCode": payload.companyCode,
-            "ReconciliationAccount": payload.reconciliationAccount,
-            "PaymentTerms": payload.paymentTerms
-          }
-        ]
-      },
-      "to_CustomerSalesArea": {
-        "results": [
-          {
-            "SalesOrganization": payload.salesOrganization,
-            "DistributionChannel": payload.distributionChannel,
-            "Division": payload.division,
-            "Currency": payload.currency,
-            "CustomerPricingProcedure": payload.customerPricingProcedure,
-            "DeliveryPriority": payload.deliveryPriority,
-            "IncotermsClassification": payload.incotermsClassification,
-            "CustomerPaymentTerms": payload.customerPaymentTerms,
-            "ShippingCondition": payload.shippingCondition,
-            "SalesGroup": payload.salesGroup,
-            "SalesOffice": payload.salesOffice,
-            "PriceListType": payload.priceListType,
-            "SupplyingPlant": payload.supplyingPlant,
-            "CustomerGroup": payload.customerGroup,
-            "CustomerAccountAssignmentGroup": payload.customerAccountAssignmentGroup,
-            "to_SalesAreaTax": {
-              "results": payload.taxCategories.map(tax => ({
-                "DepartureCountry": "IN",
-                "CustomerTaxCategory": tax.CustomerTaxCategory || tax.category,
-                "CustomerTaxClassification": tax.CustomerTaxClassification || tax.classification
-              }))
-            }
-          }
-        ]
+        }]
       }
     }
   };
 
-  const url = process.env.SAP_API + '/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner';
+  const url = `${process.env.SAP_API}/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner`;
+  console.log(`Creating ${payload.BusinessPartnerGrouping}:`, payload.customerName);
 
-  console.log("SAP Ship-to Party Request Body:", JSON.stringify(body, null, 2));
-  
-  const response = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    redirect: 'follow'
-  });
-
-  console.log("Ship-to Party CREATE API Response Status:", response.status);
+  const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
 
   if (!response.ok) {
-    let errorData;
-    try {
-      errorData = await response.json();
-      console.log("SAP Error Response:", errorData);
-    } catch (e) {
-      errorData = await response.text();
-    }
-
-    throw new HttpException(
-      {
-        status: 'error',
-        message: 'SAP Ship-to Party creation failed',
-        sapStatus: response.status,
-        sapError: errorData,
-        timestamp: new Date().toISOString()
-      },
-      HttpStatus.BAD_GATEWAY
-    );
+    const err = await response.text();
+    throw new Error(`SAP creation failed: ${err}`);
   }
 
-  let responseData = await response.json();
-  console.log("Ship-to Party Created Successfully:", responseData);
-  
-  return { response: responseData };
+  const rawResult = await response.json();
+  const result = rawResult.d; // <-- SAP wraps in 'd'
+
+  // Extract BusinessPartner and Customer
+  const businessPartnerId = result.BusinessPartner;
+  const customerNumber = result.to_Customer?.results?.[0]?.Customer;
+
+  if (!businessPartnerId) {
+    console.log("Failed to extract BusinessPartner or Customer from SAP response", rawResult);
+    throw new Error("Failed to extract BusinessPartner or Customer from SAP response");
+  }
+
+  console.log("Created BP:", businessPartnerId, "| Customer:", customerNumber);
+
+  return {
+    response: result,
+    bp: businessPartnerId,
+    customer: customerNumber || businessPartnerId
+  };
 }
 
-// Your existing createBusinessPartner function (for sold-to party)
-async function createBusinessPartner(payload: any): Promise<any> {
-  // This is your existing createBusinessPartner function
-  // Use it for creating sold-to party
-  return await createShipToParty(payload); // Reusing the same function with different grouping
-}
 
-// Your existing createPartnerFunction function
+// =============================
+// CREATE PARTNER FUNCTION
+// =============================
 async function createPartnerFunction(payload: any): Promise<any> {
   const { csrfToken, cookies } = await authGetCSRFToken();
-  
-  const username = process.env.SAP_API_USERNAME;
-  const password = process.env.SAP_API_PASSWORD;
+  const auth = Buffer.from(`${process.env.SAP_API_USERNAME}:${process.env.SAP_API_PASSWORD}`).toString('base64');
 
-  if (!username || !password) {
-    throw new Error('SAP credentials not configured');
-  }
-
-  const base64Credentials = Buffer.from(`${username}:${password}`).toString('base64');
   const headers = {
-    'Authorization': `Basic ${base64Credentials}`,
+    Authorization: `Basic ${auth}`,
     'x-csrf-token': csrfToken,
     'Content-Type': 'application/json',
-    'Cookie': cookies.replace("path=/", ""),
-    'Accept': 'application/json'
+    Cookie: cookies.replace(/path=\/,?/g, '').trim(),
+    Accept: 'application/json'
   };
 
-  const body = {
-    "Customer": payload.Customer,
-    "SalesOrganization": payload.SalesOrganization,
-    "DistributionChannel": payload.DistributionChannel,
-    "Division": payload.Division,
-    "PartnerFunction": payload.PartnerFunction,
-    "BPCustomerNumber": payload.BPCustomerNumber,
-    "PartnerCounter": payload.PartnerCounter || "1",
-    "DefaultPartner": payload.DefaultPartner || false
-  };
-
-  const url = process.env.SAP_API + 
-    `/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_CustomerSalesArea` +
+  const url = `${process.env.SAP_API}/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_CustomerSalesArea` +
     `(Customer='${payload.Customer}',SalesOrganization='${payload.SalesOrganization}',` +
-    `DistributionChannel='${payload.DistributionChannel}',Division='${payload.Division}')` +
-    `/to_PartnerFunction`;
+    `DistributionChannel='${payload.DistributionChannel}',Division='${payload.Division}')/to_PartnerFunction`;
 
-  console.log("SAP Partner Function Request Body:", JSON.stringify(body, null, 2));
-  
-  const response = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    redirect: 'follow'
-  });
-
-  console.log("Partner Function CREATE API Response Status:", response.status);
+  const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
 
   if (!response.ok) {
-    let errorData;
-    try {
-      errorData = await response.json();
-      console.log("SAP Error Response:", errorData);
-    } catch (e) {
-      errorData = await response.text();
-    }
-
-    throw new HttpException(
-      {
-        status: 'error',
-        message: 'SAP Partner Function creation failed',
-        sapStatus: response.status,
-        sapError: errorData,
-        timestamp: new Date().toISOString()
-      },
-      HttpStatus.BAD_GATEWAY
-    );
+    const err = await response.text();
+    throw new Error(`Partner link failed: ${err}`);
   }
 
-  let responseData = await response.json();
-  console.log("Partner Function Created Successfully:", responseData);
-  
-  return { response: responseData };
+  return await response.json();
 }
 
-// CSRF Token function
-async function authGetCSRFToken(): Promise<{ csrfToken: string; cookies: string; etag?: string }> {
-  const username = process.env.SAP_API_USERNAME;
-  const password = process.env.SAP_API_PASSWORD;
+// =============================
+// GET CSRF TOKEN
+// =============================
+async function authGetCSRFToken(): Promise<{ csrfToken: string; cookies: string }> {
+  const auth = Buffer.from(`${process.env.SAP_API_USERNAME}:${process.env.SAP_API_PASSWORD}`).toString('base64');
+  const url = `${process.env.SAP_API}/sap/opu/odata/sap/API_BUSINESS_PARTNER/$metadata`;
 
-  if (!username || !password) {
-    throw new Error('SAP credentials not configured');
-  }
-
-  const base64Credentials = Buffer.from(`${username}:${password}`).toString('base64');
-  
-  const url = process.env.SAP_API + '/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner';
-  
   const response = await fetch(url, {
     method: 'GET',
-    headers: {
-      'Authorization': `Basic ${base64Credentials}`,
-      'x-csrf-token': 'fetch'
-    }
+    headers: { Authorization: `Basic ${auth}`, 'x-csrf-token': 'fetch' }
   });
 
-  if (!response.ok) {
-    throw new HttpException(
-      {
-        status: 'error',
-        message: 'Failed to get CSRF token from SAP',
-        sapStatus: response.status,
-        timestamp: new Date().toISOString()
-      },
-      HttpStatus.BAD_GATEWAY
-    );
-  }
+  if (!response.ok) throw new Error('CSRF fetch failed');
 
   const csrfToken = response.headers.get('x-csrf-token');
   const cookies = response.headers.get('set-cookie') || '';
 
-  if (!csrfToken) {
-    throw new Error('CSRF token not received from SAP');
-  }
-
+  if (!csrfToken) throw new Error('No CSRF token');
   return { csrfToken, cookies };
 }

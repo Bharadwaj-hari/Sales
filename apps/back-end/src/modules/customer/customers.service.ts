@@ -49,11 +49,13 @@ export class CustomersService {
       this.approvalRepository.save({
         customerId: metadata.id || "1",
         requestType: "CUSTOMER_CREATE",
+       
         requestStatus: "PENDING",
-        requestedBy: metadata.salesPerson,
+        
         details: {
           ...metadata,
-          ...createCustomerDto
+          ...createCustomerDto,
+           
         },
         status: 'pending',
 
@@ -129,8 +131,10 @@ export class CustomersService {
   }
 
 
-  async getSignedUrl(path: string) {
-    return await this.storageService.getSignedUrl(path);
+  async getSignedUrl(path: any) {
+    
+    let data= await this.storageService.getSignedUrl(path.path);
+    return data.path
   }
   async findOne(id: string): Promise<Customer> {
     const customer = await this.customersRepository.findOne({ where: { id } });
@@ -174,6 +178,8 @@ export class CustomersService {
       customerId: metadata.id || "1",
       requestType: "CUSTOMER_CREATE",
       requestStatus: "PENDING",
+      customer:metadata.accountHolderName,
+
       requestedBy: metadata.salesPerson,
       details: {...metadata,...customer},
       status: 'pending'

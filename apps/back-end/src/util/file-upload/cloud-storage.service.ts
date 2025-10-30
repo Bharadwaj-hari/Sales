@@ -175,6 +175,7 @@ export class StorageService {
 
 
         try {
+            console.log(path)
             const command = new GetObjectCommand({
                 Bucket: this.bucketName,
                 Key: path,
@@ -184,6 +185,7 @@ export class StorageService {
             const signedUrl = await getSignedUrl(this.s3Client, command, {
                 expiresIn: 60 * 60
             });
+            
             
             return { path: signedUrl };
         } catch (error) {

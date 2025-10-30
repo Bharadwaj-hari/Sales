@@ -172,7 +172,7 @@ class CustomerService {
 
 
   async getSignedURL(path: string): Promise<string> {
-    const response = await api.post(`${this.baseUrl}/signed-url`, { path });
+    const response = await api.post(`${this.baseUrl}/signed_url`, { path });
     return response as any;
   }
 

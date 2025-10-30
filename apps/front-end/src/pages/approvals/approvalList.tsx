@@ -92,6 +92,7 @@ else if(row.requestType?.toLowerCase().includes('customer')) {
     {
       id: 'customer',
       label: 'Customer',
+      value: (row: any) => row.customer,
       width: '20%',
     },
    /* {
@@ -104,12 +105,13 @@ else if(row.requestType?.toLowerCase().includes('customer')) {
       id: 'requestType',
       label: 'Type',
       width: '10%',
+      
     },
     {
       id: 'requestedBy',
       label: 'Requested By',
       width: '15%',
-      format: (value: any) => value ? value.split('@')[0] : 'Unknown',
+      format: (value: any) => value ? value.split('@')[0] : value.details?.customerName || '',
     },
     {
       id: 'requestedDate',

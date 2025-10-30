@@ -8,6 +8,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Address, CustomerData, ExtractedFileData } from './types/customer';
 import { AddressForm, getStatusBadge, InputField } from './helper/components';
+import SalesAreaAndGroupingSelector from './salesAreaSelector';
 
 // Define the expected structure of extracted data from GST certificates
 interface ExtractedGSTData {
@@ -200,95 +201,95 @@ const CreateCustomerForm: React.FC = () => {
     return addresses.filter(addr => addr.type === type);
   };
 
-const handleFileUpload = async (files: FileList, fieldName: string, addressId?: string) => {
-  if (!files || files.length === 0) return;
+  const handleFileUpload = async (files: FileList, fieldName: string, addressId?: string) => {
+    if (!files || files.length === 0) return;
 
-  const fileArray = Array.from(files).filter(
-    file => file.type === 'application/pdf' && file.size <= 10 * 1024 * 1024 * 2
-  );
-  if (fileArray.length === 0) {
-    alert('Please upload valid PDF files (max 20MB each).');
-    return;
-  }
+    const fileArray = Array.from(files).filter(
+      file => file.type === 'application/pdf' && file.size <= 10 * 1024 * 1024 * 2
+    );
+    if (fileArray.length === 0) {
+      alert('Please upload valid PDF files (max 20MB each).');
+      return;
+    }
 
-  const newUploadedFiles = { ...uploadedFiles };
-  newUploadedFiles[fieldName] = [
-    ...(newUploadedFiles[fieldName] || []),
-    ...fileArray.map(f => ({ name: f.name, addressId })),
-  ];
-  setUploadedFiles(newUploadedFiles);
-  console.log(`Initial uploadedFiles for ${fieldName}:`, newUploadedFiles[fieldName]);
-
-  try {
-    const uploadResults = await fileUploadService.uploadMultipleFiles(files);
-    console.log(`Upload results for ${fieldName}:`, uploadResults);
-    
-    const updatedFiles = [...(newUploadedFiles[fieldName] || [])];
-    const extractedDataArray: ExtractedFileData[] = [];
-    
-    // Filter out null URLs and only keep valid ones
-    const fileUrls = uploadResults
-      .map(result => result.url)
-      .filter(url => url !== null && url !== undefined && url !== '') as string[];
-    
-    console.log(`Filtered file URLs:`, fileUrls);
-    
-    uploadResults.forEach((result, index) => {
-      if (result.data?.extractedData && fieldName.includes('gstCertificates')) {
-        updatedFiles[index] = {
-          ...updatedFiles[index],
-          extractedData: result.data.extractedData,
-          addressId,
-        };
-        extractedDataArray.push(result.data.extractedData);
-      }
-    });
-    
-    newUploadedFiles[fieldName] = updatedFiles;
+    const newUploadedFiles = { ...uploadedFiles };
+    newUploadedFiles[fieldName] = [
+      ...(newUploadedFiles[fieldName] || []),
+      ...fileArray.map(f => ({ name: f.name, addressId })),
+    ];
     setUploadedFiles(newUploadedFiles);
-    console.log(`Updated uploadedFiles for ${fieldName}:`, newUploadedFiles[fieldName]);
+    console.log(`Initial uploadedFiles for ${fieldName}:`, newUploadedFiles[fieldName]);
 
-    // Update address with file URLs - only if we have valid URLs
-    if (addressId && fileUrls.length > 0) {
-      setAddresses(prev => prev.map(addr => {
-        if (addr.id === addressId) {
-          const updatedAddress = { ...addr };
-          
-          if (fieldName.includes('gstCertificates')) {
-            // Filter out any existing null values and add new URLs
-            const existingGstCerts = (updatedAddress.gstCertificates || []).filter(url => url !== null && url !== undefined);
-            updatedAddress.gstCertificates = [...existingGstCerts, ...fileUrls];
-          } else if (fieldName.includes('intransitCertificate')) {
-            // Filter out any existing null values and add new URLs
-            const existingIntransitCerts = (updatedAddress.intransitCertificates || []).filter(url => url !== null && url !== undefined);
-            updatedAddress.intransitCertificates = [...existingIntransitCerts, ...fileUrls];
-          }
-          
-          console.log(`Updated address ${addressId} with file URLs:`, updatedAddress);
-          return updatedAddress;
+    try {
+      const uploadResults = await fileUploadService.uploadMultipleFiles(files);
+      console.log(`Upload results for ${fieldName}:`, uploadResults);
+      
+      const updatedFiles = [...(newUploadedFiles[fieldName] || [])];
+      const extractedDataArray: ExtractedFileData[] = [];
+      
+      // Filter out null URLs and only keep valid ones
+      const fileUrls = uploadResults
+        .map(result => result.url)
+        .filter(url => url !== null && url !== undefined && url !== '') as string[];
+      
+      console.log(`Filtered file URLs:`, fileUrls);
+      
+      uploadResults.forEach((result, index) => {
+        if (result.data?.extractedData && fieldName.includes('gstCertificates')) {
+          updatedFiles[index] = {
+            ...updatedFiles[index],
+            extractedData: result.data.extractedData,
+            addressId,
+          };
+          extractedDataArray.push(result.data.extractedData);
         }
-        return addr;
-      }));
-    } else if (addressId && fileUrls.length === 0) {
-      console.warn(`No valid file URLs received for address ${addressId}`);
-    }
+      });
+      
+      newUploadedFiles[fieldName] = updatedFiles;
+      setUploadedFiles(newUploadedFiles);
+      console.log(`Updated uploadedFiles for ${fieldName}:`, newUploadedFiles[fieldName]);
 
-    console.log(`Updated addresses with file URLs for ${fieldName}`);
+      // Update address with file URLs - only if we have valid URLs
+      if (addressId && fileUrls.length > 0) {
+        setAddresses(prev => prev.map(addr => {
+          if (addr.id === addressId) {
+            const updatedAddress = { ...addr };
+            
+            if (fieldName.includes('gstCertificates')) {
+              // Filter out any existing null values and add new URLs
+              const existingGstCerts = (updatedAddress.gstCertificates || []).filter(url => url !== null && url !== undefined);
+              updatedAddress.gstCertificates = [...existingGstCerts, ...fileUrls];
+            } else if (fieldName.includes('intransitCertificate')) {
+              // Filter out any existing null values and add new URLs
+              const existingIntransitCerts = (updatedAddress.intransitCertificates || []).filter(url => url !== null && url !== undefined);
+              updatedAddress.intransitCertificates = [...existingIntransitCerts, ...fileUrls];
+            }
+            
+            console.log(`Updated address ${addressId} with file URLs:`, updatedAddress);
+            return updatedAddress;
+          }
+          return addr;
+        }));
+      } else if (addressId && fileUrls.length === 0) {
+        console.warn(`No valid file URLs received for address ${addressId}`);
+      }
 
-    if (fieldName.includes('gstCertificates')) {
-      applyExtractedDataArray(extractedDataArray, fieldName, fileArray.map(f => f.name), addressId);
-    }
+      console.log(`Updated addresses with file URLs for ${fieldName}`);
 
-    if (fileInputRefs.current[fieldName]) {
-      fileInputRefs.current[fieldName]!.value = '';
+      if (fieldName.includes('gstCertificates')) {
+        applyExtractedDataArray(extractedDataArray, fieldName, fileArray.map(f => f.name), addressId);
+      }
+
+      if (fileInputRefs.current[fieldName]) {
+        fileInputRefs.current[fieldName]!.value = '';
+      }
+    } catch (error: any) {
+      console.error(`Failed to upload files for ${fieldName}:`, error);
+      alert(`Failed to upload files: ${error.message}`);
+      newUploadedFiles[fieldName] = newUploadedFiles[fieldName] || [];
+      setUploadedFiles(newUploadedFiles);
     }
-  } catch (error: any) {
-    console.error(`Failed to upload files for ${fieldName}:`, error);
-    alert(`Failed to upload files: ${error.message}`);
-    newUploadedFiles[fieldName] = newUploadedFiles[fieldName] || [];
-    setUploadedFiles(newUploadedFiles);
-  }
-};
+  };
 
   const applyExtractedDataArray = (
     extractedDataArray: ExtractedGSTData[],
@@ -452,150 +453,176 @@ const handleFileUpload = async (files: FileList, fieldName: string, addressId?: 
     </div>
   );
 
-const FileUploadField: React.FC<{
-  label: string;
-  fieldName: string;
-  accept?: string;
-  multiple?: boolean;
-  required?: boolean;
-  disabled?: boolean;
-  addressId?: string;
-}> = ({ label, fieldName, accept = '.pdf', multiple = true, required = false, disabled = false, addressId }) => {
-  const handleFileInputClick = (e: React.MouseEvent) => {
-    if (disabled) return;
-    e.stopPropagation();
-    console.log(`Clicked file upload for ${fieldName} (addressId: ${addressId})`);
-    fileInputRefs.current[fieldName]?.click();
-  };
+  const FileUploadField: React.FC<{
+    label: string;
+    fieldName: string;
+    accept?: string;
+    multiple?: boolean;
+    required?: boolean;
+    disabled?: boolean;
+    addressId?: string;
+  }> = ({ label, fieldName, accept = '.pdf', multiple = true, required = false, disabled = false, addressId }) => {
+    const handleFileInputClick = (e: React.MouseEvent) => {
+      if (disabled) return;
+      e.stopPropagation();
+      console.log(`Clicked file upload for ${fieldName} (addressId: ${addressId})`);
+      fileInputRefs.current[fieldName]?.click();
+    };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (disabled) return;
-    console.log(`File input changed for ${fieldName} (addressId: ${addressId}):`, e.target.files);
-    if (e.target.files && e.target.files.length > 0) {
-      handleFileUpload(e.target.files, fieldName, addressId);
-    }
-  };
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (disabled) return;
+      console.log(`File input changed for ${fieldName} (addressId: ${addressId}):`, e.target.files);
+      if (e.target.files && e.target.files.length > 0) {
+        handleFileUpload(e.target.files, fieldName, addressId);
+      }
+    };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    if (disabled) return;
-    e.preventDefault();
-    e.stopPropagation();
-    console.log(`Dropped files on ${fieldName} (addressId: ${addressId}):`, e.dataTransfer.files);
-    setIsDragging(null);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFileUpload(e.dataTransfer.files, fieldName, addressId);
-    }
-  };
+    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+      if (disabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      console.log(`Dropped files on ${fieldName} (addressId: ${addressId}):`, e.dataTransfer.files);
+      setIsDragging(null);
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleFileUpload(e.dataTransfer.files, fieldName, addressId);
+      }
+    };
 
-  // Get uploaded files for this specific address and field
-  const getAddressFiles = () => {
-    if (!addressId) return [];
-    
-    const address = addresses.find(addr => addr.id === addressId);
-    if (!address) return [];
+    // Get uploaded files for this specific address and field
+    const getAddressFiles = () => {
+      if (!addressId) return [];
+      
+      const address = addresses.find(addr => addr.id === addressId);
+      if (!address) return [];
 
-    if (fieldName.includes('gstCertificates')) {
-      return (address.gstCertificates || []).filter(url => url !== null && url !== undefined && url !== '');
-    } else if (fieldName.includes('intransitCertificate')) {
-      return (address.intransitCertificates || []).filter(url => url !== null && url !== undefined && url !== '');
-    }
-    
-    return [];
-  };
+      if (fieldName.includes('gstCertificates')) {
+        return (address.gstCertificates || []).filter(url => url !== null && url !== undefined && url !== '');
+      } else if (fieldName.includes('intransitCertificate')) {
+        return (address.intransitCertificates || []).filter(url => url !== null && url !== undefined && url !== '');
+      }
+      
+      return [];
+    };
 
-  const addressFiles = getAddressFiles();
+    const addressFiles = getAddressFiles();
 
-  return (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-2">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
+    return (
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          {label} {required && <span className="text-red-500">*</span>}
+        </label>
 
-      <div className="relative">
-        <input
-          ref={(el) => (fileInputRefs.current[fieldName] = el)}
-          type="file"
-          accept={accept}
-          multiple={multiple}
-          onChange={handleFileChange}
-          className="hidden"
-          id={fieldName}
-          disabled={disabled}
-        />
-      </div>
-
-      <div
-        className={`mt-2 border-2 border-dashed rounded-lg p-4 transition-colors ${isDragging === fieldName ? 'border-blue-400 bg-blue-50' :
-            disabled ? 'border-gray-200 bg-gray-100 cursor-not-allowed' :
-              'border-gray-300 hover:border-blue-400 cursor-pointer'
-          }`}
-        onClick={handleFileInputClick}
-        onKeyDown={(e) => {
-          if (disabled) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            console.log(`Enter/Space pressed on file upload for ${fieldName} (addressId: ${addressId})`);
-            handleFileInputClick(e as any);
-          }
-        }}
-        onDragOver={(e) => {
-          if (disabled) return;
-          e.preventDefault();
-          console.log(`Dragging over ${fieldName} (addressId: ${addressId})`);
-          setIsDragging(fieldName);
-        }}
-        onDragLeave={() => {
-          if (disabled) return;
-          console.log(`Drag left ${fieldName} (addressId: ${addressId})`);
-          setIsDragging(null);
-        }}
-        onDrop={handleDrop}
-        tabIndex={disabled ? -1 : 0}
-        role={disabled ? undefined : "button"}
-        aria-label={disabled ? undefined : `Upload ${label}`}
-      >
-        <div className="flex flex-col items-center justify-center">
-          <Upload className={`w-8 h-8 mb-2 ${disabled ? 'text-gray-300' : 'text-gray-400'}`} />
-          <span className={`text-sm text-center ${disabled ? 'text-gray-400' : 'text-gray-600'}`}>
-            {disabled ? 'File upload disabled' : 'Click to upload or drag and drop'}
-            <br />
-            <span className="text-xs text-gray-500">PDF files only (Max 20MB each)</span>
-          </span>
+        <div className="relative">
+          <input
+            ref={(el) => (fileInputRefs.current[fieldName] = el)}
+            type="file"
+            accept={accept}
+            multiple={multiple}
+            onChange={handleFileChange}
+            className="hidden"
+            id={fieldName}
+            disabled={disabled}
+          />
         </div>
-      </div>
 
-      {/* Show uploaded files and processing files together */}
-      {(addressFiles.length > 0 || uploadedFiles[fieldName]?.length > 0) && (
-        <div className="mt-3 space-y-2">
-          <p className="text-sm font-medium text-gray-700">Uploaded files:</p>
-          
-          {/* Show uploaded files from address array */}
-          {addressFiles.map((fileUrl, index) => {
-            console.log('File URL:', fileUrl);
-            const fileName = fileUrl.split('/').pop() || `document_${index + 1}.pdf`;
-            return (
-              <div key={index} className="flex items-center gap-2 text-sm bg-green-50 px-3 py-2 rounded-md">
-                <FileText className="w-4 h-4 text-green-600" />
-                <span className="flex-1 text-green-600">{fileName}</span>
+        <div
+          className={`mt-2 border-2 border-dashed rounded-lg p-4 transition-colors ${isDragging === fieldName ? 'border-blue-400 bg-blue-50' :
+              disabled ? 'border-gray-200 bg-gray-100 cursor-not-allowed' :
+                'border-gray-300 hover:border-blue-400 cursor-pointer'
+            }`}
+          onClick={handleFileInputClick}
+          onKeyDown={(e) => {
+            if (disabled) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              console.log(`Enter/Space pressed on file upload for ${fieldName} (addressId: ${addressId})`);
+              handleFileInputClick(e as any);
+            }
+          }}
+          onDragOver={(e) => {
+            if (disabled) return;
+            e.preventDefault();
+            console.log(`Dragging over ${fieldName} (addressId: ${addressId})`);
+            setIsDragging(fieldName);
+          }}
+          onDragLeave={() => {
+            if (disabled) return;
+            console.log(`Drag left ${fieldName} (addressId: ${addressId})`);
+            setIsDragging(null);
+          }}
+          onDrop={handleDrop}
+          tabIndex={disabled ? -1 : 0}
+          role={disabled ? undefined : "button"}
+          aria-label={disabled ? undefined : `Upload ${label}`}
+        >
+          <div className="flex flex-col items-center justify-center">
+            <Upload className={`w-8 h-8 mb-2 ${disabled ? 'text-gray-300' : 'text-gray-400'}`} />
+            <span className={`text-sm text-center ${disabled ? 'text-gray-400' : 'text-gray-600'}`}>
+              {disabled ? 'File upload disabled' : 'Click to upload or drag and drop'}
+              <br />
+              <span className="text-xs text-gray-500">PDF files only (Max 20MB each)</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Show uploaded files and processing files together */}
+        {(addressFiles.length > 0 || uploadedFiles[fieldName]?.length > 0) && (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm font-medium text-gray-700">Uploaded files:</p>
+            
+            {/* Show uploaded files from address array */}
+            {addressFiles.map((fileUrl, index) => {
+              console.log('File URL:', fileUrl);
+              const fileName = fileUrl.split('/').pop() || `document_${index + 1}.pdf`;
+              return (
+                <div key={index} className="flex items-center gap-2 text-sm bg-green-50 px-3 py-2 rounded-md">
+                  <FileText className="w-4 h-4 text-green-600" />
+                  <span className="flex-1 text-green-600">{fileName}</span>
+                  {!disabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        console.log(`Removing file ${fileName} from address ${addressId}`);
+                        setAddresses(prev => prev.map(addr => {
+                          if (addr.id === addressId) {
+                            const updatedAddress = { ...addr };
+                            if (fieldName.includes('gstCertificates')) {
+                              updatedAddress.gstCertificates = (updatedAddress.gstCertificates || [])
+                                .filter((url, i) => i !== index && url !== null && url !== undefined);
+                            } else if (fieldName.includes('intransitCertificate')) {
+                              updatedAddress.intransitCertificates = (updatedAddress.intransitCertificates || [])
+                                .filter((url, i) => i !== index && url !== null && url !== undefined);
+                            }
+                            return updatedAddress;
+                          }
+                          return addr;
+                        }));
+                      }}
+                      className="text-red-500 hover:text-red-700 text-xs"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Show temporary uploaded files (for newly uploaded files before they're processed) */}
+            {uploadedFiles[fieldName]?.map((file, index) => (
+              <div key={index} className="flex items-center gap-2 text-sm bg-blue-50 px-3 py-2 rounded-md">
+                <FileText className="w-4 h-4 text-blue-600" />
+                <span className="flex-1 text-blue-600">{file.name}</span>
+                {fieldName.includes('gstCertificates') && file.extractedData?.gstin && (
+                  <span className="text-xs text-gray-500">(GSTIN: {file.extractedData.gstin})</span>
+                )}
                 {!disabled && (
                   <button
                     type="button"
                     onClick={() => {
-                      console.log(`Removing file ${fileName} from address ${addressId}`);
-                      setAddresses(prev => prev.map(addr => {
-                        if (addr.id === addressId) {
-                          const updatedAddress = { ...addr };
-                          if (fieldName.includes('gstCertificates')) {
-                            updatedAddress.gstCertificates = (updatedAddress.gstCertificates || [])
-                              .filter((url, i) => i !== index && url !== null && url !== undefined);
-                          } else if (fieldName.includes('intransitCertificate')) {
-                            updatedAddress.intransitCertificates = (updatedAddress.intransitCertificates || [])
-                              .filter((url, i) => i !== index && url !== null && url !== undefined);
-                          }
-                          return updatedAddress;
-                        }
-                        return addr;
-                      }));
+                      console.log(`Removing processing file ${file.name} from ${fieldName} (addressId: ${addressId})`);
+                      const newUploadedFiles = { ...uploadedFiles };
+                      newUploadedFiles[fieldName] = newUploadedFiles[fieldName].filter((_, i) => i !== index);
+                      setUploadedFiles(newUploadedFiles);
                     }}
                     className="text-red-500 hover:text-red-700 text-xs"
                   >
@@ -603,38 +630,13 @@ const FileUploadField: React.FC<{
                   </button>
                 )}
               </div>
-            );
-          })}
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
-          {/* Show temporary uploaded files (for newly uploaded files before they're processed) */}
-          {uploadedFiles[fieldName]?.map((file, index) => (
-            <div key={index} className="flex items-center gap-2 text-sm bg-blue-50 px-3 py-2 rounded-md">
-              <FileText className="w-4 h-4 text-blue-600" />
-              <span className="flex-1 text-blue-600">{file.name}</span>
-              {fieldName.includes('gstCertificates') && file.extractedData?.gstin && (
-                <span className="text-xs text-gray-500">(GSTIN: {file.extractedData.gstin})</span>
-              )}
-              {!disabled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    console.log(`Removing processing file ${file.name} from ${fieldName} (addressId: ${addressId})`);
-                    const newUploadedFiles = { ...uploadedFiles };
-                    newUploadedFiles[fieldName] = newUploadedFiles[fieldName].filter((_, i) => i !== index);
-                    setUploadedFiles(newUploadedFiles);
-                  }}
-                  className="text-red-500 hover:text-red-700 text-xs"
-                >
-                  Remove
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
   // Dropdown options
   const salesOrgOptions = ['IN11', 'IN12', 'IN13'];
   const distChannelOptions = ['DT', 'RT'];
@@ -663,30 +665,30 @@ const FileUploadField: React.FC<{
     { label: 'Company Code', value: (metadata.companyCode as string) || '', onChange: (value: string) => setMetadata('companyCode', value), icon: <FileText className="w-4 h-4" /> },
     { label: 'Reconciliation Account', value: (metadata.reconciliationAccount as string) || '', onChange: (value: string) => setMetadata('reconciliationAccount', value), required: true, icon: <FileText className="w-4 h-4" /> },
     { label: 'Payment Terms', value: (metadata.paymentTerms as string) || '', onChange: (value: string) => setMetadata('paymentTerms', value), required: true, icon: <FileText className="w-4 h-4" /> },
-    {
-      label: 'Sales Organization',
-      value: (metadata.salesOrganization as string) || '',
-      onChange: (value: string) => setMetadata('salesOrganization', value),
-      type: 'select',
-      options: salesOrgOptions,
-      icon: <FileText className="w-4 h-4" />
-    },
-    {
-      label: 'Distribution Channel',
-      value: (metadata.distributionChannel as string) || '',
-      onChange: (value: string) => setMetadata('distributionChannel', value),
-      type: 'select',
-      options: distChannelOptions,
-      icon: <FileText className="w-4 h-4" />
-    },
-    {
-      label: 'Division',
-      value: (metadata.division as string) || '',
-      onChange: (value: string) => setMetadata('division', value),
-      type: 'select',
-      options: divisionOptions,
-      icon: <FileText className="w-4 h-4" />
-    },
+    // {
+    //   label: 'Sales Organization',
+    //   value: (metadata.salesOrganization as string) || '',
+    //   onChange: (value: string) => setMetadata('salesOrganization', value),
+    //   type: 'select',
+    //   options: salesOrgOptions,
+    //   icon: <FileText className="w-4 h-4" />
+    // },
+    // {
+    //   label: 'Distribution Channel',
+    //   value: (metadata.distributionChannel as string) || '',
+    //   onChange: (value: string) => setMetadata('distributionChannel', value),
+    //   type: 'select',
+    //   options: distChannelOptions,
+    //   icon: <FileText className="w-4 h-4" />
+    // },
+    // {
+    //   label: 'Division',
+    //   value: (metadata.division as string) || '',
+    //   onChange: (value: string) => setMetadata('division', value),
+    //   type: 'select',
+    //   options: divisionOptions,
+    //   icon: <FileText className="w-4 h-4" />
+    // },
     {
       label: 'Currency',
       value: (metadata.currency as string) || '',
@@ -796,7 +798,7 @@ const FileUploadField: React.FC<{
       { taxCategory: 'JOSG', classification: address.taxDetails?.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JOSG')?.CustomerTaxClassification || '0' },
       { taxCategory: 'JOUG', classification: address.taxDetails?.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JOUG')?.CustomerTaxClassification || '0' },
       { taxCategory: 'JTC1', classification: address.taxDetails?.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JTC1')?.CustomerTaxClassification || '2' },
-      { taxCategory: 'JTC2', classification: address.taxDetails?.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JTC2')?.CustomerTaxClassification || '2' },
+      { taxCategory: 'JTC2', classification: address.taxDetails?.taxCategories?.taxCategories?.find((tc: any) => tc.CustomerTaxCategory === 'JTC2')?.CustomerTaxClassification || '2' },
     ];
 
     const updateTaxClassification = (taxCategory: string, classification: string) => {
@@ -991,6 +993,15 @@ const FileUploadField: React.FC<{
               disabled={!isEditable}
             />
           ))}
+        </div>
+
+        {/* Cascading selectors (Sales + Grouping) - integrated below the inputs */}
+        <div className="mt-6">
+          <SalesAreaAndGroupingSelector
+            metadata={metadata}
+            setMetadata={setMetadata}
+            disabled={!isEditable}
+          />
         </div>
       </section>
 

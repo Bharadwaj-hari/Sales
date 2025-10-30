@@ -42,7 +42,7 @@ export class CustomersController {
 
   @Post('/signed_url')
   async getSighnedURL(@Body() path:string){
-        return await this.getSighnedURL(path);
+        return await this.customersService.getSignedUrl(path);
   }
 
 

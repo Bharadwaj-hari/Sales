@@ -1,60 +1,100 @@
 import { Trash2 } from "lucide-react";
 import { Address } from "../types/customer";
 
+import React from "react";
+
 export const InputField: React.FC<{
   label: string;
-  type?: string;
+  type?: "text" | "select" | "number" | "email" | "date";
   value?: string;
   onChange: (value: string) => void;
   required?: boolean;
   icon?: React.ReactNode;
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef?: React.RefObject<HTMLInputElement>;
   index: number;
   disabled?: boolean;
-}> = ({ label, type = 'text', value, onChange, required = false, icon, inputRef, index, disabled = false }) => (
-  <div>
-    <label className="block text-sm font-medium text-gray-700 mb-2">
-      {label} {required && <span className="text-red-500">*</span>}
-    </label>
-    <div className="relative">
-      {icon && (
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-          {icon}
-        </div>
-      )}
-      <input
-        type={type}
-        value={value || ''}
-        onChange={(e) => {
-          console.log(`Input changed: ${label}`, e.target.value);
-          e.stopPropagation();
-          onChange(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          console.log(`Key down on ${label}:`, e.key);
-        }}
-        onClick={(e) => {
-          e.stopPropagation();
-          console.log(`Clicked input: ${label}, attempting to focus`, inputRef);
-          
-          inputRef?.current?.focus();
-          if (document.activeElement === inputRef.current) {
-            console.log(`Focus successful on ${label}`);
-          } else {
-            console.warn(`Focus failed on ${label}, active element:`, document.activeElement);
-          }
-        }}
-        onFocus={() => console.log(`Focus event on ${label}`)}
-        className={`w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors ${
-          icon ? 'pl-10' : ''
-        } ${disabled ? 'bg-gray-100 cursor-not-allowed opacity-60' : ''}`}
-        required={required}
-        ref={inputRef}
-        disabled={disabled}
-      />
+  options?: string[];
+}> = ({
+  label,
+  type = "text",
+  value = "",
+  onChange,
+  required = false,
+  icon,
+  inputRef,
+  index,
+  disabled = false,
+  options = [],
+}) => {
+  const commonClasses = `w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors ${
+    icon ? "pl-10" : ""
+  } ${disabled ? "bg-gray-100 cursor-not-allowed opacity-60" : ""}`;
+
+  return (
+    <div key={index}>
+      <label className="block text-sm font-medium text-gray-700 mb-2">
+        {label} {required && <span className="text-red-500">*</span>}
+      </label>
+
+      <div className="relative">
+        {icon && (
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+            {icon}
+          </div>
+        )}
+
+        {/* Render select if options exist, otherwise input */}
+        {type === "select" && options.length > 0 ? (
+          <select
+            value={value}
+            onChange={(e) => {
+              e.stopPropagation();
+              console.log(`Select changed: ${label}`, e.target.value);
+              onChange(e.target.value);
+            }}
+            className={commonClasses}
+            disabled={disabled}
+            required={required}
+          >
+            <option value="">Select {label}</option>
+            {options.map((opt) => (
+              <option key={opt.label} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type={type}
+            value={value}
+            onChange={(e) => {
+              console.log(`Input changed: ${label}`, e.target.value);
+              e.stopPropagation();
+              onChange(e.target.value);
+            }}
+            onKeyDown={(e) => console.log(`Key down on ${label}:`, e.key)}
+            onClick={(e) => {
+              e.stopPropagation();
+              console.log(`Clicked input: ${label}, attempting to focus`, inputRef);
+              inputRef?.current?.focus();
+              if (document.activeElement === inputRef?.current) {
+                console.log(`Focus successful on ${label}`);
+              } else {
+                console.warn(`Focus failed on ${label}, active element:`, document.activeElement);
+              }
+            }}
+            onFocus={() => console.log(`Focus event on ${label}`)}
+            className={commonClasses}
+            required={required}
+            // ref={inputRef}
+            disabled={disabled}
+          />
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
+
 
 export const AddressForm: React.FC<{
   address: Address;

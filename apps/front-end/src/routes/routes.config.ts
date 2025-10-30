@@ -132,7 +132,7 @@ export const privateRoutes: RouteConfig[] = [
   },
   {
     path: "/Customers/create",
-    component: lazy(() => import("../pages/customer/CreateCustomerForm")),
+    component: lazy(() => import("../pages/customer/CreateCustomerForm/index")),
   },
   {
     path: "/Customers",

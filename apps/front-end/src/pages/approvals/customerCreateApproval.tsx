@@ -130,6 +130,8 @@ const CustomerApproval: React.FC = () => {
       displayValue = "-";
     } else if (typeof value === "object") {
       displayValue = JSON.stringify(value);
+    } else if (typeof value === "boolean") {
+      displayValue = value ? "Yes" : "No";
     }
     
     return (
@@ -174,6 +176,8 @@ const CustomerApproval: React.FC = () => {
               value = metadata[f.key];
             } else if (f.nestedKey === 'details') {
               value = customerData[f.key];
+            } else if (f.nestedKey === 'localInformation') {
+              value = metadata.localInformation ? metadata.localInformation[f.key] : undefined;
             } else {
               // Try both locations
               value = customerData[f.key] || metadata[f.key];
@@ -201,7 +205,7 @@ const CustomerApproval: React.FC = () => {
     // Check for GST certificates in the address object
     if (address.gstCertificates && Array.isArray(address.gstCertificates) && address.gstCertificates.length > 0) {
       documents.push({
-        type: "GST Certificates",
+        type: "GST Certificate",
         urls: address.gstCertificates
       });
     }
@@ -209,7 +213,7 @@ const CustomerApproval: React.FC = () => {
     // Check for intransit certificates in the address object
     if (address.intransitCertificates && Array.isArray(address.intransitCertificates) && address.intransitCertificates.length > 0) {
       documents.push({
-        type: "Intransit Declaration Certificates",
+        type: "Intransit Declaration Certificate",
         urls: address.intransitCertificates
       });
     }
@@ -253,6 +257,8 @@ const CustomerApproval: React.FC = () => {
                     )}
                   </h4>
                 </div>
+                
+                {/* Address Fields */}
                 <div className="flex flex-wrap">
                   {renderField("Street Name", address.streetName)}
                   {renderField("House Number", address.houseNumber)}
@@ -265,18 +271,27 @@ const CustomerApproval: React.FC = () => {
                 </div>
                 
                 {/* Tax Information */}
-                {address.taxDetails && address.taxDetails.taxCategories && (
+                {address.taxDetails && (
                   <div className="mt-4 pt-4 border-t">
                     <h5 className="font-medium text-gray-700 mb-2">Tax Information</h5>
                     <div className="flex flex-wrap">
-                      {address.taxDetails.taxCategories.map((tax: any, taxIndex: number) => (
-                        <div key={taxIndex} className="flex flex-col p-2 w-1/3 min-w-[200px]">
-                          <span className="text-gray-500 text-sm">{tax.CustomerTaxCategory}</span>
-                          <span className="font-medium text-gray-800">
-                            Classification: {tax.CustomerTaxClassification}
-                          </span>
-                        </div>
-                      ))}
+                      {renderField("TCS Applicable", address.taxDetails.tcsApplicable ? "Yes" : "No")}
+                      {renderField("TDS Applicable", address.taxDetails.tdsApplicable ? "Yes" : "No")}
+                      {address.taxDetails.taxCategory && renderField("Tax Category", address.taxDetails.taxCategory)}
+                      
+                      {/* Legacy tax categories for backward compatibility */}
+                      {address.taxDetails.taxCategories && address.taxDetails.taxCategories.length > 0 && (
+                        <>
+                          {address.taxDetails.taxCategories.map((tax: any, taxIndex: number) => (
+                            <div key={taxIndex} className="flex flex-col p-2 w-1/3 min-w-[200px]">
+                              <span className="text-gray-500 text-sm">{tax.CustomerTaxCategory}</span>
+                              <span className="font-medium text-gray-800">
+                                Classification: {tax.CustomerTaxClassification}
+                              </span>
+                            </div>
+                          ))}
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
@@ -316,17 +331,18 @@ const CustomerApproval: React.FC = () => {
   const customerName = customerData.customerName || selectedApproval?.customer || "N/A";
   const email = customerData.email || "N/A";
   const contactNo = customerData.contactNo || "N/A";
-
+  console.log(metadata)
   // Get bank documents (these are not address-specific)
   const getBankDocuments = () => {
     if (metadata.bankDocuments && Array.isArray(metadata.bankDocuments)) {
       return metadata.bankDocuments;
     }
+    
     return [];
   };
 
   const bankDocuments = getBankDocuments();
-
+  
   return (
     <div className="p-6 space-y-6">
       {/* PDF Viewer Modal */}
@@ -364,7 +380,11 @@ const CustomerApproval: React.FC = () => {
           {renderField("Request Type", selectedApproval?.requestType)}
           {renderField("Requested By", selectedApproval?.requestedBy)}
           {renderField("Requested Date", selectedApproval?.requestedDate)}
-          {renderField("Customer ID", customerData.id)}
+          {/* {renderField("Customer ID", customerData.id)}
+          {renderField("Order ID", selectedApproval?.orderId)} */}
+          {/* {renderField("Order Amount", selectedApproval?.orderAmount)} */}
+          {renderField("Created At", selectedApproval?.createdAt)}
+          {renderField("Updated At", selectedApproval?.updatedAt)}
         </div>
       </div>
 
@@ -376,36 +396,38 @@ const CustomerApproval: React.FC = () => {
           {renderField("E-mail", email)}
           {renderField("Contact No", contactNo)}
           {renderField("Status", customerData.status)}
+          {renderField("Rule", customerData.rule)}
+          {renderField("Requested By", customerData.requestedBy)}
         </div>
       </div>
 
       {/* Sold-to Party Information */}
       {renderSection("Sold-to Party Information", [
         { label: "Company Name", key: "customerName", nestedKey: "details" },
-        { label: "Search Term", key: "searchTerm1", nestedKey: "metadata" },
+        { label: "Search Term", key: "searchTerm", nestedKey: "metadata" },
+        // { label: "Search Term 1", key: "searchTerm1", nestedKey: "metadata" },
       ])}
 
       {/* Contact Information */}
       {renderSection("Contact Information", [
         { label: "E-mail", key: "email", nestedKey: "details" },
         { label: "Contact No", key: "contactNo", nestedKey: "details" },
-        { label: "GST No", key: "gstno", nestedKey: "metadata" },
-        { label: "Customer Account Group", key: "customerAccountGroup", nestedKey: "metadata" },
+        { label: "Preferred Communication", key: "preferredCommunication", nestedKey: "metadata" },
       ])}
 
       {/* Sales Data */}
       {renderSection("Sales Data", [
-        { label: "Company Code", key: "companyCode", nestedKey: "metadata" },
+        // { label: "Company Code", key: "companyCode", nestedKey: "metadata" },
         { label: "Reconciliation Account", key: "reconciliationAccount", nestedKey: "metadata" },
         { label: "Payment Terms", key: "paymentTerms", nestedKey: "metadata" },
         { label: "Sales Organization", key: "salesOrganization", nestedKey: "metadata" },
-        { label: "Distribution Channel", key: "distributionChannel", nestedKey: "metadata" },
-        { label: "Division", key: "division", nestedKey: "metadata" },
+        { label: "Sales District", key: "salesDistrict", nestedKey: "metadata" },
+        
         { label: "Currency", key: "currency", nestedKey: "metadata" },
-        { label: "Customer Pricing Procedure", key: "customerPricingProcedure", nestedKey: "metadata" },
+        //{ label: "Customer Pricing Procedure", key: "customerPricingProcedure", nestedKey: "metadata" },
         { label: "Delivery Priority", key: "deliveryPriority", nestedKey: "metadata" },
-        { label: "Incoterms Classification", key: "incotermsClassification", nestedKey: "metadata" },
-        { label: "Customer Payment Terms", key: "customerPaymentTerms", nestedKey: "metadata" },
+        { label: "Incoterms Classification", key: "incoterms", nestedKey: "metadata" },
+        //{ label: "Customer Payment Terms", key: "customerPaymentTerms", nestedKey: "metadata" },
         { label: "Shipping Condition", key: "shippingCondition", nestedKey: "metadata" },
         { label: "Sales Group", key: "salesGroup", nestedKey: "metadata" },
         { label: "Sales Office", key: "salesOffice", nestedKey: "metadata" },
@@ -413,11 +435,16 @@ const CustomerApproval: React.FC = () => {
         { label: "Supplying Plant", key: "supplyingPlant", nestedKey: "metadata" },
         { label: "Customer Group", key: "customerGroup", nestedKey: "metadata" },
         { label: "Customer Account Assignment Group", key: "customerAccountAssignmentGroup", nestedKey: "metadata" },
+        { label: "Sales District", key: "salesDistrict", nestedKey: "metadata" },
+        //{ label: "Partner Function", key: "partnerFunction", nestedKey: "metadata" },
+        { label: "Price List", key: "priceList", nestedKey: "details" },
+        { label: "Price Group", key: "priceGroup", nestedKey: "details" },
+        { label: "Credit Segment", key: "creditSegment", nestedKey: "details" },
       ])}
 
       {/* Billing Addresses */}
       {renderAddressSection('billing', "Billing Addresses")}
-
+       
       {/* Shipping Addresses */}
       {renderAddressSection('shipping', "Shipping Addresses")}
 
@@ -425,10 +452,15 @@ const CustomerApproval: React.FC = () => {
       <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
         <h3 className="font-semibold text-blue-600 mb-3">Bank Details</h3>
         <div className="flex flex-wrap">
-          {renderField("Bank Country Key", metadata.bankCountryKey)}
-          {renderField("Bank Number", metadata.bankNumber)}
+          {renderField("Bank Name", metadata.bankName)}
+          {/* {renderField("Bank Country Key", metadata.bankCountryKey)} */}
+          {renderField("Bank Number", metadata.accountNumber)}
           {renderField("Bank Account", metadata.bankAccount)}
-          {renderField("Bank Account Name", metadata.bankAccountName)}
+          {/* {renderField("Bank Account Name", metadata.bankAccountName)}
+          {renderField("Account Holder Name", metadata.accountHolderName)}
+          {renderField("Account Number", metadata.accountNumber)} */}
+          {renderField("IFSC Code", metadata.ifscCode)}
+          {renderField("Branch Name", metadata.branchName)}
         </div>
         
         {/* Bank Documents */}
@@ -444,13 +476,42 @@ const CustomerApproval: React.FC = () => {
         )}
       </div>
 
-      {/* Business Partner Information */}
-      {renderSection("Business Partner Information", [
-        { label: "Business Partner Category", key: "businessPartnerCategory", nestedKey: "metadata" },
-        { label: "Business Partner Grouping", key: "businessPartnerGrouping", nestedKey: "metadata" },
-        { label: "Language", key: "language", nestedKey: "metadata" },
-        { label: "Business Partner Roles", key: "businessPartnerRoles", nestedKey: "metadata" },
-      ])}
+      {/* Local Information */}
+      {metadata.localInformation && (
+        <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+          <h3 className="font-semibold text-blue-600 mb-3">Local Information</h3>
+          <div className="flex flex-wrap">
+            {renderField("PAN Number", metadata.localInformation.panNo)}
+            {renderField("Unregistered", metadata.localInformation.unregistered)}
+            {renderField("Validation Date", metadata.localInformation.validDate)}
+             {renderField("CIN", metadata.localInformation.cin)}
+            {/* {renderField("Customer Account Group", metadata.customerAccountGroup)}
+            {renderField("Grouping", metadata.grouping)} */}
+          </div>
+        </div>
+      )}
+
+      {/* Payment Information */}
+      
+
+      {/* Changed Products */}
+      {customerData.changedProducts && customerData.changedProducts.length > 0 && (
+        <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
+          <h3 className="font-semibold text-blue-600 mb-3">Changed Products</h3>
+          <div className="space-y-2">
+            {customerData.changedProducts.map((product: any, index: number) => (
+              <div key={index} className="border rounded-lg p-3 bg-gray-50">
+                <div className="flex flex-wrap">
+                  {renderField("Product ID", product.id)}
+                  {renderField("Product Name", product.name)}
+                  {renderField("Quantity", product.quantity)}
+                  {renderField("Price", product.price)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Comment + Actions */}
       <div className="border rounded-xl p-4 bg-white shadow-sm">
