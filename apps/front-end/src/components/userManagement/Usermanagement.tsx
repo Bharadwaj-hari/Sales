@@ -42,7 +42,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
   tableKey,
   roles = [
     { id: "Admin", name: "Admin" },
-    { id: "Salesman", name: "Salesman" },
+    { id: "Sales Personnel", name: "Sales Personnel" },
     { id: "Approver", name: "Approver" },
   ],
 }) => {
