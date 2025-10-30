@@ -14,7 +14,7 @@ export const dummy={
       "Unit_of_Measure": "W",
       "Valid_From": "06.09.2025",
       "Valid_To": "30.09.2025",
-      "Watpeak": 535
+      "Watpeak": 540
     },
     {
       "Amount": "24.5",
@@ -30,7 +30,7 @@ export const dummy={
       "Unit_of_Measure": "W",
       "Valid_From": "06.09.2025",
       "Valid_To": "30.09.2025",
-      "Watpeak": 535
+      "Watpeak": 380
     },
       {
       "Amount": "12",
@@ -46,7 +46,7 @@ export const dummy={
       "Unit_of_Measure": "W",
       "Valid_From": "06.09.2025",
       "Valid_To": "30.09.2025",
-      "Watpeak": 535
+      "Watpeak": 305
     },
     {
       "Amount": "24.5",
