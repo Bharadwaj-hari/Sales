@@ -92,7 +92,7 @@ const EditDeliveryItems: React.FC<LineItemApprovalProps> = ({
 
     await addActivityComment(
       "Delivery Edit Approved",
-      `Delivery Edit Approval ${approvalId} approved for Sub-order ${selectedApproval.orderId}`
+      `DELIVERY EDIT Approval approved for Sub-order ${selectedApproval.orderId}`
     );
 
     setStatus("APPROVED");

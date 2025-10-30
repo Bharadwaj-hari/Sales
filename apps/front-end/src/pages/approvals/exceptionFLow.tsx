@@ -74,12 +74,12 @@ const ExceptionFlow: React.FC = () => {
         if (isFirstApproval) {
           await addActivityComment(
             "Exception Partially Approved",
-            `Exceptional Approval partially approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `EXCEPTIONAL APPROVAL partially approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         } else if (isSecondApproval) {
           await addActivityComment(
             "Exception Approved",
-            `Exceptional Approval fully approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `EXCEPTIONAL APPROVAL fully approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         }
       }
@@ -103,7 +103,7 @@ const ExceptionFlow: React.FC = () => {
         // ✅ ADDED: Add rejection activity comment
         await addActivityComment(
           "Exception Rejected",
-          `Exceptional Approval rejected for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+          `EXCEPTIONAL APPROVAL rejected for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
         );
       }
     } catch (err) {
@@ -159,6 +159,7 @@ const ExceptionFlow: React.FC = () => {
   const extracted = selectedApproval?.details?.extractedData?.mandatory;
   const product = subOrder?.products;
   const products = subOrder?.products || [];
+  const details = selectedApproval?.details
   const quantityBySalesOrderItem = products.reduce((acc, item) => {
     if (!item.salesOrderItem) return acc;
 
@@ -238,7 +239,7 @@ const ExceptionFlow: React.FC = () => {
           </div>
           <div>
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm">{subOrder?.totalValue}</p>
+            <p className="text-sm">₹{details?.subOrderTotalValue}</p>
           </div>
           <div>
             <p className="text-sm text-gray-600">Quantity</p>
@@ -277,7 +278,7 @@ const ExceptionFlow: React.FC = () => {
           </div>
           <div>
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm">{masterOrder?.totalValue}</p>
+            <p className="text-sm">₹{masterOrder?.totalValue}</p>
           </div>
         </div>  
       </div>
