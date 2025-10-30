@@ -278,79 +278,79 @@ export default function SubOrderFullDetails() {
 
 
   function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData {
-  const materials = sub.materials || master.lineItems || [];
-  console.log('master', master);
-  console.log('materials', materials);
+    const materials = sub.materials || master.lineItems || [];
+    console.log('master', master);
+    console.log('materials', materials);
 
-  const products = materials.map((material: any) => {
-    const productCode = material?.materialCode;
-    const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
-    console.log('prices', matchedPrice);
-    const productName = selectedOrder.lineItems[0].material_description;
-    console.log('productName', productName);
-    const wattPeak = selectedOrder.lineItems[0].wattPeak;
-    const CRDD = master.requested_delivery_date;
+    const products = materials.map((material: any) => {
+      const productCode = material?.materialCode;
+      const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
+      console.log('prices', matchedPrice);
+      const productName = selectedOrder.lineItems[0].material_description;
+      console.log('productName', productName);
+      const wattPeak = selectedOrder.lineItems[0].wattPeak;
+      const CRDD = master.requested_delivery_date;
 
-    console.log('CRDD', CRDD);
+      console.log('CRDD', CRDD);
 
-    const quantity = material?.quantity || Number(material?.quantity) || 0;
-    const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || matchedPrice?.Amount || 0;
-    const materialMultiplier = Number(productCode.slice(-4, -1)) || 1;
-    const totalValue = material?.totalValue || (quantity * pricePerWp * materialMultiplier);
+      const quantity = material?.quantity || Number(material?.quantity) || 0;
+      const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || matchedPrice?.Amount || 0;
+      const materialMultiplier = Number(productCode.slice(-4, -1)) || 1;
+      const totalValue = material?.totalValue || (quantity * pricePerWp * materialMultiplier);
+
+      return {
+        code: productCode,
+        name: productName,
+        wattPeak: wattPeak,
+        quantity: quantity,
+        oldQuantity: quantity,
+        pricePerWp: pricePerWp,
+        originalWp: pricePerWp,
+        oldPricePerWp: pricePerWp,
+        totalValue: totalValue,
+        isRemoved: false,
+        salesOrderItem: material?.salesOrderItem || "000010",
+        CRDD: CRDD,
+        materialDescription: material?.material_description || ""
+      };
+    });
+
+    const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
 
     return {
-      code: productCode,
-      name: productName,
-      wattPeak: wattPeak,
-      quantity: quantity,
-      oldQuantity: quantity,
-      pricePerWp: pricePerWp,
-      originalWp: pricePerWp,
-      oldPricePerWp: pricePerWp,
-      totalValue: totalValue,
-      isRemoved: false,
-      salesOrderItem: material?.salesOrderItem || "000010",
-      CRDD: CRDD,
-      materialDescription: material?.material_description || ""
+      subOrder: {
+        id: sub.soNumber || "N/A",
+        customer: master.opportunity?.account?.account_name || "Shashank",
+        orderDate: sub.orderDate,
+        totalValue: totalValue,
+        products: products,
+        requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
+      },
+      masterOrder: {
+        id: master.quote_Id || "2345619",
+        customer: master.opportunity?.account?.account_name || "Shashank",
+        orderDate: master.document_date || "2025-08-26",
+        product: `${master.module_type} (${products[0]?.code || "N/A"})`,
+        quantity: Number(master.lineItems?.[0]?.quantity) || 18878,
+        totalValue: Number(master.total_price) || 97609920,
+        crdd: master.requested_delivery_date || ""
+      },
+      delivery: {
+        incoterm: sub.incotermsClassification || "",
+        shipFrom: sub.shipFrom || master.ship_from || "Kolkata",
+        shipTo: sub.shipTo || master.ship_to || "East India",
+      },
+      payment: {
+        term: sub.paymentTerm || master.payment_term_cost || "Z002",
+        billedTo: sub.billTo || master.opportunity?.account?.bill_to_name || "Darshan",
+        type: "LC",
+        lcNumber: "0997877657",
+        validity: "09/12/2025",
+        totalAmount: totalValue,
+        received: 0,
+      },
     };
-  });
-
-  const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
-
-  return {
-    subOrder: {
-      id: sub.soNumber || "N/A",
-      customer: master.opportunity?.account?.account_name || "Shashank",
-      orderDate: sub.orderDate,
-      totalValue: totalValue,
-      products: products,
-      requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
-    },
-    masterOrder: {
-      id: master.quote_Id || "2345619",
-      customer: master.opportunity?.account?.account_name || "Shashank",
-      orderDate: master.document_date || "2025-08-26",
-      product: `${master.module_type} (${products[0]?.code || "N/A"})`,
-      quantity: Number(master.lineItems?.[0]?.quantity) || 18878,
-      totalValue: Number(master.total_price) || 97609920,
-      crdd: master.requested_delivery_date || ""
-    },
-    delivery: {
-      incoterm: sub.incotermsClassification || "",
-      shipFrom: sub.shipFrom || master.ship_from || "Kolkata",
-      shipTo: sub.shipTo || master.ship_to || "East India",
-    },
-    payment: {
-      term: sub.paymentTerm || master.payment_term_cost || "Z002",
-      billedTo: sub.billTo || master.opportunity?.account?.bill_to_name || "Darshan",
-      type: "LC",
-      lcNumber: "0997877657",
-      validity: "09/12/2025",
-      totalAmount: totalValue,
-      received: 0,
-    },
-  };
-}
+  }
 
 
   // NEW: Function to update latest approved values map
@@ -1710,8 +1710,8 @@ export default function SubOrderFullDetails() {
         return !processedLineItems.has(p.lineItemKey) && !isPriceChange && hasQuantityChange;
       })
       .map(p => ({
-        materialCode:selectedOrder.lineItems[0].material_code,
-        materialDescription:selectedOrder.lineItems[0].material_description,
+        materialCode: selectedOrder.lineItems[0].material_code,
+        materialDescription: selectedOrder.lineItems[0].material_description,
         wattPeak: selectedOrder.lineItems[0].wattPeak,
         oldQuantity: p.latestQuantity,
         newQuantity: p.quantity,
@@ -1753,7 +1753,7 @@ export default function SubOrderFullDetails() {
           changeType: "COMBINED",
           masterOrderQuantity: subOrderData.masterOrder.quantity,
           masterOrderTotalvalue: subOrderData.masterOrder.totalValue,
-           expectedDeliveryDate:subOrderData?.subOrder?.requestedDeliveryDate|| '',
+          expectedDeliveryDate: subOrderData?.subOrder?.requestedDeliveryDate || '',
         },
       };
 
@@ -1828,6 +1828,7 @@ export default function SubOrderFullDetails() {
           soNumber: subOrderData.subOrder.id,
           customer: subOrderData.subOrder.customer,
           orderDate: subOrderData.subOrder.orderDate,
+          masterCrdd:subOrderData.masterOrder.crdd,
           totalValue: totalAmount,
           opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
           salesPerson: selectedOrder.salesPerson || "N/A",
@@ -1839,7 +1840,7 @@ export default function SubOrderFullDetails() {
           changeType: "COMBINED_PRICE_CHANGE",
           totalOldValue: allPriceChanges.reduce((sum, p) => sum + p.oldTotal, 0),
           totalNewValue: allPriceChanges.reduce((sum, p) => sum + p.newTotal, 0),
-           expectedDeliveryDate:subOrderData?.subOrder?.requestedDeliveryDate|| '',
+          expectedDeliveryDate: subOrderData?.subOrder?.requestedDeliveryDate || '',
         },
       };
 
@@ -2305,212 +2306,212 @@ export default function SubOrderFullDetails() {
     };
   }, [materialDropdownOpen]);
 
-const handleExceptionApporval = async () => {
-  if (hasAnyPendingApprovals()) {
-    toast.error("Cannot send exception approval while existing approvals are pending");
-    return;
-  }
+  const handleExceptionApporval = async () => {
+    if (hasAnyPendingApprovals()) {
+      toast.error("Cannot send exception approval while existing approvals are pending");
+      return;
+    }
 
-  if (!orderSplitId || !user?.id || !subOrderData) {
-    toast.error("Missing order or user information");
-    return;
-  }
+    if (!orderSplitId || !user?.id || !subOrderData) {
+      toast.error("Missing order or user information");
+      return;
+    }
 
-  setIsSendingException(true);
+    setIsSendingException(true);
 
-  try {
-    // Get current display state of ALL products (main + approval sections)
-    const allDisplayProducts = [];
+    try {
+      // Get current display state of ALL products (main + approval sections)
+      const allDisplayProducts = [];
 
-    // Add main section products
-    if (editData?.subOrder.products) {
-      editData.subOrder.products
-        .filter(p => !p.isRemoved)
-        .forEach(product => {
-          const displayValues = getProductDisplayValues(product);
+      // Add main section products
+      if (editData?.subOrder.products) {
+        editData.subOrder.products
+          .filter(p => !p.isRemoved)
+          .forEach(product => {
+            const displayValues = getProductDisplayValues(product);
+            allDisplayProducts.push({
+              source: 'main_section',
+              materialCode: product.code,
+              materialDescription: product.name,
+              wattPeak: product.wattPeak,
+              displayQuantity: displayValues.quantity,
+              displayPricePerWp: displayValues.pricePerWp,
+              displayTotalValue: displayValues.totalValue,
+              salesOrderItem: product.salesOrderItem || "000010",
+              hasLatestApproved: displayValues.hasLatestApproved,
+              approvalInfo: displayValues.approvalInfo
+            });
+          });
+      }
+
+      // Add approval section products
+      approvalGroups.forEach((group, groupIndex) => {
+        group.products.forEach((product, productIndex) => {
+          const key = `${groupIndex}-${productIndex}`;
+          const editedQuantity = editedApprovalQuantities[key];
+          const editedPrice = editedApprovalPrices[key];
+
           allDisplayProducts.push({
-            source: 'main_section',
-            materialCode: product.code,
-            materialDescription: product.name,
+            source: 'approval_section',
+            materialCode: product.materialCode,
+            materialDescription: product.materialDescription,
             wattPeak: product.wattPeak,
-            displayQuantity: displayValues.quantity,
-            displayPricePerWp: displayValues.pricePerWp,
-            displayTotalValue: displayValues.totalValue,
+            displayQuantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
+            displayPricePerWp: editedPrice !== undefined ? editedPrice : product.pricePerWp,
+            displayTotalValue: product.total,
             salesOrderItem: product.salesOrderItem || "000010",
-            hasLatestApproved: displayValues.hasLatestApproved,
-            approvalInfo: displayValues.approvalInfo
+            approvalGroupIndex: groupIndex,
+            approvalProductIndex: productIndex,
+            approvalType: group.approvals[0]?.type,
+            approvalStatus: group.approvals[0]?.status,
+            hasEdits: editedQuantity !== undefined || editedPrice !== undefined
           });
         });
-    }
-
-    // Add approval section products
-    approvalGroups.forEach((group, groupIndex) => {
-      group.products.forEach((product, productIndex) => {
-        const key = `${groupIndex}-${productIndex}`;
-        const editedQuantity = editedApprovalQuantities[key];
-        const editedPrice = editedApprovalPrices[key];
-        
-        allDisplayProducts.push({
-          source: 'approval_section',
-          materialCode: product.materialCode,
-          materialDescription: product.materialDescription,
-          wattPeak: product.wattPeak,
-          displayQuantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
-          displayPricePerWp: editedPrice !== undefined ? editedPrice : product.pricePerWp,
-          displayTotalValue: product.total,
-          salesOrderItem: product.salesOrderItem || "000010",
-          approvalGroupIndex: groupIndex,
-          approvalProductIndex: productIndex,
-          approvalType: group.approvals[0]?.type,
-          approvalStatus: group.approvals[0]?.status,
-          hasEdits: editedQuantity !== undefined || editedPrice !== undefined
-        });
       });
+
+      // NEW: Filter to only include the latest updated salesOrderItem payloads
+      const filteredProducts = filterLatestSalesOrderItems(allDisplayProducts);
+
+      const exceptionPayload = {
+        orderSplitId,
+        requestType: "EXCEPTION",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: subOrderData.subOrder.customer,
+        orderAmount: subOrderData.subOrder.totalValue.toString(),
+        orderId: subOrderData.subOrder.id,
+        details: {
+          ...subOrderData,
+          // Replace products with filtered comprehensive data
+          products: filteredProducts,
+          // Include summary information
+          summary: {
+            totalProducts: filteredProducts.length,
+            mainSectionProducts: filteredProducts.filter(p => p.source === 'main_section').length,
+            approvalSectionProducts: filteredProducts.filter(p => p.source === 'approval_section').length,
+            totalQuantity: calculateTotalQuantityWithApprovals(),
+            hasEdits: filteredProducts.some(p => p.hasEdits) ||
+              editedApprovalPrices.length > 0 ||
+              editedApprovalQuantities.length > 0
+          }
+        }
+      };
+
+      console.log("Sending filtered exception approval:", exceptionPayload);
+      await sendApprovalRequest(exceptionPayload);
+
+      await addActivityComment(
+        "Exception Sent",
+        `Filtered exception approval sent for ${subOrderData.subOrder.id} - ${filteredProducts.length} filtered products`
+      );
+
+      toast.success(`Exception approval sent`);
+      await fetchApprovals();
+
+    } catch (error: any) {
+      console.error("Error sending exception approval:", error);
+      toast.error(error.response?.data?.message || error.message || "Failed to send exception approval");
+    } finally {
+      setIsSendingException(false);
+    }
+  };
+
+  // NEW: Function to filter only the latest updated salesOrderItem payloads
+  const filterLatestSalesOrderItems = (products: any[]) => {
+    // Group products by salesOrderItem
+    const groupedBySalesOrderItem = products.reduce((acc, product) => {
+      const salesOrderItem = product.salesOrderItem || "000010";
+      if (!acc[salesOrderItem]) {
+        acc[salesOrderItem] = [];
+      }
+      acc[salesOrderItem].push(product);
+      return acc;
+    }, {});
+
+    // For each salesOrderItem group, find the product with the latest update
+    const filteredProducts = [];
+
+    Object.keys(groupedBySalesOrderItem).forEach(salesOrderItem => {
+      const productsInGroup = groupedBySalesOrderItem[salesOrderItem];
+
+      if (productsInGroup.length === 1) {
+        // Only one product for this salesOrderItem, include it
+        filteredProducts.push(productsInGroup[0]);
+      } else {
+        // Multiple products for same salesOrderItem, find the latest one
+        // Priority: products with edits > products with latest approved > others
+
+        const productsWithEdits = productsInGroup.filter(p => p.hasEdits);
+        if (productsWithEdits.length > 0) {
+          // Include products that have edits
+          filteredProducts.push(...productsWithEdits);
+        } else {
+          // Find products with latest approval info
+          const productsWithApprovalInfo = productsInGroup.filter(p => p.approvalInfo);
+
+          if (productsWithApprovalInfo.length > 0) {
+            // Sort by approval date descending and take the latest
+            const sortedByApprovalDate = productsWithApprovalInfo.sort((a, b) =>
+              new Date(b.approvalInfo.approvalDate).getTime() - new Date(a.approvalInfo.approvalDate).getTime()
+            );
+            filteredProducts.push(sortedByApprovalDate[0]);
+          } else {
+            // No approval info, just take the first one (or implement other logic)
+            filteredProducts.push(productsInGroup[0]);
+          }
+        }
+      }
     });
 
-    // NEW: Filter to only include the latest updated salesOrderItem payloads
-    const filteredProducts = filterLatestSalesOrderItems(allDisplayProducts);
+    console.log("Filtered products for exception approval:", filteredProducts);
+    return filteredProducts;
+  };
 
-    const exceptionPayload = {
-      orderSplitId,
-      requestType: "EXCEPTION",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(),
-      orderId: subOrderData.subOrder.id,
-      details: {
-        ...subOrderData,
-        // Replace products with filtered comprehensive data
-        products: filteredProducts,
-        // Include summary information
-        summary: {
-          totalProducts: filteredProducts.length,
-          mainSectionProducts: filteredProducts.filter(p => p.source === 'main_section').length,
-          approvalSectionProducts: filteredProducts.filter(p => p.source === 'approval_section').length,
-          totalQuantity: calculateTotalQuantityWithApprovals(),
-          hasEdits: filteredProducts.some(p => p.hasEdits) || 
-                   editedApprovalPrices.length > 0 || 
-                   editedApprovalQuantities.length > 0
-        }
-      }
-    };
+  // ALTERNATIVE: More sophisticated filtering based on your specific business rules
+  const filterLatestSalesOrderItemsAdvanced = (products: any[]) => {
+    // Group by salesOrderItem and materialCode combination
+    const productMap = new Map();
 
-    console.log("Sending filtered exception approval:", exceptionPayload);
-    await sendApprovalRequest(exceptionPayload);
+    products.forEach(product => {
+      const key = `${product.salesOrderItem}-${product.materialCode}`;
+      const existingProduct = productMap.get(key);
 
-    await addActivityComment(
-      "Exception Sent",
-      `Filtered exception approval sent for ${subOrderData.subOrder.id} - ${filteredProducts.length} filtered products`
-    );
-
-    toast.success(`Exception approval sent`);
-    await fetchApprovals();
-    
-  } catch (error: any) {
-    console.error("Error sending exception approval:", error);
-    toast.error(error.response?.data?.message || error.message || "Failed to send exception approval");
-  } finally {
-    setIsSendingException(false);
-  }
-};
-
-// NEW: Function to filter only the latest updated salesOrderItem payloads
-const filterLatestSalesOrderItems = (products: any[]) => {
-  // Group products by salesOrderItem
-  const groupedBySalesOrderItem = products.reduce((acc, product) => {
-    const salesOrderItem = product.salesOrderItem || "000010";
-    if (!acc[salesOrderItem]) {
-      acc[salesOrderItem] = [];
-    }
-    acc[salesOrderItem].push(product);
-    return acc;
-  }, {});
-
-  // For each salesOrderItem group, find the product with the latest update
-  const filteredProducts = [];
-  
-  Object.keys(groupedBySalesOrderItem).forEach(salesOrderItem => {
-    const productsInGroup = groupedBySalesOrderItem[salesOrderItem];
-    
-    if (productsInGroup.length === 1) {
-      // Only one product for this salesOrderItem, include it
-      filteredProducts.push(productsInGroup[0]);
-    } else {
-      // Multiple products for same salesOrderItem, find the latest one
-      // Priority: products with edits > products with latest approved > others
-      
-      const productsWithEdits = productsInGroup.filter(p => p.hasEdits);
-      if (productsWithEdits.length > 0) {
-        // Include products that have edits
-        filteredProducts.push(...productsWithEdits);
+      if (!existingProduct) {
+        // First time seeing this combination
+        productMap.set(key, product);
       } else {
-        // Find products with latest approval info
-        const productsWithApprovalInfo = productsInGroup.filter(p => p.approvalInfo);
-        
-        if (productsWithApprovalInfo.length > 0) {
-          // Sort by approval date descending and take the latest
-          const sortedByApprovalDate = productsWithApprovalInfo.sort((a, b) => 
-            new Date(b.approvalInfo.approvalDate).getTime() - new Date(a.approvalInfo.approvalDate).getTime()
-          );
-          filteredProducts.push(sortedByApprovalDate[0]);
-        } else {
-          // No approval info, just take the first one (or implement other logic)
-          filteredProducts.push(productsInGroup[0]);
-        }
-      }
-    }
-  });
+        // Decide which one to keep based on your business rules
+        // Priority rules:
+        // 1. Products with edits
+        // 2. Products from main section
+        // 3. Products with latest approval
+        // 4. Higher quantity (or other criteria)
 
-  console.log("Filtered products for exception approval:", filteredProducts);
-  return filteredProducts;
-};
+        const currentHasEdits = product.hasEdits;
+        const existingHasEdits = existingProduct.hasEdits;
 
-// ALTERNATIVE: More sophisticated filtering based on your specific business rules
-const filterLatestSalesOrderItemsAdvanced = (products: any[]) => {
-  // Group by salesOrderItem and materialCode combination
-  const productMap = new Map();
-  
-  products.forEach(product => {
-    const key = `${product.salesOrderItem}-${product.materialCode}`;
-    const existingProduct = productMap.get(key);
-    
-    if (!existingProduct) {
-      // First time seeing this combination
-      productMap.set(key, product);
-    } else {
-      // Decide which one to keep based on your business rules
-      // Priority rules:
-      // 1. Products with edits
-      // 2. Products from main section
-      // 3. Products with latest approval
-      // 4. Higher quantity (or other criteria)
-      
-      const currentHasEdits = product.hasEdits;
-      const existingHasEdits = existingProduct.hasEdits;
-      
-      if (currentHasEdits && !existingHasEdits) {
-        productMap.set(key, product);
-      } else if (!currentHasEdits && existingHasEdits) {
-        // Keep existing one with edits
-      } else if (product.source === 'main_section' && existingProduct.source === 'approval_section') {
-        productMap.set(key, product);
-      } else if (product.approvalInfo && existingProduct.approvalInfo) {
-        // Both have approval info, take the latest
-        const currentDate = new Date(product.approvalInfo.approvalDate);
-        const existingDate = new Date(existingProduct.approvalInfo.approvalDate);
-        if (currentDate > existingDate) {
+        if (currentHasEdits && !existingHasEdits) {
+          productMap.set(key, product);
+        } else if (!currentHasEdits && existingHasEdits) {
+          // Keep existing one with edits
+        } else if (product.source === 'main_section' && existingProduct.source === 'approval_section') {
+          productMap.set(key, product);
+        } else if (product.approvalInfo && existingProduct.approvalInfo) {
+          // Both have approval info, take the latest
+          const currentDate = new Date(product.approvalInfo.approvalDate);
+          const existingDate = new Date(existingProduct.approvalInfo.approvalDate);
+          if (currentDate > existingDate) {
+            productMap.set(key, product);
+          }
+        } else if (product.approvalInfo && !existingProduct.approvalInfo) {
           productMap.set(key, product);
         }
-      } else if (product.approvalInfo && !existingProduct.approvalInfo) {
-        productMap.set(key, product);
+        // Add more business rules as needed
       }
-      // Add more business rules as needed
-    }
-  });
-  
-  return Array.from(productMap.values());
-};
+    });
+
+    return Array.from(productMap.values());
+  };
   const handleEditPriceAll = () => {
     setIsPriceEditingMode(true);
     setIsPriceEditMode(true);
