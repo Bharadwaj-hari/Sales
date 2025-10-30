@@ -507,6 +507,7 @@ export default function SubOrderFullDetails() {
       }
 
       const soldToPartyId = subOrderData.delivery.shipTo;
+      console.log('sales subOrderData',subOrderData)
       setLoadingLedger(true);
       try {
         const data = await approvalService.getLedgerBalance(soldToPartyId);
@@ -1828,7 +1829,7 @@ export default function SubOrderFullDetails() {
           soNumber: subOrderData.subOrder.id,
           customer: subOrderData.subOrder.customer,
           orderDate: subOrderData.subOrder.orderDate,
-          masterCrdd:subOrderData.masterOrder.crdd,
+          masterCrdd: subOrderData.masterOrder.crdd,
           totalValue: totalAmount,
           opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
           salesPerson: selectedOrder.salesPerson || "N/A",
@@ -2032,9 +2033,6 @@ export default function SubOrderFullDetails() {
       setIsSendingApprovals(false);
     }
   };
-
-
-
 
   // Add these functions near your other handler functions:
 
@@ -2371,6 +2369,7 @@ export default function SubOrderFullDetails() {
 
       // NEW: Filter to only include the latest updated salesOrderItem payloads
       const filteredProducts = filterLatestSalesOrderItems(allDisplayProducts);
+      console.log('suborder total value', totalAmount.toString());
 
       const exceptionPayload = {
         orderSplitId,
@@ -2378,12 +2377,13 @@ export default function SubOrderFullDetails() {
         requestedBy: user.id,
         status: "Pending",
         customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
+        orderAmount: totalAmount.toString(),
         orderId: subOrderData.subOrder.id,
         details: {
           ...subOrderData,
           // Replace products with filtered comprehensive data
           products: filteredProducts,
+          subOrderTotalValue: totalAmount,
           // Include summary information
           summary: {
             totalProducts: filteredProducts.length,
@@ -2402,7 +2402,7 @@ export default function SubOrderFullDetails() {
 
       await addActivityComment(
         "Exception Sent",
-        `Filtered exception approval sent for ${subOrderData.subOrder.id} - ${filteredProducts.length} filtered products`
+        `EXCEPTION APPROVAL sent for ${subOrderData.subOrder.id}`
       );
 
       toast.success(`Exception approval sent`);
@@ -4264,7 +4264,10 @@ export default function SubOrderFullDetails() {
                   placeholder="Enter ship to location"
                 />
               ) : (
-                <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
+              <div>
+                  <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
+                 <div>{currentSubOrder.accountInfo.shipToFullAddress}</div>
+              </div>
               )}
               {deliveryValidationErrors.shipTo && (
                 <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
@@ -4286,6 +4289,7 @@ export default function SubOrderFullDetails() {
           <div>
             <div className="text-[#3D404A] font-normal">Billed To</div>
             <div>{subOrderData.payment.billedTo}</div>
+             <div>{currentSubOrder.accountInfo.shipToFullAddress}</div>
           </div>
 
           <div className="py-1">
