@@ -65,7 +65,7 @@ interface OrderSplitModalProps {
     }>;
     paymentTerms: Array<{ value: string; label: string }>;
     onSuborderCreated?: (suborderId: string, splitOrderId: string) => void;
-     salesPerson:string;
+    salesPerson: string;
 
   };
 }
@@ -95,7 +95,7 @@ interface AdditionalDetails {
 }
 
 
-const PlantCode=[
+const PlantCode = [
   {
     "Plant": "1001",
     "Name": "Falta Manufacturing Unit"
@@ -151,7 +151,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remainingMaterials, setRemainingMaterials] = useState(originalMaterials);
-    const { addActivity } = useActivityStore();
+  const { addActivity } = useActivityStore();
 
   // Payment term search state
   const [paymentTermSearch, setPaymentTermSearch] = useState('');
@@ -168,12 +168,12 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     completeDeliveryIsDefined: false,
     incotermsClassification: 'EXW',
     priceListType: '01',
-   salesGroup: accountInfo?.salesGroups?.[0]?.value || '', // Add optional chaining
-  salesOffice: accountInfo?.salesOffices?.[0]?.value || '',
+    salesGroup: accountInfo?.salesGroups?.[0]?.value || '', // Add optional chaining
+    salesOffice: accountInfo?.salesOffices?.[0]?.value || '',
     sdDocumentReason: 'A01'
   });
 
-  console.log('accountInfo',accountInfo);
+  console.log('accountInfo', accountInfo);
   // Refs for dropdowns
   const paymentTermsRef = useRef<HTMLDivElement>(null);
 
@@ -212,8 +212,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   }, [originalMaterials]);
 
   useEffect(() => {
-  console.log('Available payment terms:', accountInfo?.paymentTerms);
-}, [accountInfo?.paymentTerms]);
+    console.log('Available payment terms:', accountInfo?.paymentTerms);
+  }, [accountInfo?.paymentTerms]);
 
 
   // Close dropdowns when clicking outside
@@ -237,7 +237,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       try {
         const response = await getPaymentTerms(searchTerm);
         const terms = response.data.data || [];
-              console.log('Fetched payment terms:', response);
+        console.log('Fetched payment terms:', response);
 
         setPaymentTerms(terms);
         setFilteredPaymentTerms(terms);
@@ -296,7 +296,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
       const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
       const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
-      newMaterials[index].totalValue = quantity * pricePerWp *Number(newMaterials[index].materialCode.slice(-4,-1)) ;
+      newMaterials[index].totalValue = quantity * pricePerWp * Number(newMaterials[index].materialCode.slice(-4, -1));
     }
 
     setMaterialItems(newMaterials);
@@ -345,26 +345,26 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       const shipToParty = accountInfo.shipToParties.find(p => p.value === formData.shipTo);
       const requestData = {
         ...formData,
-         orderDate,
+        orderDate,
         materials: materialItems,
         additionalDetails: additionalDetails,
         accountInfo: {
-    ...accountInfo,
-    shipToFullAddress: shipToParty?.fullAddress || ''
-  }
-    };
+          ...accountInfo,
+          shipToFullAddress: shipToParty?.fullAddress || ''
+        }
+      };
 
       const newSplitOrder = await splitOrder(requestData);
 
-        if (onSuborderCreated && newSplitOrder.data.soNumber) {
-          console.log('newSplitOrder.data.soNumber',newSplitOrder.data.soNumber);
-      onSuborderCreated(newSplitOrder.data.soNumber,newSplitOrder.data.id);
-    }
-  
-      
+      if (onSuborderCreated && newSplitOrder.data.soNumber) {
+        console.log('newSplitOrder.data.soNumber', newSplitOrder.data.soNumber);
+        onSuborderCreated(newSplitOrder.data.soNumber, newSplitOrder.data.id);
+      }
+
+
       if (onSuccess) onSuccess();
       onClose();
-      
+
       navigate(`/details/${newSplitOrder.data.id}`, {
         state: { splitId: newSplitOrder.data.id },
       });
@@ -400,7 +400,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </button>
         </div>
 
-       
+
 
         {/* Form Content */}
         <form onSubmit={handleSubmit} className="p-6">
@@ -431,11 +431,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-               {PlantCode?.map((plant) => (
-                 <option key={plant.Plant} value={plant.Plant}>
-                   {plant.Name} ({plant.Plant})
-                 </option>
-               ))}
+                {PlantCode?.map((plant) => (
+                  <option key={plant.Plant} value={plant.Plant}>
+                    {plant.Name} ({plant.Plant})
+                  </option>
+                ))}
               </select>
             </div>
             <div>
@@ -453,7 +453,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 <option value="">- Select -</option>
                 {accountInfo?.shipToParties?.map((party) => (
                   <option key={party.value} value={party.value}>
-                   {party.label} - {party.fullAddress}
+                    {party.label} - {party.fullAddress}
                   </option>
                 ))}
               </select>
@@ -476,12 +476,14 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 <option value="">- Select -</option>
                 {accountInfo?.billToParties?.map((party) => (
                   <option key={party.value} value={party.value}>
-                     {party.label} - {party.fullAddress}
+                    {party.label} - {party.fullAddress}
                   </option>
                 ))}
               </select>
             </div>
-            <div className="relative" ref={paymentTermsRef}>
+
+
+            {/* <div className="relative" ref={paymentTermsRef}>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Payment Term
               </label>
@@ -531,12 +533,62 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   className="w-full p-2 border border-gray-300 rounded-md"
 /> 
 
+                </div>*/}
+
+            <div className="relative" ref={paymentTermsRef}>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Payment Term
+              </label>
+
+              {/* Search input */}
+              <input
+                type="text"
+                placeholder="Search payment terms..."
+                value={paymentTermSearch}
+                onChange={(e) => {
+                  setPaymentTermSearch(e.target.value);
+                  setShowPaymentTermsDropdown(true);
+                }}
+                onFocus={() => setShowPaymentTermsDropdown(true)}
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+
+              {/* Dropdown results */}
+              {showPaymentTermsDropdown && (
+                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                  {isLoadingPaymentTerms ? (
+                    <div className="p-2 text-center text-gray-500">Loading...</div>
+                  ) : filteredPaymentTerms.length === 0 ? (
+                    <div className="p-2 text-center text-gray-500">
+                      {paymentTermSearch
+                        ? "No payment terms found"
+                        : "Start typing to search payment terms"}
+                    </div>
+                  ) : (
+                    filteredPaymentTerms.map((term, index) => (
+                      <div
+                        key={index}
+                        className="p-2 cursor-pointer hover:bg-gray-100"
+                        onClick={() => {
+                          handlePaymentTermSelect(term);
+                        }}
+                      >
+                        <div className="font-medium">{term.Payment_Terms}</div>
+                        <div className="text-sm text-gray-600">
+                          {term.Payment_Terms_Explanation}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
-              
+              )}
+            </div>
+
+
 
           </div>
 
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Requested Delivery Date
@@ -569,15 +621,15 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </div>
 
 
-    
+
 
           {/* Additional Details Form */}
           {showAdditionalDetails && (
             <div className="mb-6 border rounded-md p-4 bg-gray-50">
               <h4 className="text-lg font-semibold text-gray-800 mb-4">Additional Order Details</h4>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/*  <div>
+                {/*  <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Requested Delivery Date
                   </label>
@@ -607,7 +659,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     ))}
                   </select>
                 </div> */}
-{/*
+                {/*
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Incoterms Classification
@@ -700,7 +752,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
             </div>
           )}
 
-                {/* Additional Details Toggle */}
+          {/* Additional Details Toggle */}
           <div className="mb-6">
             <button
               type="button"
@@ -740,7 +792,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
                 <div className="col-span-3">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Quantity 
+                    Quantity
                   </label>
                   <input
                     type="number"
@@ -762,19 +814,19 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Price/Wp
                   </label>
-                <input
-  type="text"
-  value={
-    item.pricePerWp % 1 === 0
-      ? String(parseInt(item.pricePerWp.toString()))
-      : String(item.pricePerWp)
-  }
-  onChange={(e) => handleMaterialChange(index, 'pricePerWp', e.target.value ? Number(e.target.value) : 0)}
-  placeholder="Enter price"
-  className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-  required
-  disabled={isLoading}
-/>
+                  <input
+                    type="text"
+                    value={
+                      item.pricePerWp % 1 === 0
+                        ? String(parseInt(item.pricePerWp.toString()))
+                        : String(item.pricePerWp)
+                    }
+                    onChange={(e) => handleMaterialChange(index, 'pricePerWp', e.target.value ? Number(e.target.value) : 0)}
+                    placeholder="Enter price"
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                    disabled={isLoading}
+                  />
 
                 </div>
 
