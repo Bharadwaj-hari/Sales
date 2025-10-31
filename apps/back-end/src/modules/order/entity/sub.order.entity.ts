@@ -3,6 +3,7 @@ import { Quote } from './quote.entity';
 import { Approval } from './approval.entity';
 import { PaymentDetails } from './paymentDetails.entity';
 import { Document } from './document.entity';
+import {DispatchOrder} from '../entity/dispatch-order.entity';
 
 
 @Entity()
@@ -79,6 +80,9 @@ requestedDeliveryDate?: string;
 
    @OneToMany(() => Approval, approval => approval.salesOrder)
   approvals: Approval[];
+
+  @OneToMany(() => DispatchOrder, (doEntity) => doEntity.orderSplit, { cascade: true })
+dispatchOrders: DispatchOrder[];
 
 
 

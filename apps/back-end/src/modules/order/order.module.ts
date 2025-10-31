@@ -18,6 +18,7 @@ import { ProformaInvoice } from '../order/entity/performa-invoice.entity';
 import { ProformaInvoiceService } from '../order/services/performa-invoice.service';
 import { ProformaInvoiceController } from '../order/controllers/performa-invoice.controller';
 import { FileUploadModule } from 'src/util/file-upload/file-upload.module';
+import { DispatchOrder } from '../order/entity/dispatch-order.entity';
 
 
 
@@ -31,7 +32,8 @@ import { FileUploadModule } from 'src/util/file-upload/file-upload.module';
     OrderSplit,
     Approval,
     PaymentDetails,
-    ProformaInvoice
+    ProformaInvoice,
+     DispatchOrder
   ]),
    EmailConfigModule,
    MailModule,

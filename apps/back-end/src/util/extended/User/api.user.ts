@@ -6,13 +6,13 @@ let data={"data":[{"Account_group":"ZSPT","Address":"0000049043","Annual_sales":
 
 export async function getCustomerData(soldToParty: string) {
 
-  // const url = API_ROUTES.GET_USER_INFO.GET+`?Soldtoparty=${encodeURIComponent(soldToParty)}`;
+   const url = API_ROUTES.GET_USER_INFO.GET+`?Soldtoparty=${encodeURIComponent(soldToParty)}`;
  
   try {
-    //const response = await axios.get(url);
-    //console.log(response)
+    const response = await axios.get(url);
+    console.log(response)
     let tr= transformCustomerDataEnhanced(data.data);
-    return tr;
+    return response.data;
   } catch (error) {
     console.error("Error fetching Customer data:", error.message);
     throw error;
