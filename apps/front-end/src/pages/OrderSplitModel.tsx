@@ -236,7 +236,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       setIsLoadingPaymentTerms(true);
       try {
         const response = await getPaymentTerms(searchTerm);
-        const terms = response.data.data || [];
+        const terms = response.data?.data?.length ? response.data.data : response.data;
         console.log('Fetched payment response:', response);
          console.log('Fetched payment terms:', terms);
           console.log('Fetched payment response.data:', response.data);
