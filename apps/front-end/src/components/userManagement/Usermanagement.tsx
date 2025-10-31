@@ -52,15 +52,19 @@ const UserManagement: React.FC<UserManagementProps> = ({
   const [editedData, setEditedData] = useState<{ email: string; role: string; active?: boolean }>({ email: "", role: "", active: undefined });
   const [editErrors, setEditErrors] = useState<{email?: string}>({});
 
-  useEffect(() => {
-  // Sort users so latest updated/created are first
-  const sorted = [...users].sort((a, b) => {
-    const aTime = new Date(a.updatedAt || a.createdAt).getTime();
-    const bTime = new Date(b.updatedAt || b.createdAt).getTime();
-    return bTime - aTime; // latest first
-  });
-  setLocalUsers(sorted);
-}, [users]);
+  // Replace your current useEffect with this:
+useEffect(() => {
+  // Only update localUsers when users prop changes, not during editing
+  if (!editingUserId) {
+    const sorted = [...users].sort((a, b) => {
+      // Use modifiedAt first, fallback to createdAt
+      const aTime = new Date(a.modifiedAt || a.createdAt).getTime();
+      const bTime = new Date(b.modifiedAt || b.createdAt).getTime();
+      return bTime - aTime; // latest first
+    });
+    setLocalUsers(sorted);
+  }
+}, [users, editingUserId]); // Add editingUserId as dependency
 
 
   /** Email validation helper */
