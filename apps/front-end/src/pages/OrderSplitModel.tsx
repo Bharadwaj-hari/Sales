@@ -440,8 +440,8 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 ))}
               </select>
             </div>
-
-           <div>
+            
+          <div>
   <label className="block text-sm font-semibold text-gray-700 mb-1">
     Ship To
   </label>
@@ -449,26 +449,27 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     name="shipTo"
     value={formData.shipTo}
     onChange={handleChange}
-    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-normal break-words leading-snug"
+    className="w-full max-w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm leading-snug"
     required
     disabled={isLoading}
-    style={{ whiteSpace: 'normal', lineHeight: '1.2rem' }}
   >
     <option value="">- Select -</option>
     {accountInfo?.shipToParties?.map((party) => (
       <option
         key={party.value}
         value={party.value}
-        className="whitespace-normal break-words"
+        className="whitespace-normal break-words text-sm leading-tight"
       >
-        {party.label} - {party.fullAddress}
+        {party.label} — {party.fullAddress}
       </option>
     ))}
   </select>
 </div>
           </div>
 
-         <div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+
+       <div>
   <label className="block text-sm font-semibold text-gray-700 mb-1">
     Bill To
   </label>
@@ -476,23 +477,118 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     name="billTo"
     value={formData.billTo}
     onChange={handleChange}
-    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-normal break-words leading-snug"
+    className="w-full max-w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm leading-snug"
     required
     disabled={isLoading}
-    style={{ whiteSpace: 'normal', lineHeight: '1.2rem' }}
   >
     <option value="">- Select -</option>
     {accountInfo?.billToParties?.map((party) => (
       <option
         key={party.value}
         value={party.value}
-        className="whitespace-normal break-words"
+        className="whitespace-normal break-words text-sm leading-tight"
       >
-        {party.label} - {party.fullAddress}
+        {party.label} — {party.fullAddress}
       </option>
     ))}
   </select>
 </div>
+
+
+            {/* <div className="relative" ref={paymentTermsRef}>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Payment Term
+              </label>
+              <select
+                name="paymentTerm"
+                value={formData.paymentTerm}
+                onChange={handleChange}
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                required
+                disabled={isLoading}
+              >
+                <option value="">- Select -</option>
+                {accountInfo?.paymentTerms?.map((term) => (
+                  <option key={term.value} value={term.value}>
+                    {term.label}
+                  </option>
+                ))}
+              </select>
+
+                {showPaymentTermsDropdown && (
+            <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+              {isLoadingPaymentTerms ? (
+                <div className="p-2 text-center text-gray-500">Loading...</div>
+              ) : filteredPaymentTerms.length === 0 ? (
+                <div className="p-2 text-center text-gray-500">
+                  {paymentTermSearch ? 'No payment terms found' : 'Start typing to search payment terms'}
+                </div>
+              ) : (
+                filteredPaymentTerms.map((term, index) => (
+                  <div
+                    key={index}
+                    className="p-2 cursor-pointer hover:bg-gray-100"
+                    onClick={() => handlePaymentTermSelect(term)}
+                  >
+                    <div className="font-medium">{term.Payment_Terms}</div>
+                    <div className="text-sm text-gray-600">{term.Payment_Terms_Explanation}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+              <input
+  type="text"
+  placeholder="Search payment terms..."
+  value={paymentTermSearch}
+  onChange={(e) => setPaymentTermSearch(e.target.value)}
+  className="w-full p-2 border border-gray-300 rounded-md"
+/> 
+
+                </div>*/}
+
+       <div className="relative" ref={paymentTermsRef}>
+  <label className="block text-sm font-semibold text-gray-700 mb-1">
+    Payment Term
+  </label>
+
+  <input
+    type="text"
+    placeholder="Search payment terms..."
+    value={paymentTermSearch}
+    onChange={(e) => {
+      setPaymentTermSearch(e.target.value);
+      setShowPaymentTermsDropdown(true);
+    }}
+    onFocus={() => setShowPaymentTermsDropdown(true)}
+    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+  />
+
+  {showPaymentTermsDropdown && (
+    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+      {isLoadingPaymentTerms ? (
+        <div className="p-2 text-center text-gray-500">Loading...</div>
+      ) : filteredPaymentTerms?.length > 0 ? (
+        filteredPaymentTerms?.map((term, index) => (
+          <div
+            key={index}
+            className="p-2 cursor-pointer hover:bg-gray-100"
+            onClick={() => handlePaymentTermSelect(term)}
+          >
+            <div className="font-medium">{term.Payment_Terms}</div>
+            <div className="text-sm text-gray-600">{term.Payment_Terms_Explanation}</div>
+          </div>
+        ))
+      ) : (
+        <div className="p-2 text-center text-gray-500">Start typing to search payment terms</div>
+      )}
+    </div>
+  )}
+</div>
+
+
+
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div>
