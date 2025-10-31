@@ -567,8 +567,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
             <div className="text-sm text-gray-600">{term.Payment_Terms_Explanation}</div>
           </div>
         ))
-      ) : paymentTermSearch ? (
-        <div className="p-2 text-center text-gray-500">No payment terms found</div>
       ) : (
         <div className="p-2 text-center text-gray-500">Start typing to search payment terms</div>
       )}
