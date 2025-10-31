@@ -451,7 +451,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                {accountInfo?.shipToParties.map((party) => (
+                {accountInfo?.shipToParties?.map((party) => (
                   <option key={party.value} value={party.value}>
                    {party.label} - {party.fullAddress}
                   </option>
