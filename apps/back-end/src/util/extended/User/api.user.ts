@@ -22,16 +22,16 @@ export async function getCustomerData(soldToParty: string) {
 
 
 export async function getPaymentTerm(paymentTerm: string) {
+  const url = API_ROUTES.GET_PAYMENT_TERM.GET + `?Payterm=${encodeURIComponent(paymentTerm)}`;
 
-  const url = API_ROUTES.GET_PAYMENT_TERM.GET+`?Payterm=${encodeURIComponent(paymentTerm)}`;
- 
   try {
     const response = await axios.get(url);
-    console.log('payment terms',response);
-    return response.data;
-    
-  } catch (error) {
-    console.error("Error fetching Customer data:", error.message);
+    console.log('Raw payment term response:', response.data);
+
+    // ✅ Fix: return only the actual data array or object
+    return response.data?.data ?? response.data;
+  } catch (error: any) {
+    console.error('Error fetching payment term:', error.message);
     throw error;
   }
 }
