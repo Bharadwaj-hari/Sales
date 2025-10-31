@@ -201,7 +201,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
   // Initialize state arrays based on materialItems length
   useEffect(() => {
-    const materials = originalMaterials.map((v) => ({
+    const materials = originalMaterials?.map((v) => ({
       materialCode: v.materialCode,
       quantity: 0,
       pricePerWp: v.pricePerWp,
@@ -304,7 +304,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   };
 
   const updateRemainingMaterials = (materials: MaterialItem[]) => {
-    const newRemaining = originalMaterials.map(original => {
+    const newRemaining = originalMaterials?.map(original => {
       const allocatedQty = materials
         .filter(item => item.materialCode === original.materialCode)
         .reduce((sum, item) => sum + item.quantity, 0);
@@ -431,7 +431,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-               {PlantCode.map((plant) => (
+               {PlantCode?.map((plant) => (
                  <option key={plant.Plant} value={plant.Plant}>
                    {plant.Name} ({plant.Plant})
                  </option>
@@ -474,7 +474,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                {accountInfo?.billToParties.map((party) => (
+                {accountInfo?.billToParties?.map((party) => (
                   <option key={party.value} value={party.value}>
                      {party.label} - {party.fullAddress}
                   </option>
@@ -494,7 +494,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-                {accountInfo?.paymentTerms.map((term) => (
+                {accountInfo?.paymentTerms?.map((term) => (
                   <option key={term.value} value={term.value}>
                     {term.label}
                   </option>
@@ -536,7 +536,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 disabled={isLoading}
               >
-                {incotermsOptions.map((option) => (
+                {incotermsOptions?.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -632,7 +632,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     disabled={isLoading}
                   >
                     <option value="">- Select -</option>
-                    {accountInfo.salesGroups.map((group) => (
+                    {accountInfo?.salesGroups?.map((group) => (
                       <option key={group.value} value={group.value}>
                         {group.label}
                       </option>
@@ -651,7 +651,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     disabled={isLoading}
                   >
                     <option value="">- Select -</option>
-                    {accountInfo.salesOffices.map((office) => (
+                    {accountInfo?.salesOffices?.map((office) => (
                       <option key={office.value} value={office.value}>
                         {office.label}
                       </option>
@@ -701,7 +701,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           {/* Materials Section */}
           <div className="mb-6">
             <h4 className="text-lg font-semibold text-gray-800 mb-4">Materials</h4>
-            {materialItems.map((item, index) => (
+            {materialItems?.map((item, index) => (
               <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md">
                 <div className="col-span-5">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
