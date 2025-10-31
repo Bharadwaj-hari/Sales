@@ -140,7 +140,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     shipFrom: '',
     shipTo: '',
     billTo: '',
-    paymentTerm: 'ZOO1' || '',
+    paymentTerm: '',
     comments: '',
     salesPerson
   });
