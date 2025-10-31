@@ -500,13 +500,13 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                   </option>
                 ))}
               </select>
-              {/*<input
+              <input
   type="text"
   placeholder="Search payment terms..."
   value={paymentTermSearch}
   onChange={(e) => setPaymentTermSearch(e.target.value)}
   className="w-full p-2 border border-gray-300 rounded-md"
-/> */}
+/> 
 
                 </div>
               
