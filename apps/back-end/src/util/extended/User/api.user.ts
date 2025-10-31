@@ -27,7 +27,9 @@ export async function getPaymentTerm(paymentTerm: string) {
  
   try {
     const response = await axios.get(url);
+    console.log('payment terms',response);
     return response.data;
+    
   } catch (error) {
     console.error("Error fetching Customer data:", error.message);
     throw error;
