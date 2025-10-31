@@ -12,7 +12,7 @@ export async function getCustomerData(soldToParty: string) {
     const response = await axios.get(url);
     console.log(response)
     let tr= transformCustomerDataEnhanced(data.data);
-    return response.data;
+    return response;
   } catch (error) {
     console.error("Error fetching Customer data:", error.message);
     throw error;
