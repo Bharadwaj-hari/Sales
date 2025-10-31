@@ -616,24 +616,23 @@ async getSubOrderDetailsForSo(suborderId: string) {
 
 
 
+async getDataOfUserFromSap(opportunityId: string) {
+  const quote = await this.quoteRepository.findOne({
+    where: { opportunity: { opportunity_id: opportunityId } },
+    relations: ['opportunity', 'opportunity.account'],
+  });
 
- async getDataOfUserFromSap(opportunityId:string){
+  if (!quote || !quote.opportunity.account?.sap_id) {
+    console.warn('❌ No SAP ID found for this opportunity');
+    return null;
+  }
 
-    let account=await this.quoteRepository.findOne({
-        where: { opportunity: {opportunity_id:opportunityId} },
-        relations: ['opportunity','opportunity.account'],
-    });
+  const sapId = quote.opportunity.account.sap_id;
+  console.log('SAP ID:', sapId);
 
-    if(account){
-
-        
-        return await getCustomerData('1000052'); 
-    } else{
-      return null;
-    }
-
-
+  return await getCustomerData(sapId);
 }
+
 
   async getPaymentTerms(paymentTerm:string){
       return getPaymentTerm(paymentTerm)
