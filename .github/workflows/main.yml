@@ -1,0 +1,44 @@
+name: SalesPortal UAT Deployment
+ 
+on:
+  push:
+    branches: ["sales-portal-uat"]
+  pull_request:
+    branches: ["sales-portal-uat"]
+ 
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, linux]
+ 
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+ 
+      - name: Install backend dependencies, build and deploy
+        run: |
+          cd ./apps/back-end/
+          npm install
+          rm -rf .env
+          echo "${{ secrets.SALESPORTAL_BACKEND }}" > .env
+          npm run build
+          pm2 stop SalesPortal-BE  || true
+          pm2 delete SalesPortal-BE  || true
+          pm2 start "npm run start:prod" --name SalesPortal-BE
+
+ 
+      - name: Install frontend dependencies, build and deploy
+        run: |
+          cd ./apps/front-end/
+          npm install
+          rm -rf .env
+          echo "${{ secrets.SALESPORTAL_FRONTEND }}" > .env
+          npm run build
+          pm2 stop SalesPortal-FE || true
+          pm2 delete SalesPortal-FE || true
+          pm2 serve ./dist 7010 --name SalesPortal-FE --spa
+ 
+      - name: Save PM2 process list
+        run: |
+          pm2 startup
+          pm2 save
+        
