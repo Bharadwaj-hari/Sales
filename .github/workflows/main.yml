@@ -21,9 +21,9 @@ jobs:
           rm -rf .env
           echo "${{ secrets.SALESPORTAL_BACKEND }}" > .env
           npm run build
-          pm2 stop SalesPortal-BE  || true
-          pm2 delete SalesPortal-BE  || true
-          pm2 start "npm run start:prod" --name SalesPortal-BE
+          pm2 restart SalesPortal-BE  || true
+          # pm2 delete SalesPortal-BE  || true
+          # pm2 start "npm run start:prod" --name SalesPortal-BE
 
  
       - name: Install frontend dependencies, build and deploy
@@ -33,12 +33,12 @@ jobs:
           rm -rf .env
           echo "${{ secrets.SALESPORTAL_FRONTEND }}" > .env
           npm run build
-          pm2 stop SalesPortal-FE || true
-          pm2 delete SalesPortal-FE || true
-          pm2 serve ./dist 7010 --name SalesPortal-FE --spa
+          pm2 restart SalesPortal-FE || true
+          # pm2 delete SalesPortal-FE || true
+          # pm2 serve ./dist 7010 --name SalesPortal-FE --spa
  
-      - name: Save PM2 process list
-        run: |
-          pm2 startup
-          pm2 save
+      # - name: Save PM2 process list
+      #   run: |
+      #     pm2 startup
+      #     pm2 save
         
