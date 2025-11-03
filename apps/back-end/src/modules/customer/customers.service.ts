@@ -163,7 +163,9 @@ export class CustomersService {
     const customer = await this.findOne(id);
     await this.customersRepository.remove(customer);
   }
-
+  async save(data:any){
+     return await this.customersRepository.save(data)
+  }
   async updateMetadata(id: string, metadata: Record<string, any>): Promise<Customer> {
     const customer = await this.findOne(id);
 

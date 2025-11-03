@@ -14,6 +14,7 @@ import AddressSection from "./Sections/AddressSection";
 import BankDetailsSection from "./Sections/BankDetailsSection";
 import LocalInformationSection from "./Sections/LocalInformationSection";
 import { useUserInfo } from "store/auth.store";
+import { renderField } from "../../approvals/customerCreateApproval";
 // import SoldToPartySection from "./Sections/SoldToPartySection";
 // import ContactSection from "./Sections/ContactSection";
 // import SalesDataSection from "./Sections/SalesDataSection";
@@ -75,9 +76,8 @@ const CreateCustomerForm: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const user=useUserInfo()
-    const isEditable = true
-    // !rowData || rowData.status === "draft" || rowData.status === "rejected" || isEditing;
-
+    const isEditable = !metadata.soldToParty &&!rowData || rowData.status === "draft" || rowData.status === "rejected" || isEditing;
+    
     const handleSubmit = async (e: React.FormEvent, isDraft = false) => {
         e.preventDefault();
         setIsSubmitting(true);
@@ -109,6 +109,8 @@ const CreateCustomerForm: React.FC = () => {
             // onSubmit={(e) => handleSubmit(e)}
             className="max-w-7xl mx-auto bg-white p-8 rounded-2xl shadow-lg space-y-8"
         >
+
+          
             <div className="flex justify-between items-center border-b pb-6">
                 <div>
                     <h1 className="text-3xl font-bold text-headingText">
@@ -119,8 +121,10 @@ const CreateCustomerForm: React.FC = () => {
                     </p>
                 </div>
                 <div className="flex items-center gap-4">
+
+                    
                     {rowData && getStatusBadge(rowData.status)}
-                    {rowData?.status === "approved" && !isEditing && (
+                    {rowData?.status !== "approved" && !isEditing && (
                         <button
                             type="button"
                             onClick={() => setIsEditing(true)}
@@ -131,6 +135,104 @@ const CreateCustomerForm: React.FC = () => {
                     )}
                 </div>
             </div>
+
+              {metadata.soldToParty && (
+  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
+    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party</h3>
+    <table className="min-w-full text-sm text-gray-700 border">
+      <thead className="bg-gray-100 text-left">
+        <tr>
+          <th className="px-4 py-2 w-1/5">Sold To Party</th>
+          <th className="px-4 py-2 w-2/5">Address</th>
+          <th className="px-4 py-2 w-1/5">City</th>
+          <th className="px-4 py-2 w-1/5">Country</th>
+          <th className="px-4 py-2 w-1/5">Phone</th>
+          <th className="px-4 py-2 w-1/5">Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {(() => {
+          const soldTo = metadata.soldToParty;
+          const address = soldTo?.to_BusinessPartnerAddress?.results?.[0] || {};
+          const phone =
+            address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
+          const email =
+            address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
+          const fullAddress = [
+            address?.StreetName,
+            address?.HouseNumber,
+            address?.PostalCode,
+            address?.Region,
+          ]
+            .filter(Boolean)
+            .join(", ");
+
+          return (
+            <tr className="border-t hover:bg-gray-50 transition">
+              <td className="px-4 py-2 font-medium">
+                {soldTo.BusinessPartner || "-"}
+              </td>
+              <td className="px-4 py-2">{fullAddress || "-"}</td>
+              <td className="px-4 py-2">{address?.CityName || "-"}</td>
+              <td className="px-4 py-2">{address?.Country || "-"}</td>
+              <td className="px-4 py-2">{phone}</td>
+              <td className="px-4 py-2">{email}</td>
+            </tr>
+          );
+        })()}
+      </tbody>
+    </table>
+  </div>
+)}
+
+{/* ---- SHIP TO PARTIES ---- */}
+{metadata.shipToParties && metadata.shipToParties.length > 0 && (
+  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white mt-5">
+    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties</h3>
+    <table className="min-w-full text-sm text-gray-700 border">
+      <thead className="bg-gray-100 text-left">
+        <tr>
+          <th className="px-4 py-2 w-1/6">Ship To Party</th>
+          <th className="px-4 py-2 w-2/6">Address</th>
+          <th className="px-4 py-2 w-1/6">City</th>
+          <th className="px-4 py-2 w-1/6">Country</th>
+          <th className="px-4 py-2 w-1/6">Phone</th>
+          <th className="px-4 py-2 w-1/6">Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {metadata.shipToParties.map((shipToParty, index) => {
+          // Safely access nested properties
+          const address = shipToParty?.businessPartner?.to_BusinessPartnerAddress?.results?.[0] || {};
+          const phone = address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
+          const email = address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
+          
+          // Build full address safely
+          const fullAddress = [
+            address?.StreetName,
+            address?.HouseNumber,
+            address?.PostalCode,
+            address?.CityName,
+          ]
+            .filter(Boolean)
+            .join(", ") || "-";
+
+          return (
+            <tr key={index} className="border-t hover:bg-gray-50 transition">
+              <td className="px-4 py-2 font-medium">{shipToParty.bp || shipToParty.customer || "-"}</td>
+              <td className="px-4 py-2">{fullAddress}</td>
+              <td className="px-4 py-2">{address?.CityName || "-"}</td>
+              <td className="px-4 py-2">{address?.Country || "-"}</td>
+              <td className="px-4 py-2">{phone}</td>
+              <td className="px-4 py-2">{email}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+)}
+             
             <SalesDataSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
             <SoldToPartySection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
             <ContactSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
@@ -139,10 +241,16 @@ const CreateCustomerForm: React.FC = () => {
             <AddressSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
             <BankDetailsSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
              <LocalInformationSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
+
+
+
+
+
+
             <div className="flex justify-end gap-4">
-                <button type="button" className="px-6 py-2 bg-gray-200 rounded-lg">
+                {!metadata.soldToParty &&<button type="button" className="px-6 py-2 bg-gray-200 rounded-lg">
                     Cancel
-                </button>
+                </button>}
                 {isEditable && (
                     <>
                         <button

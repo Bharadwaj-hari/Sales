@@ -17,7 +17,7 @@ import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create.customer';
 // import { UpdateCustomerDto } from './dto/update.customer';
 import { CustomerQueryDto } from './dto/customer-query.dto';
-import { Customer } from './Entity/customer.entity';
+import { Customer } from './entity/customer.entity';
 import { Public } from 'metadata.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AiDocumentExtractorService } from 'src/util/extended/AI/document.extract.invoice';

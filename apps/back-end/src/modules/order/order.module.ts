@@ -14,6 +14,7 @@ import { PaymentDetails } from './entity/paymentDetails.entity';
 import { ApprovalController } from './controllers/approval.controller';
 import { EmailConfigModule } from '../emailconfig.module';
 import { MailModule } from 'src/util/mail/mail.module';
+import { CustomersModule } from '../customer/customer.module';
 
 
 @Module({
@@ -28,7 +29,8 @@ import { MailModule } from 'src/util/mail/mail.module';
     PaymentDetails
   ]),
    EmailConfigModule,
-   MailModule
+   MailModule,
+   CustomersModule
 ],
   providers: [SalesService,OrderSplitService,ApprovalService],
   controllers: [SalesController,ApprovalController],

@@ -670,7 +670,7 @@ const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = t
         updated.streetName = updated.streetName || street;
         updated.houseNumber = updated.houseNumber || houseNo;
         updated.city = updated.city || extracted.city;
-        updated.region = updated.region || extracted.district || "";
+        updated.region = updated.region || extracted.gstin.slice(0,2) || "";
         updated.country = updated.country || extracted.country;
         updated.postalCode = updated.postalCode || extracted.pinCode;
         updated.gstNumber = updated.gstNumber || extracted.gstin;

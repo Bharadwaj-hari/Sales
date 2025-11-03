@@ -36,7 +36,7 @@ const CustomersPage: React.FC = () => {
   const columns = [
     {
       id: 'customerId',
-      label: 'Customer ID',
+      label: 'Request Id',
       align: 'left' as const,
       width: '120px',
       sortable: true,

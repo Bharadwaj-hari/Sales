@@ -23,9 +23,11 @@ import { CustomersModule } from './modules/customer/customer.module';
 import { RolesGuard } from './auth/role.guard';
 import { ActionsModule } from '../src/modules/action.module';
 import { EmailConfigModule } from './modules/emailconfig.module';
+import { Customer } from './modules/customer/entity/customer.entity';
 
 @Module({
   imports: [
+    CustomersModule,
     userModule,
     OrderModule,
     AuthModule,
@@ -62,12 +64,12 @@ import { EmailConfigModule } from './modules/emailconfig.module';
         username: configService.get<string>("DATABASE_USER") || 'postgres',
         password: configService.get<string>("DATABASE_PASSWORD") || 'admin',
         database: configService.get<string>("DATABASE_NAME") || 'enerokart',
-        entities: [__dirname + "/**/*.entity{.ts,.js}"],
+        entities: [__dirname + "/**/*.entity{.ts,.js}",Customer],
         synchronize: true
       }),
       inject: [ConfigService],
     }),
-  CustomersModule,
+ 
 
 
   ],

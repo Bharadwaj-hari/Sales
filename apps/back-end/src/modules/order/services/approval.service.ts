@@ -48,6 +48,7 @@ export interface PriceResponse {
 import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 import { editShipToParty, IncotermsClassification } from 'src/util/extended/SalesOrder/api.editHedder';
 import { CreateUserDto } from 'src/util/extended/Customer_creation/createUser';
+import { CustomersService } from 'src/modules/customer/customers.service';
 
 
 
@@ -95,8 +96,10 @@ export class ApprovalService {
     private salesService: SalesService,
     private emailConfigService: EmailConfigService, // ✅ inject here
     private mailService: MailService,
-    private actionsSercice: ActionsService
+    private actionsSercice: ActionsService,
+    private customerService: CustomersService
   ) { }
+ 
 
 
   async getMaterialPrices() {
@@ -590,6 +593,8 @@ export class ApprovalService {
               await this.approvalRepo.save({...approval,id:approval.requestId,
                 details:{...approval.details,...data},
                 status:"APPROVED"})
+             let customer=await this.customerService.findOne(approval.details.id)
+                await this.customerService.save({...customer,metadata:{...customer.metadata,...data},status:"approved"})
               
           }
 

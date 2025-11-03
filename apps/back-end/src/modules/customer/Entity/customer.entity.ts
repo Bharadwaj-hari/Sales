@@ -10,7 +10,7 @@ export enum CustomerStatus {
   DRAFT='draft'
 }
 
-@Entity('customers')
+@Entity('customers1')
 export class Customer {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -18,19 +18,20 @@ export class Customer {
   @Column({ name: 'customer_id', unique: true })
   customerId: string;
 
-  @Column({ name: 'customer_name' })
+  @Column({ name: 'customer_name' ,nullable:true})
   customerName: string;
 
-  @Column()
+  @Column({nullable:true})
   email: string;
 
-  @Column({ name: 'contact_no' })
+  @Column({ name: 'contact_no',nullable:true })
   contactNo: string;
 
   @Column({
     type: 'enum',
     enum: CustomerStatus,
     default: CustomerStatus.PENDING
+    
   })
   status: CustomerStatus;
 

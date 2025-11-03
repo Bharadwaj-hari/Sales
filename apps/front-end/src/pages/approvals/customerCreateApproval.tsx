@@ -5,7 +5,26 @@ import { useApprovalStore } from "../../store/approval.store";
 import { useAuthStore } from "../../store/auth.store";
 import { customerService } from "../customer/service/customer.service";
 import PDFViewerSidebar from "../../components/common/pdfFileView/pdfView";
-
+ export const renderField = (label: string, value?: string | number | string[] | any) => {
+    // Handle array values (like GST numbers)
+    let displayValue = value;
+    if (Array.isArray(value)) {
+      displayValue = value.join(", ");
+    } else if (value === null || value === undefined || value === "") {
+      displayValue = "-";
+    } else if (typeof value === "object") {
+      displayValue = JSON.stringify(value);
+    } else if (typeof value === "boolean") {
+      displayValue = value ? "Yes" : "No";
+    }
+    
+    return (
+      <div key={label} className="flex flex-col p-2 w-1/4 min-w-[220px]">
+        <span className="text-gray-500 text-sm">{label}</span>
+        <span className="font-medium text-gray-800 break-words">{displayValue}</span>
+      </div>
+    );
+  };
 const CustomerApproval: React.FC = () => {
   const { id: approvalId } = useParams<{ id: string }>();
   const { selectedApproval, fetchApprovalById, updateStatus } = useApprovalStore();
@@ -105,7 +124,7 @@ const CustomerApproval: React.FC = () => {
       await updateStatus(
         Number(approvalId), 
         "REJECTED", 
-        undefined,
+        {comments: comment},
         selectedApproval?.orderId
       );
       
@@ -121,26 +140,7 @@ const CustomerApproval: React.FC = () => {
     }
   };
 
-  const renderField = (label: string, value?: string | number | string[] | any) => {
-    // Handle array values (like GST numbers)
-    let displayValue = value;
-    if (Array.isArray(value)) {
-      displayValue = value.join(", ");
-    } else if (value === null || value === undefined || value === "") {
-      displayValue = "-";
-    } else if (typeof value === "object") {
-      displayValue = JSON.stringify(value);
-    } else if (typeof value === "boolean") {
-      displayValue = value ? "Yes" : "No";
-    }
-    
-    return (
-      <div key={label} className="flex flex-col p-2 w-1/4 min-w-[220px]">
-        <span className="text-gray-500 text-sm">{label}</span>
-        <span className="font-medium text-gray-800 break-words">{displayValue}</span>
-      </div>
-    );
-  };
+ 
 
   // Render document link with PDF viewing capability
   const renderDocumentLink = (url: string, index: number, documentType: string) => {
@@ -378,7 +378,7 @@ const CustomerApproval: React.FC = () => {
         <div className="flex flex-wrap">
           {renderField("Approval ID", selectedApproval?.id)}
           {renderField("Request Type", selectedApproval?.requestType)}
-          {renderField("Requested By", selectedApproval?.requestedBy)}
+          {renderField("Requested By", selectedApproval?.details?.requestedBy)}
           {renderField("Requested Date", selectedApproval?.requestedDate)}
           {/* {renderField("Customer ID", customerData.id)}
           {renderField("Order ID", selectedApproval?.orderId)} */}
@@ -455,9 +455,10 @@ const CustomerApproval: React.FC = () => {
           {renderField("Bank Name", metadata.bankName)}
           {/* {renderField("Bank Country Key", metadata.bankCountryKey)} */}
           {renderField("Bank Number", metadata.accountNumber)}
-          {renderField("Bank Account", metadata.bankAccount)}
-          {/* {renderField("Bank Account Name", metadata.bankAccountName)}
           {renderField("Account Holder Name", metadata.accountHolderName)}
+          {/* {renderField("Bank Account", metadata.accountNumber)} */}
+          {/* {renderField("Bank Account Name", metadata.bankAccountName)}
+          
           {renderField("Account Number", metadata.accountNumber)} */}
           {renderField("IFSC Code", metadata.ifscCode)}
           {renderField("Branch Name", metadata.branchName)}
@@ -514,43 +515,119 @@ const CustomerApproval: React.FC = () => {
       )}
 
 
-       {customerData.soldToParty  && (
-        <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
-          <h3 className="font-semibold text-blue-600 mb-3">Sold To Party Number</h3>
-          <div className="space-y-2">
-           
-              <div className="border rounded-lg p-3 bg-gray-50">
-                <div className="flex flex-wrap">
-                  {renderField("Sold To Party", customerData.soldToParty.BusinessPartner)}
-                  {/* {renderField("Product Name", product.name)}
-                  {renderField("Quantity", product.quantity)}
-                  {renderField("Price", product.price)} */}
-                </div>
-              </div>
-            
-          </div>
-        </div>
-      )}
-
-
-      {customerData.shipToParties && customerData.shipToParties.length > 0 && (
-  <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
-    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties</h3>
-    <div className="space-y-2">
-      {customerData.shipToParties.map((shipToParty, index) => (
-        <div key={index} className="border rounded-lg p-3 bg-gray-50">
-          <div className="flex flex-wrap">
-            {renderField("Ship To Party ", shipToParty.bp)}
-            {/* Add more fields as needed, e.g.:
-            {renderField("Address", shipToParty.address)}
-            {renderField("Contact", shipToParty.contact)}
-            */}
-          </div>
-        </div>
-      ))}
-    </div>
+      {customerData.soldToParty && (
+  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
+    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party</h3>
+    <table className="min-w-full text-sm text-gray-700">
+      <tbody>
+        <tr className="border-b">
+          <td className="font-medium py-2 w-1/3">Sold To Party Number</td>
+          <td className="py-2">{customerData.soldToParty.BusinessPartner}</td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 )}
+
+{/* ---- SOLD TO PARTY ---- */}
+{customerData.soldToParty && (
+  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
+    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party</h3>
+    <table className="min-w-full text-sm text-gray-700 border">
+      <thead className="bg-gray-100 text-left">
+        <tr>
+          <th className="px-4 py-2 w-1/5">Sold To Party</th>
+          <th className="px-4 py-2 w-2/5">Address</th>
+          <th className="px-4 py-2 w-1/5">City</th>
+          <th className="px-4 py-2 w-1/5">Country</th>
+          <th className="px-4 py-2 w-1/5">Phone</th>
+          <th className="px-4 py-2 w-1/5">Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {(() => {
+          const soldTo = customerData.soldToParty;
+          const address = soldTo?.to_BusinessPartnerAddress?.results?.[0] || {};
+          const phone =
+            address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
+          const email =
+            address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
+          const fullAddress = [
+            address?.StreetName,
+            address?.HouseNumber,
+            address?.PostalCode,
+            address?.Region,
+          ]
+            .filter(Boolean)
+            .join(", ");
+
+          return (
+            <tr className="border-t hover:bg-gray-50 transition">
+              <td className="px-4 py-2 font-medium">
+                {soldTo.BusinessPartner || "-"}
+              </td>
+              <td className="px-4 py-2">{fullAddress || "-"}</td>
+              <td className="px-4 py-2">{address?.CityName || "-"}</td>
+              <td className="px-4 py-2">{address?.Country || "-"}</td>
+              <td className="px-4 py-2">{phone}</td>
+              <td className="px-4 py-2">{email}</td>
+            </tr>
+          );
+        })()}
+      </tbody>
+    </table>
+  </div>
+)}
+
+{/* ---- SHIP TO PARTIES ---- */}
+{customerData.shipToParties && customerData.shipToParties.length > 0 && (
+  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white mt-5">
+    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties</h3>
+    <table className="min-w-full text-sm text-gray-700 border">
+      <thead className="bg-gray-100 text-left">
+        <tr>
+          <th className="px-4 py-2 w-1/6">Ship To Party</th>
+          <th className="px-4 py-2 w-2/6">Address</th>
+          <th className="px-4 py-2 w-1/6">City</th>
+          <th className="px-4 py-2 w-1/6">Country</th>
+          <th className="px-4 py-2 w-1/6">Phone</th>
+          <th className="px-4 py-2 w-1/6">Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {customerData.shipToParties.map((shipToParty, index) => {
+          // Safely access nested properties
+          const address = shipToParty?.businessPartner?.to_BusinessPartnerAddress?.results?.[0] || {};
+          const phone = address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
+          const email = address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
+          
+          // Build full address safely
+          const fullAddress = [
+            address?.StreetName,
+            address?.HouseNumber,
+            address?.PostalCode,
+            address?.CityName,
+          ]
+            .filter(Boolean)
+            .join(", ") || "-";
+
+          return (
+            <tr key={index} className="border-t hover:bg-gray-50 transition">
+              <td className="px-4 py-2 font-medium">{shipToParty.bp || shipToParty.customer || "-"}</td>
+              <td className="px-4 py-2">{fullAddress}</td>
+              <td className="px-4 py-2">{address?.CityName || "-"}</td>
+              <td className="px-4 py-2">{address?.Country || "-"}</td>
+              <td className="px-4 py-2">{phone}</td>
+              <td className="px-4 py-2">{email}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+)}
+
+
 
       {/* Comment + Actions */}
       <div className="border rounded-xl p-4 bg-white shadow-sm">
@@ -585,7 +662,7 @@ const CustomerApproval: React.FC = () => {
               className={`flex items-center gap-1 border px-4 py-1.5 rounded-lg ${
                 isActionDisabled
                   ? "bg-gray-100 text-gray-400 border-gray-300 cursor-not-allowed"
-                  : "border-green-600 text-green-700 hover:bg-green-50"
+                  : "border-primary text-primary hover:bg-green-50"
               }`}
             >
               <CheckCircle size={18} />
