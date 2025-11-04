@@ -16,6 +16,8 @@ interface CustomerState {
   contactNo: string;
   status?: string;
   metadata: {
+    soldToParty: any;
+    shipToParties: any[];
     addresses: Address[];
     localInfo?: Record<string, string>;
     bankDetails?: Record<string, string>;

@@ -51,10 +51,10 @@ class CustomerService {
     };
   }
 
-  async getCustomerById(id: string): Promise<Customer> {
-    const response = await fetch(`${this.baseUrl}/${id}`);
-    const result: ApiResponse<Customer> = await this.handleResponse(response);
-    return result.data;
+  async getCustomerById(id: string) {
+    const response = await api.get(`${this.baseUrl}/${id}`);
+    const result: ApiResponse<Customer> = response as any;
+    return result;
   }
 
   async createCustomer(customerData:any): Promise<Customer> {
@@ -168,6 +168,12 @@ class CustomerService {
     });
 
 
+  }
+
+
+  async getSignedURL(path: string): Promise<string> {
+    const response = await api.post(`${this.baseUrl}/signed_url`, { path });
+    return response as any;
   }
 
   

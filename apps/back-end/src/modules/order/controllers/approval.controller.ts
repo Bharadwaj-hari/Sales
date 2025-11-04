@@ -11,8 +11,10 @@ export class ApprovalController {
   constructor(private readonly approvalService: ApprovalService) { }
 
 @Post()
-create(@Body() dto: CreateApprovalDto) {
-  console.log('dto',dto); // log the received data
+create(@Body() dto: CreateApprovalDto| any) {
+
+
+  // log the received data
   return this.approvalService.createApproval(dto);
 }
 

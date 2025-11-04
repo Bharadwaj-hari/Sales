@@ -8,6 +8,8 @@ import {
 } from "react-icons/fa";
 import { Role } from '../constants/access.config';
 import Approval from '../assets/approve.png';
+import { Email } from "@mui/icons-material";
+import { UserCheck2Icon } from "lucide-react";
 
 export interface Route {
     key: string,
@@ -128,11 +130,19 @@ const navigations: Route[] = [
         label: <span style={fontStyle}>User Management</span>,
         icon: <FaUser />,
     },
-   {
+
+    {
         key: "4",
+        path: "/Customers",
+        label: <span style={fontStyle}>Customer Management</span>,
+        icon: <UserCheck2Icon />,
+    },
+   
+   {
+        key: "5",
         path: "/Emails",
         label: <span style={fontStyle}>Email Configuration</span>,
-        icon: <FaUser />,
+        icon: <Email />,
     },
 
 

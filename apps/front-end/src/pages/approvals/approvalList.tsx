@@ -59,8 +59,14 @@ const handleRowClick = (row: any) => {
   typeRoute = 'main-order';
 }
 
+else if(row.requestType?.toLowerCase().includes('customer')) {
+
+  typeRoute = 'customer';
+}
+
 
   const path = `/approvals/${typeRoute}/${row.id}`;
+  
 
    console.log("Redirecting approval:", {
     requestType: row.requestType,
@@ -86,6 +92,7 @@ const handleRowClick = (row: any) => {
     {
       id: 'customer',
       label: 'Customer',
+      value: (row: any) => row.customer,
       width: '20%',
     },
    /* {
@@ -98,12 +105,13 @@ const handleRowClick = (row: any) => {
       id: 'requestType',
       label: 'Type',
       width: '10%',
+      
     },
     {
       id: 'requestedBy',
       label: 'Requested By',
       width: '15%',
-      format: (value: any) => value ? value.split('@')[0] : 'Unknown',
+      format: (value: any) => value ? value.split('@')[0] : value.details?.customerName || '',
     },
     {
       id: 'requestedDate',
