@@ -18,6 +18,9 @@ import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 import { Approval } from '../entity/approval.entity';
 import { In } from 'typeorm';
 import { OrderSplit } from '../entity/sub.order.entity';
+import { MailService } from '../../../util/mail/mail.service'; // Add this import
+import { emailConfig } from '../../../config/email.config'; 
+import { DispatchOrder } from '../entity/dispatch-order.entity';
 
 
 
@@ -35,6 +38,9 @@ export class SalesService {
     @InjectRepository(QuoteLineItem)
     private lineItemRepository: Repository<QuoteLineItem>,
     private dataSource: DataSource,
+     private readonly mailService: MailService,
+     @InjectRepository(DispatchOrder)
+private dispatchOrderRepository: Repository<DispatchOrder>,
   ) {}
 
   async createSalesData(createSalesDataDto: CreateSalesDataDto) {
@@ -83,6 +89,22 @@ export class SalesService {
       }
 
       await queryRunner.commitTransaction();
+
+           await this.sendOrderCreationEmail({
+        orderNo: savedOpportunity.opportunity_id,
+        customerName: accountEntity.account_name,
+          orderDate: new Date().toLocaleDateString('en-GB'),
+       capacity: this.extractCapacity(opportunity.opportunity_name),
+        products: savedLineItems.map(item => item.material_code).join(', '),
+        quantity: savedLineItems.reduce((sum, item) => sum + (item.quantity || 0), 0).toString(),
+        wpBinning: this.formatWpBinning(savedLineItems), // You might need to implement this
+      deliveryLocation: quote.ship_to || 'N/A',
+       requestedDeliveryDate: quote.requested_delivery_date
+  ? new Date(quote.requested_delivery_date).toLocaleDateString('en-GB')
+  : 'N/A',
+        totalOrderValue: quote.total_price?.toString() || 'N/A'
+      });
+      
       
       return {
         account: accountEntity,
@@ -97,6 +119,87 @@ export class SalesService {
       await queryRunner.release();
     }
   }
+
+
+private async sendOrderCreationEmail(orderData: {
+  orderNo: string;
+  customerName: string;
+  orderDate: string;
+  capacity: string;
+  products: string;
+  quantity: string;
+  wpBinning: string;
+  deliveryLocation: string;
+  requestedDeliveryDate: string;
+  totalOrderValue: string;
+}): Promise<void> {
+  try {
+    // SCM team
+    for (const scmEmail of emailConfig.scmTeam) {
+      await this.mailService.sendMail({
+        to: scmEmail,
+        subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
+        template: 'order-created',
+        dynamicData: {
+          ...orderData,
+          actionRequiredLabel: 'Action Required (SCM)', // ✅ Add dynamic label
+          recipientType: 'SCM Team'
+        },
+      });
+      console.log(`📩 Sent order creation email to SCM: ${scmEmail}`);
+    }
+
+    // PPC team
+    for (const ppcEmail of emailConfig.ppcTeam) {
+      await this.mailService.sendMail({
+        to: ppcEmail,
+        subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
+        template: 'order-created',
+        dynamicData: {
+          ...orderData,
+          actionRequiredLabel: 'Action Required (PPC)', // ✅ Different label for PPC
+          recipientType: 'PPC Team'
+        },
+      });
+      console.log(`📩 Sent order creation email to PPC: ${ppcEmail}`);
+    }
+
+    console.log(`✅ Order creation emails sent successfully for order ${orderData.orderNo}`);
+  } catch (error) {
+    console.error('❌ Failed to send order creation emails:', error);
+  }
+}
+
+
+
+private extractCapacity(opportunityName: string): string {
+  if (!opportunityName) return 'N/A';
+  
+  // Split by pipe and take the last part
+  const parts = opportunityName.split('|');
+  const lastPart = parts[parts.length - 1]?.trim() || '';
+
+  // Extract numeric + MW pattern
+  const match = lastPart.match(/(\d+(\.\d+)?)\s*MW/i);
+  return match ? `${match[1]} MW` : 'N/A';
+}
+
+private formatWpBinning(lineItems: QuoteLineItem[]): string {
+  if (!lineItems || lineItems.length === 0) return 'N/A';
+
+  const totalQty = lineItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  if (totalQty === 0) return 'N/A';
+
+  // Build string like: "535 - 30% & 540 - 70%"
+  const binningStrings = lineItems.map(item => {
+    const wp = item.wattPeak || 'N/A'; // extract Wp value if numeric
+    const percentage = ((item.quantity / totalQty) * 100).toFixed(0); // round to nearest integer
+    return `${wp} - ${percentage}%`;
+  });
+
+  return binningStrings.join(' & ');
+}
+
 
   async updateSalesData(quoteId: string, updateDto: CreateSalesDataDto) {
   const queryRunner = this.dataSource.createQueryRunner();
@@ -513,24 +616,23 @@ async getSubOrderDetailsForSo(suborderId: string) {
 
 
 
+async getDataOfUserFromSap(opportunityId: string) {
+  const quote = await this.quoteRepository.findOne({
+    where: { opportunity: { opportunity_id: opportunityId } },
+    relations: ['opportunity', 'opportunity.account'],
+  });
 
- async getDataOfUserFromSap(opportunityId:string){
+  if (!quote || !quote.opportunity.account?.sap_id) {
+    console.warn('❌ No SAP ID found for this opportunity');
+    return null;
+  }
 
-    let account=await this.quoteRepository.findOne({
-        where: { opportunity: {opportunity_id:opportunityId} },
-        relations: ['opportunity','opportunity.account'],
-    });
+  const sapId = quote.opportunity.account.sap_id;
+  console.log('SAP ID:', sapId);
 
-    if(account){
-
-        
-        return await getCustomerData('1000052'); 
-    } else{
-      return null;
-    }
-
-
+  return await getCustomerData(sapId);
 }
+
 
   async getPaymentTerms(paymentTerm:string){
       return getPaymentTerm(paymentTerm)
@@ -549,49 +651,80 @@ async getSubOrderDetailsForSo(suborderId: string) {
     return await editShipToPartySAP(dto)
   }
 
-  async createDoNumber(soNumber,shippmentRoute){
-    let foundSalesOrder=await getSoDetails(soNumber);
-    let DeliveryQty='';
-    let SalesItem='';
-    let SalesOrder=soNumber;
-    let SalesUnit= 'EA,';
+ async createDoNumber(soNumber: string, shippmentRoute: string) {
+  try {
+    const foundSalesOrder = await getSoDetails(soNumber);
+    let DeliveryQty = '';
+    let SalesItem = '';
+    const SalesOrder = soNumber;
+    const ShippingPoint = '1015';
 
-    let ShippingPoint='1015';
-    await updateSoDetailsR2R3(SalesOrder,' ');
+    await updateSoDetailsR2R3(SalesOrder, ' ');
+
     foundSalesOrder.d.to_Item.results.forEach((item) => {
-        
-        if(item.RequestedQuantity){
-            DeliveryQty+=item.RequestedQuantity+',';
-        }
-        if(item.SalesOrderItem){
-            SalesItem=SalesItem+item.SalesOrderItem+',';
-        }
-        
-        
-        
-
+      if (item.RequestedQuantity) {
+        DeliveryQty += item.RequestedQuantity + ',';
+      }
+      if (item.SalesOrderItem) {
+        SalesItem += item.SalesOrderItem + ',';
+      }
     });
 
+    const data = {
+      d: {
+        SalesOrder,
+        SalesItem,
+        ShippingPoint,
+        DeliveryQty,
+        SalesUnit: 'EA,',
+        ShipmentRoute: shippmentRoute,
+      },
+    };
 
-    let data={
-         "d" : {
-    "SalesOrder" : SalesOrder,
-    "SalesItem" : SalesItem,
-    "ShippingPoint" : ShippingPoint,
-    "DeliveryQty" : DeliveryQty,
-    "SalesUnit" : "EA,",
-    "ShipmentRoute" : shippmentRoute,
-        }
+    // ✅ Create DO in SAP
+    const response = await createDoFromSAP(data);
+    console.log('✅ SAP DO Creation Response:', response);
 
-      }
- await this.dataSource
-  .getRepository(OrderSplit)
-  .update({ soNumber }, { isDoCreated: true });
+    // Example SAP response structure:
+    // { d: { DeliveryDocument: '80012345', ... } }
 
-    let response=await createDoFromSAP(data);
-    return response;
+    const dispatchNumber = response?.d?.DeliveryDocument || null;
 
+    // ✅ Mark split order as DO created
+    await this.dataSource
+      .getRepository(OrderSplit)
+      .update({ soNumber }, { isDoCreated: true });
+
+ // ✅ Save dispatch order in DB
+if (dispatchNumber) {
+  const splitOrder = await this.dataSource
+    .getRepository(OrderSplit)
+    .findOne({ where: { soNumber } });
+
+  const dispatchEntity = this.dispatchOrderRepository.create({
+    dispatchOrderNo: dispatchNumber,
+    quantity: null, // or your actual quantity if available
+    details: [],    // optional metadata if any
+    orderSplit: splitOrder,
+  });
+
+  await this.dispatchOrderRepository.save(dispatchEntity);
+  console.log(`🚚 Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}`);
+}
+
+    return {
+      success: true,
+      dispatchNumber,
+      message: dispatchNumber
+        ? `Dispatch Order ${dispatchNumber} created successfully`
+        : 'Dispatch created, but no number returned from SAP',
+    };
+  } catch (error) {
+    console.error('❌ Error creating Dispatch Order:', error);
+    throw error;
   }
+}
+
 
   // In sales.service.ts - add this method
 // In sales.service.ts - fix the syncApprovalStatusToQuote method
@@ -632,5 +765,27 @@ async syncApprovalStatusToQuote(approvalId: number): Promise<void> {
     console.log(`[syncApprovalStatusToQuote] Updated quote ${quote.quote_Id} status from ${quote.status} to ${quoteStatus}`);
   }
 }
+
+
+async getDispatchOrdersBySplitOrderId(splitOrderId: string | number) {
+  try {
+    const dispatchOrders = await this.dispatchOrderRepository.find({
+      where: { orderSplit: { id: String(splitOrderId) } },
+      relations: ['orderSplit'],
+      order: { createdAt: 'DESC' },
+    });
+console.log('splitOrderId',splitOrderId);
+  
+
+    return dispatchOrders;
+  } catch (error) {
+    console.error(
+      `[getDispatchOrdersBySplitOrderId] Error fetching dispatch orders for ${splitOrderId}:`,
+      error,
+    );
+    throw error;
+  }
+}
+
 
 }

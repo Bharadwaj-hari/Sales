@@ -42,7 +42,7 @@ useEffect(() => {
 
   const roleOptions: MultiSelectOption<string>[] = [
     { label: "Admin", value: "Admin" },
-    { label: "Salesman", value: "Salesman" },
+    { label: "Sales Personnel", value: "Sales Personnel" },
     { label: "Approver", value: "Approver" },
   ];
 

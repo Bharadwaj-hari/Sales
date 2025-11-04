@@ -16,6 +16,8 @@ import { useActivityStore } from "../store/activity.store";
 import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import _ from "lodash";
+import axios from "axios";
+import { useProformaInvoiceStore } from "../store/performaInvoice.store";
 
 interface Product {
   code: string;
@@ -58,8 +60,8 @@ function transformOrder(master: any,prices: any[] = []): OrderData {
      const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
         console.log('prices', matchedPrice);
     //const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
-    const wattPeak =  matchedPrice?.wattPeak;
-     const materialDescription = matchedPrice?.description || "N/A";
+    const wattPeak =  item?.wattPeak;
+     const materialDescription = item?.material_description || "N/A";
     console.log('wattPeak',wattPeak);
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
@@ -105,7 +107,15 @@ function transformOrder(master: any,prices: any[] = []): OrderData {
 
 export default function OrderDetailsCard() {
   const [showModal, setShowModal] = useState(false);
-  const [account, setAccount] = useState({});
+const [account, setAccount] = useState({
+  salesOffices: [],
+  salesGroups: [],
+  soldToParties: [],
+  billToParties: [],
+  shipToParties: [],
+  paymentTerms: [],
+  salesPerson: ""
+});
   const { id } = useParams();
   const navigate = useNavigate();
   const { getDataPerOrder, orderSelected: orderData } = useSalesStore();
@@ -130,6 +140,7 @@ export default function OrderDetailsCard() {
     const { activities, fetchActivities, addActivity } = useActivityStore();
     const [processedSuborders, setProcessedSuborders] = useState<Set<string>>(new Set());
     const lastProcessedCount = useRef(0);
+    const  {createInvoice}  = useProformaInvoiceStore();
 
   useEffect(() => {
     if (id) getDataPerOrder(id);
@@ -465,6 +476,29 @@ const handleExtractedSave = async () => {
     });
   };
 
+
+const handleGenerateProformaInvoice = async () => {
+  try {
+    const payload = {
+      opportunityId: orderData?.opportunity?.opportunity_id,
+      splitOrderId: null,
+      invoiceData: {},
+      createdBy: user.id,
+    };
+
+    const response = await createInvoice(payload);
+
+    if (response) {
+      alert("✅ Proforma Invoice created successfully");
+      console.log("Created Invoice:", response);
+      navigate(`/performa-invoice/${response.id}`);
+    }
+  } catch (error) {
+    console.error("❌ Failed to create Proforma Invoice:", error);
+    alert("Error creating Proforma Invoice. Check console for details.");
+  }
+};
+
   const handleAddLineItem = () => {
     setLineItemChanged(true);
     setEditData(prev => {
@@ -580,14 +614,12 @@ const handleExtractedSave = async () => {
               </>
             ) : (
               <>
-                {/*
-                <button 
-                  onClick={handleEdit}
-                  className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-                >
-                  Edit
-                </button>
-                 */}
+               <button
+              onClick={handleGenerateProformaInvoice}
+               className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+              >
+                Generate Perfoma Invoice
+              </button>
                 <button className="px-4 py-2 text-sm font-medium text-white bg-[#1177FF] rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
                   + Split order
                 </button>
@@ -753,7 +785,7 @@ const handleExtractedSave = async () => {
         <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
           <div>
-            <div className="text-gray-500">Incoterm</div>
+            <div className="text-[#3D404A] font-normal">Incoterm</div>
             {isEditing ? (
               <input
                 type="text"
@@ -766,7 +798,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div>
-            <div className="text-gray-500">Ship From</div>
+            <div className="text-[#3D404A] font-normal">Ship From</div>
             {isEditing ? (
               <input
                 type="text"
@@ -779,7 +811,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div>
-            <div className="text-gray-500">Ship To</div>
+            <div className="text-[#3D404A] font-normal">Ship To</div>
             {isEditing ? (
               <input
                 type="text"
@@ -802,7 +834,7 @@ const handleExtractedSave = async () => {
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
-            <p className="text-sm text-gray-600">Payment term</p>
+            <p className="text-[#3D404A] font-normal">Payment term</p>
             {isEditing ? (
               <input
                 type="text"
@@ -815,7 +847,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Billed to</p>
+            <p className="text-[#3D404A] font-normal">Billed to</p>
             {isEditing ? (
               <input
                 type="text"
@@ -828,7 +860,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
           <div className="pl-4 pr-6">
-            <p className="text-sm text-gray-600">Total Order amount</p>
+            <p className="text-[#3D404A] font-normal">Total Order amount</p>
             {isEditing ? (
               <span className="font-bold text-gray-900 text-lg">
                 ₹{editData?.payment.totalAmount.toLocaleString("en-IN")}
@@ -933,7 +965,7 @@ const handleExtractedSave = async () => {
           orderId={orderData.quote_Id}
           customerName={orderData.opportunity.account.account_name}
           salesPerson={orderData?.opportunity?.opportunity_owner}
-          orderDate="2023-08-15"
+          orderDate={new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}  
           originalMaterials={orderData.lineItems.map((v) => {
             return {
               materialCode: v.material_code,

@@ -1,5 +1,21 @@
 export const dummy={
   "data": [
+       {
+      "Amount": "24.5",
+      "Condition_Currency": "INR",
+      "Condition_Record_No": "0000262538",
+      "Condition_Type": "ZEWP",
+      "Dist_Channel": "DI",
+      "Document_Currency": "INR",
+      "Material": "200400995400",
+      "Material_Description": "PV MODULE SOMERA VSMH.72.535.05-35M_DCR",
+      "Price_List_Type": "01",
+      "Sales_Org": "IN01",
+      "Unit_of_Measure": "W",
+      "Valid_From": "06.09.2025",
+      "Valid_To": "30.09.2025",
+      "Watpeak": 540
+    },
     {
       "Amount": "24.5",
       "Condition_Currency": "INR",
@@ -14,7 +30,7 @@ export const dummy={
       "Unit_of_Measure": "W",
       "Valid_From": "06.09.2025",
       "Valid_To": "30.09.2025",
-      "Watpeak": 535
+      "Watpeak": 380
     },
       {
       "Amount": "12",
@@ -30,7 +46,7 @@ export const dummy={
       "Unit_of_Measure": "W",
       "Valid_From": "06.09.2025",
       "Valid_To": "30.09.2025",
-      "Watpeak": 535
+      "Watpeak": 305
     },
     {
       "Amount": "24.5",

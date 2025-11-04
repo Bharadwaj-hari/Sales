@@ -6,6 +6,7 @@ import {
   SalesQueryParams,
   SalesResponse,
 } from "../Service/sales.service";
+import LZString from "lz-string";
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -125,11 +126,27 @@ export const useSalesStore = create<SalesState>()(
     }),
     {
       name: "sales-store", // storage key
-      storage: createJSONStorage(() => sessionStorage), // 🔹 use sessionStorage
+     storage: {
+        getItem: (name) => {
+          const value = sessionStorage.getItem(name);
+          if (!value) return null;
+          try {
+            return JSON.parse(LZString.decompress(value) || "{}");
+          } catch {
+            return null;
+          }
+        },
+        setItem: (name, value) => {
+          const compressed = LZString.compress(JSON.stringify(value));
+          sessionStorage.setItem(name, compressed);
+        },
+        removeItem: (name) => sessionStorage.removeItem(name),
+      },
       partialize: (state) => ({
         filters: state.filters,
        // data:state.data,
         orderSelected: state.orderSelected,
+        //  currentOrderId: state.orderSelected?.opportunity?.opportunity_id || null,
       }), // only persist what you want
     }
   )

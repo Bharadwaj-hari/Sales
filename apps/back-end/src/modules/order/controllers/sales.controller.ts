@@ -122,6 +122,11 @@ export class SalesController {
              }
     }
 
+    @Get('dispatch-orders/:splitOrderId')
+async getDispatchOrders(@Param('splitOrderId') splitOrderId: string) {
+  return this.salesService.getDispatchOrdersBySplitOrderId(splitOrderId);
+}
+
     
  
 

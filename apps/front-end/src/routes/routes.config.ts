@@ -6,6 +6,27 @@ export interface RouteConfig {
   component: React.LazyExoticComponent<React.ComponentType<any>> | any;
 }
 
+export const lazyImport = (importFn: () => Promise<any>, retries = 3) => {
+  return lazy(async () => {
+    let lastError: Error;
+    
+    for (let i = 0; i < retries; i++) {
+      try {
+        return await importFn();
+      } catch (error) {
+        lastError = error as Error;
+        console.warn(`Dynamic import attempt ${i + 1} failed:`, error);
+        
+        if (i < retries - 1) {
+          await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+        }
+      }
+    }
+    
+    throw lastError!;
+  });
+};
+
 export const privateRoutes: RouteConfig[] = [
  
   {
@@ -16,7 +37,7 @@ export const privateRoutes: RouteConfig[] = [
   
   {
     path: "/suborder/:id",
-    component: lazy(() => import("../pages/OrderDetail")),
+    component: lazyImport(() => import("../pages/OrderDetail")),
   },
 
   {
@@ -99,12 +120,19 @@ export const privateRoutes: RouteConfig[] = [
     component: lazy(() => import("../pages/approvals/approvalPage")),
   },
 
+  { 
+  path:"/performa-invoice/:invoiceId",
+  component:lazy(()=> import("../pages/PerformaInvoice"))
+},
 
-  
+{
+  path:"/performa-invoices",
+  component:lazy(()=> import("../pages/PerformaInvoiceList"))
+},
 
   {
     path: "/paymentDetails/:id",
-    component: lazy(() => import("../pages/approvals/payment")),
+    component: lazy(() => import("../pages/approvals/payment"))
   },
   {
     path: "/Calender",

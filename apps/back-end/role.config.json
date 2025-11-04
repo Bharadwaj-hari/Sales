@@ -136,17 +136,31 @@
         ]
     },
     {
-        "role": "Inspector",
+        "role": "Sales Personnel",
         "access": [
             {
-                "frontEndRoute": "/inspection",
+                "frontEndRoute": "/",
                 "backEndRoute": [
                     "/inspections",
                     "/inspection-details/:id"
                 ]
             },
             {
-                "frontEndRoute": "/inspection-details/:applicationId",
+                "frontEndRoute": "/suborder/:id",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            },
+              {
+                "frontEndRoute": "/details/:id",
+                "backEndRoute": [
+                    "/inspections",
+                    "/inspection-details/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/Bom/:materialCode",
                 "backEndRoute": [
                     "/inspections",
                     "/inspection-details/:id"
@@ -196,10 +210,12 @@
             {
                 "frontEndRoute": "/inspection-details/:applicationId",
                 "backEndRoute": [
-                    "/inspections",
-                    "/inspection-details/:id"
+                    "/solar-application",
+                    "/solar-application/:id"
                 ]
             }
+
+            
         ]
     },
 

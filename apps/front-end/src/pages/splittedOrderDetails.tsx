@@ -18,6 +18,10 @@ import Delete from '../assets/icons/Delete.png';
 import { getSoDetails } from "Service/sales.service";
 import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
+import Upload from '../assets/icons/UploadIcon.png'
+import { useProformaInvoiceStore } from "../store/performaInvoice.store";
+import Redirect from '../assets/Redirect.png'
+
 
 interface Product {
   code: string;
@@ -26,7 +30,7 @@ interface Product {
   quantity: number;
   oldQuantity?: number;
   pricePerWp: number;
-  originalWp: number; 
+  originalWp: number;
   oldPricePerWp?: number;
   totalValue: number;
   reason?: string;
@@ -36,6 +40,8 @@ interface Product {
   isEditingPrice?: boolean;
   canEditPrice?: boolean;
   CRDD?: string;
+  materialDescription: string;
+  editingPrice?: number | "";
 }
 
 interface SubOrderData {
@@ -55,6 +61,7 @@ interface SubOrderData {
     product: string;
     quantity: number;
     totalValue: number;
+    crdd?: string;
   };
   delivery: {
     incoterm: string;
@@ -94,76 +101,6 @@ interface LatestApprovedValues {
   approvalType: string;
 }
 
-function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData {
-  const materials = sub.materials || master.lineItems || [];
-  console.log('master', master);
-  console.log('materials', materials);
-
-  const products = materials.map((material: any) => {
-    const productCode = material?.materialCode;
-    const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
-    console.log('prices', matchedPrice);
-    const productName = matchedPrice?.description;
-    console.log('productName', productName);
-    const wattPeak = matchedPrice?.wattPeak;
-    const CRDD = master.requested_delivery_date;
-
-    const quantity = material?.quantity || Number(material?.quantity) || 0;
-    const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || matchedPrice?.Amount || 0;
-    const materialMultiplier = Number(productCode.slice(-4, -1)) || 1;
-    const totalValue = material?.totalValue || (quantity * pricePerWp * materialMultiplier);
-
-    return {
-      code: productCode,
-      name: productName,
-      wattPeak: wattPeak,
-      quantity: quantity,
-      oldQuantity: quantity,
-      pricePerWp: pricePerWp,
-       originalWp: pricePerWp,
-      oldPricePerWp: pricePerWp,
-      totalValue: totalValue,
-      isRemoved: false,
-      salesOrderItem: material?.salesOrderItem || "000010",
-      CRDD: CRDD
-    };
-  });
-
-  const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
-
-  return {
-    subOrder: {
-      id: sub.soNumber || "N/A",
-      customer: master.opportunity?.account?.account_name || "Shashank",
-      orderDate: master.document_date || "2025-08-26",
-      totalValue: totalValue,
-      products: products,
-      requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
-    },
-    masterOrder: {
-      id: master.quote_Id || "2345619",
-      customer: master.opportunity?.account?.account_name || "Shashank",
-      orderDate: master.document_date || "2025-08-26",
-      product: `${master.module_type} (${products[0]?.code || "N/A"})`,
-      quantity: Number(master.lineItems?.[0]?.quantity) || 18878,
-      totalValue: Number(master.total_price) || 97609920,
-    },
-    delivery: {
-      incoterm: sub.incotermsClassification || "",
-      shipFrom: sub.shipFrom || master.ship_from || "Kolkata",
-      shipTo: sub.shipTo || master.ship_to || "East India",
-    },
-    payment: {
-      term: sub.paymentTerm || master.payment_term_cost || "Z002",
-      billedTo: sub.billTo || master.opportunity?.account?.bill_to_name || "Darshan",
-      type: "LC",
-      lcNumber: "0997877657",
-      validity: "09/12/2025",
-      totalAmount: totalValue,
-      received: 0,
-    },
-  };
-}
 
 // UPDATED: Function to get latest approved values for a product - strict salesOrderItem matching
 const getLatestApprovedValues = (
@@ -322,7 +259,11 @@ export default function SubOrderFullDetails() {
     shipFrom?: string;
     shipTo?: string;
   }>({});
-  const[masterOrderTotalvalue,setMasterOrderTotalvalue]=useState('');
+  const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
+  const [isSendingException, setIsSendingException] = useState(false);
+  const { createInvoice } = useProformaInvoiceStore();
+
+
 
   // Add this state to track if delivery has been modified
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
@@ -334,6 +275,83 @@ export default function SubOrderFullDetails() {
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
+
+
+  function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData {
+    const materials = sub.materials || master.lineItems || [];
+    console.log('master', master);
+    console.log('materials', materials);
+
+    const products = materials.map((material: any) => {
+      const productCode = material?.materialCode;
+      const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
+      console.log('prices', matchedPrice);
+      const productName = selectedOrder.lineItems[0].material_description;
+      console.log('productName', productName);
+      const wattPeak = selectedOrder.lineItems[0].wattPeak;
+      const CRDD = master.requested_delivery_date;
+
+      console.log('CRDD', CRDD);
+
+      const quantity = material?.quantity || Number(material?.quantity) || 0;
+      const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || matchedPrice?.Amount || 0;
+      const materialMultiplier = Number(productCode.slice(-4, -1)) || 1;
+      const totalValue = material?.totalValue || (quantity * pricePerWp * materialMultiplier);
+
+      return {
+        code: productCode,
+        name: productName,
+        wattPeak: wattPeak,
+        quantity: quantity,
+        oldQuantity: quantity,
+        pricePerWp: pricePerWp,
+        originalWp: pricePerWp,
+        oldPricePerWp: pricePerWp,
+        totalValue: totalValue,
+        isRemoved: false,
+        salesOrderItem: material?.salesOrderItem || "000010",
+        CRDD: CRDD,
+        materialDescription: material?.material_description || ""
+      };
+    });
+
+    const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
+
+    return {
+      subOrder: {
+        id: sub.soNumber || "N/A",
+        customer: master.opportunity?.account?.account_name || "Shashank",
+        orderDate: sub.orderDate,
+        totalValue: totalValue,
+        products: products,
+        requestedDeliveryDate: sub.requestedDeliveryDate || master.requested_delivery_date || "",
+      },
+      masterOrder: {
+        id: master.quote_Id || "2345619",
+        customer: master.opportunity?.account?.account_name || "Shashank",
+        orderDate: master.document_date || "2025-08-26",
+        product: `${master.module_type} (${products[0]?.code || "N/A"})`,
+        quantity: Number(master.lineItems?.[0]?.quantity) || 18878,
+        totalValue: Number(master.total_price) || 97609920,
+        crdd: master.requested_delivery_date || ""
+      },
+      delivery: {
+        incoterm: sub.incotermsClassification || "",
+        shipFrom: sub.shipFrom || master.ship_from || "Kolkata",
+        shipTo: sub.shipTo || master.ship_to || "East India",
+      },
+      payment: {
+        term: sub.paymentTerm || master.payment_term_cost || "Z002",
+        billedTo: sub.billTo || master.opportunity?.account?.bill_to_name || "Darshan",
+        type: "LC",
+        lcNumber: "0997877657",
+        validity: "09/12/2025",
+        totalAmount: totalValue,
+        received: 0,
+      },
+    };
+  }
+
 
   // NEW: Function to update latest approved values map
   // UPDATED: Function to update latest approved values map
@@ -381,10 +399,39 @@ export default function SubOrderFullDetails() {
     }
   }, [materialSearch, materialDropdownOpen]);
 
+  const handleRedirectToProformaInvoices = () => {
+    navigate('/performa-invoices', {
+      state: { splitOrderId: splitId }
+    });
+  };
+
   // Add this to debug editData changes
   useEffect(() => {
     console.log('Current editData products:', editData?.subOrder.products);
   }, [editData?.subOrder.products]);
+
+  const handleGenerateProformaInvoice = async () => {
+    try {
+      const payload = {
+        opportunityId: null,
+        splitOrderId: splitId,
+        invoiceData: {},
+        createdBy: user.id,
+      };
+
+      const response = await createInvoice(payload);
+
+      if (response) {
+        alert("✅ Proforma Invoice created successfully");
+        console.log("Created Invoice:", response);
+        navigate(`/performa-invoice/${response.id}`);
+      }
+    } catch (error) {
+      console.error("❌ Failed to create Proforma Invoice:", error);
+      alert("Error creating Proforma Invoice. Check console for details.");
+    }
+  };
+
 
   const validateLineItemChanges = (): boolean => {
     const errors: { [key: string]: string } = {}
@@ -446,6 +493,8 @@ export default function SubOrderFullDetails() {
     ) || false;
   };
 
+
+
   useEffect(() => {
     setIsPriceEditingDisabled(hasPendingLineItemApprovals());
   }, [approvals, splitId]);
@@ -458,6 +507,7 @@ export default function SubOrderFullDetails() {
       }
 
       const soldToPartyId = subOrderData.delivery.shipTo;
+      console.log('sales subOrderData',subOrderData)
       setLoadingLedger(true);
       try {
         const data = await approvalService.getLedgerBalance(soldToPartyId);
@@ -477,6 +527,8 @@ export default function SubOrderFullDetails() {
       fetchLedger();
     }
   }, [subOrderData]);
+
+
 
   const handleDeliverySave = () => {
     if (!editData) return;
@@ -709,7 +761,7 @@ export default function SubOrderFullDetails() {
 
       if (currentSubOrder) {
         const output = transformOrder(selectedOrder, currentSubOrder, prices);
-          console.log('output', output);
+        console.log('output', output);
         setSubOrderData(output);
         setEditData(output);
         const totalQty = output.subOrder.products.reduce((sum, product) => sum + product.quantity, 0);
@@ -799,6 +851,11 @@ export default function SubOrderFullDetails() {
     setOriginalTotal(null);
     setEditingLineItemIndex(null);
     toast.info("Changes discarded");
+
+    setShowLineItemInputs(false);
+    setShowCancelLineItem(false);
+    setLineItemChanged(false);
+    setEditingLineItemIndex(null);
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -853,47 +910,29 @@ export default function SubOrderFullDetails() {
         const updatedProducts = [...prev.subOrder.products];
         const currentProduct = { ...updatedProducts[productIndex] };
 
-        currentProduct[productField] = value;
+        // Handle the editingPrice field
+        if (productField === "editingPrice") {
+          currentProduct.editingPrice = value;
 
-        if (productField === "code") {
-          const matchedPrice = prices.find(p =>
-            p.Material === value ||
-            p.material === value ||
-            p.Material_Code === value ||
-            p.materialCode === value
-          );
+          // If it's a valid number, also update pricePerWp
+          if (value !== "" && !isNaN(Number(value))) {
+            currentProduct.pricePerWp = Number(value);
 
-          if (matchedPrice) {
-            currentProduct.name = matchedPrice.description ||
-              matchedPrice.Material_Description ||
-              matchedPrice.name ||
-              "Unknown Material";
-
-            currentProduct.wattPeak = (matchedPrice.wattPeak ||
-              matchedPrice.Wattpeak ||
-              matchedPrice.Watt_Peak ||
-              matchedPrice.watt_peak ||
-              "0").toString();
-
-            if (currentProduct.pricePerWp === 0 || currentProduct.pricePerWp === null || currentProduct.pricePerWp === undefined) {
-              currentProduct.pricePerWp = Number(matchedPrice.price ||
-                matchedPrice.Amount ||
-                matchedPrice.Price ||
-                0);
-
-              // Also set oldPricePerWp for reference
-              currentProduct.oldPricePerWp = currentProduct.pricePerWp;
-            }
+            // Recalculate total value
+            const materialMultiplier = Number(currentProduct.code.slice(-4, -1)) || 1;
+            currentProduct.totalValue = Number(currentProduct.quantity) * currentProduct.pricePerWp * materialMultiplier;
           }
-        }
+        } else {
+          currentProduct[productField] = value;
 
-        if (productField === "quantity" || productField === "pricePerWp") {
-          const materialMultiplier = Number(currentProduct.code.slice(-4, -1)) || 1;
-          currentProduct.totalValue = Number(currentProduct.quantity) * currentProduct.pricePerWp * materialMultiplier;
+          if (productField === "quantity" || productField === "pricePerWp") {
+            const materialMultiplier = Number(currentProduct.code.slice(-4, -1)) || 1;
+            currentProduct.totalValue = Number(currentProduct.quantity) * currentProduct.pricePerWp * materialMultiplier;
 
-          if (productField === "quantity" && currentProduct.quantity !== currentProduct.oldQuantity) {
-            setLineItemChanged(true);
-            setEditingLineItemIndex(productIndex);
+            if (productField === "quantity" && currentProduct.quantity !== currentProduct.oldQuantity) {
+              setLineItemChanged(true);
+              setEditingLineItemIndex(productIndex);
+            }
           }
         }
 
@@ -941,7 +980,7 @@ export default function SubOrderFullDetails() {
         quantity: 0,
         oldPricePerWp: 0,
         pricePerWp: 0,
-          originalWp: 0,
+        originalWp: 0,
         totalValue: 0,
         reason: "",
         isNew: true,
@@ -1381,545 +1420,6 @@ export default function SubOrderFullDetails() {
     return pendingNames;
   };
 
-  /*const handleSendAllApprovals = async () => {
-    const pendingApprovalNames = getPendingApprovalNames();
-  
-    if (pendingApprovalNames.length > 0) {
-      toast.error(
-        <div>
-          Cannot send new approvals while existing approvals are pending:
-          <ul className="list-disc list-inside mt-1">
-            {pendingApprovalNames.map((name, index) => (
-              <li key={index} className="text-sm">{name}</li>
-            ))}
-          </ul>
-        </div>,
-        { autoClose: 5000 }
-      );
-      return;
-    }
-  
-    if (hasAnyPendingApprovals()) {
-      toast.error("Cannot send new approvals while existing approvals are pending");
-      return;
-    }
-  
-    if (!orderSplitId || !user?.id || !subOrderData) {
-      toast.error("Missing order or user information");
-      return;
-    }
-  
-    setIsSendingApprovals(true);
-  
-    console.log("=== DEBUG: Starting approval process ===");
-    console.log("editedApprovalPrices:", editedApprovalPrices);
-    console.log("approvalReasons:", approvalReasons);
-  
-    const isSendingPaymentApproval = isNonEmptyObject(editExtractedData);
-    const isSendingLineItemChanges =
-      editData?.subOrder.products.some(
-        p => p.isNew || (!p.isRemoved && p.quantity !== p.oldQuantity && p.reason)
-      ) || Object.keys(editedApprovalQuantities).length > 0;
-  
-    const salesOrderItemsWithQuantityChange = new Set(
-      editData?.subOrder.products
-        .filter(p => !p.isRemoved && p.quantity !== p.oldQuantity && p.reason)
-        .map(p => p.salesOrderItem)
-    );
-  
-    const hasApprovalSectionPriceChanges = Object.keys(editedApprovalPrices).some(key => {
-      if (key.startsWith('main-')) return false;
-      
-      const [approvalIndex, productIndex] = key.split('-').map(Number);
-      const approval = approvals[approvalIndex];
-      const product = approval?.details?.changedProducts?.[productIndex];
-      const reason = approvalReasons[key];
-      
-      return product && 
-             editedApprovalPrices[key] !== undefined && 
-             editedApprovalPrices[key] !== product.pricePerWp &&
-             reason?.trim();
-    });
-  
-    const isSendingPriceChanges = 
-      isPriceEditMode || 
-      editData?.subOrder.products.some(p => {
-        const priceChanged = p.pricePerWp !== p.oldPricePerWp;
-        const hasQuantityChange = salesOrderItemsWithQuantityChange.has(p.salesOrderItem);
-        return priceChanged && !hasQuantityChange;
-      }) ||
-      hasApprovalSectionPriceChanges;
-  
-    console.log("📊 Change detection summary:", {
-      isSendingPaymentApproval,
-      isSendingLineItemChanges,
-      isSendingPriceChanges,
-      hasApprovalSectionPriceChanges,
-      editedApprovalPricesCount: Object.keys(editedApprovalPrices).length,
-      editedApprovalQuantitiesCount: Object.keys(editedApprovalQuantities).length
-    });
-  
-    if (isSendingLineItemChanges && !validateLineItemChanges()) {
-      toast.error("Please provide reasons for all line item changes");
-      setIsSendingApprovals(false);
-      return;
-    }
-    
-    if (isSendingPriceChanges) {
-      if (!validatePriceChanges()) {
-        toast.error("For Price Change requests, the Price Per Wp entered should be greater than the Min Price Per Wp");
-        setIsSendingApprovals(false);
-        return;
-      }
-      if (!validatePriceChangeReasons()) {
-        toast.error("Please provide reasons for all price changes");
-        setIsSendingApprovals(false);
-        return;
-      }
-    }
-  
-    const approvalsToSend: any[] = [];
-    const processedLineItems = new Set();
-  
-    console.log("🔍 Processing approval section price changes...");
-    
-    approvals
-      .filter(a => 
-        (a.requestType === "PRICE CHANGE" || a.requestType === "LINE ITEM") && 
-        a.orderSplitId === splitId
-      )
-      .forEach((approval, approvalIndex) => {
-        approval.details.changedProducts?.forEach((product, productIndex) => {
-          const key = `${approvalIndex}-${productIndex}`;
-          const editedPrice = editedApprovalPrices[key];
-          const reason = approvalReasons[key];
-  
-          const hasPriceChange = editedPrice !== undefined && editedPrice !== product.pricePerWp;
-          const hasQuantityChange = editedApprovalQuantities[key] !== undefined;
-  
-          console.log(`Checking approval ${approvalIndex}-${productIndex}:`, {
-            materialCode: product.materialCode,
-            editedPrice,
-            originalPrice: product.pricePerWp,
-            hasPriceChange,
-            hasQuantityChange,
-            reason
-          });
-  
-          if (hasPriceChange && !hasQuantityChange && reason?.trim()) {
-            const lineItemKey = `${product.salesOrderItem || "000010"}-${product.materialCode}-price-${approvalIndex}-${productIndex}`;
-  
-            if (processedLineItems.has(lineItemKey)) {
-              console.log(`Skipping duplicate price change: ${lineItemKey}`);
-              return;
-            }
-  
-            processedLineItems.add(lineItemKey);
-  
-            console.log(`💰 Creating PRICE CHANGE approval from approval section:`, {
-              materialCode: product.materialCode,
-              newPrice: editedPrice,
-              originalPrice: product.pricePerWp,
-              reason
-            });
-  
-            approvalsToSend.push({
-              orderSplitId,
-              requestType: "PRICE CHANGE",
-              requestedBy: user.id,
-              status: "Pending",
-              customer: subOrderData.subOrder.customer,
-              orderAmount: editedPrice.toString(),
-              orderId: subOrderData.subOrder.id,
-              details: {
-                soNumber: subOrderData.subOrder.id,
-                customer: subOrderData.subOrder.customer,
-                orderDate: subOrderData.subOrder.orderDate,
-                totalValue: subOrderData.subOrder.totalValue,
-                opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-                salesPerson: selectedOrder.salesPerson || "N/A",
-                crdd: subOrderData.subOrder.requestedDeliveryDate,
-                quantity: product.newQuantity,
-                changedProducts: [
-                  {
-                    materialCode: product.materialCode,
-                    materialDescription: product.materialDescription,
-                    wattPeak: product.wattPeak,
-                    oldQuantity: product.oldQuantity,
-                    newQuantity: product.newQuantity,
-                    oldPricePerWp: product.pricePerWp,
-                    pricePerWp: editedPrice,
-                    total: product.newQuantity * editedPrice,
-                    reason: reason,
-                    salesOrderItem: product.salesOrderItem,
-                    isNew: product.isNew,
-                  },
-                ],
-              },
-            });
-          }
-        });
-      });
-  
-    const allLineItemChanges: any[] = [];
-  
-    approvals
-      .filter(a =>
-        (a.requestType === "LINE ITEM" || a.requestType === "LINE ITEM UPDATE") &&
-        a.orderSplitId === splitId
-      )
-      .forEach((approval, approvalIndex) => {
-        approval.details.changedProducts?.forEach((product, productIndex) => {
-          const key = `${approvalIndex}-${productIndex}`;
-          const editedQuantity = editedApprovalQuantities[key];
-          const editedPrice = editedApprovalPrices[key];
-          const reason = approvalQtyReasons[key] ?? approvalReasons[key] ?? product.reason;
-  
-          const hasQuantityChange = editedQuantity !== undefined && editedQuantity !== product.newQuantity;
-          const hasPriceChange = editedPrice !== undefined && editedPrice !== (product.oldPricePerWp ?? product.pricePerWp);
-  
-          if (hasQuantityChange && (reason || product.reason)) {
-            const lineItemKey = `${product.salesOrderItem || "000010"}-${product.materialCode}-${approvalIndex}-${productIndex}`;
-  
-            if (processedLineItems.has(lineItemKey)) {
-              console.log(`Skipping duplicate line item: ${lineItemKey}`);
-              return;
-            }
-  
-            processedLineItems.add(lineItemKey);
-  
-            const finalQuantity = editedQuantity !== undefined ? editedQuantity : product.newQuantity;
-            const finalPrice = editedPrice !== undefined ? editedPrice : product.pricePerWp;
-  
-            allLineItemChanges.push({
-              materialCode: product.materialCode,
-              materialDescription: product.materialDescription,
-              wattPeak: product.wattPeak,
-              oldQuantity: product.oldQuantity,
-              newQuantity: finalQuantity,
-              oldPricePerWp: product.oldPricePerWp ?? product.pricePerWp,
-              pricePerWp: finalPrice,
-              total: finalQuantity * finalPrice,
-              reason: reason || product.reason || "Quantity adjustment in approval section",
-              salesOrderItem: product.salesOrderItem,
-              isNew: product.isNew || false,
-              source: 'approval_section',
-              approvalIndex: approvalIndex,
-              productIndex: productIndex
-            });
-          }
-        });
-      });
-  
-    const newLineItems = editData?.subOrder.products
-      .filter(p => p.isNew && !p.isRemoved && p.reason)
-      .map(p => {
-        const lineItemKey = `${p.code}-${p.salesOrderItem}-new`;
-        return { ...p, lineItemKey };
-      })
-      .filter(p => !processedLineItems.has(p.lineItemKey))
-      .map(p => ({
-        materialCode: p.code,
-        materialDescription: p.name,
-        wattPeak: p.wattPeak,
-        oldQuantity: p.oldQuantity || 0,
-        newQuantity: p.quantity,
-        oldPricePerWp: p.oldPricePerWp,
-        pricePerWp: p.pricePerWp,
-        total: p.totalValue,
-        reason: p.reason || "N/A",
-        isNew: true,
-        source: 'main_section_new'
-      })) || [];
-  
-    allLineItemChanges.push(...newLineItems);
-    newLineItems.forEach(item => {
-      processedLineItems.add(item.lineItemKey);
-    });
-  
-    const updatedLineItems = editData?.subOrder.products
-      .filter(p => !p.isNew && !p.isRemoved && p.quantity !== p.oldQuantity && p.reason)
-      .map(p => {
-        const lineItemKey = `${p.code}-${p.salesOrderItem || "000010"}-updated`;
-        return { ...p, lineItemKey };
-      })
-      .filter(p => {
-        const isPriceChange = isPriceEditMode &&
-          p.pricePerWp !== p.oldPricePerWp &&
-          p.reason?.trim();
-  
-        return !processedLineItems.has(p.lineItemKey) && !isPriceChange;
-      })
-      .map(p => ({
-        materialCode: p.code,
-        materialDescription: p.name,
-        wattPeak: p.wattPeak,
-        oldQuantity: p.oldQuantity,
-        newQuantity: p.quantity,
-        oldPricePerWp: p.pricePerWp,
-        pricePerWp: p.pricePerWp,
-        total: p.quantity * p.pricePerWp,
-        reason: p.reason,
-        isNew: false,
-        salesOrderItem: p.salesOrderItem || "000010",
-        source: 'main_section_updated'
-      })) || [];
-  
-    allLineItemChanges.push(...updatedLineItems);
-    updatedLineItems.forEach(item => {
-      processedLineItems.add(item.lineItemKey);
-    });
-  
-    if (allLineItemChanges.length > 0) {
-      console.log("🎯 Creating combined LINE ITEM approval with changes:", allLineItemChanges.length);
-  
-      const combinedLineItemApproval = {
-        orderSplitId,
-        requestType: "LINE ITEM",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-        details: {
-          soNumber: subOrderData.subOrder.id,
-          customer: subOrderData.subOrder.customer,
-          orderDate: subOrderData.subOrder.orderDate,
-          totalValue: subOrderData.subOrder.totalValue,
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          salesPerson: selectedOrder.salesPerson || "N/A",
-          crdd: subOrderData.subOrder.requestedDeliveryDate,
-          quantity: allLineItemChanges.reduce((sum, p) => sum + p.newQuantity, 0),
-          changedProducts: allLineItemChanges,
-          changeType: "COMBINED",
-        },
-      };
-  
-      approvalsToSend.push(combinedLineItemApproval);
-    }
-  
-    const existingProducts = editData?.subOrder.products.filter(p => !p.isNew && !p.isRemoved) || [];
-    existingProducts.forEach(product => {
-      const key = `main-${editData?.subOrder.products.indexOf(product)}`;
-      const newPrice = editedApprovalPrices[key] ?? product.pricePerWp;
-      const reason = approvalReasons[key] ?? product.reason;
-      const hasQuantityChange = salesOrderItemsWithQuantityChange.has(product.salesOrderItem);
-  
-      const shouldCreatePriceChange =
-        (isPriceEditMode && reason && reason.trim() !== "" && newPrice !== product.oldPricePerWp) ||
-        (reason && reason.trim() !== "" && newPrice !== product.oldPricePerWp && !hasQuantityChange && !product.isNew);
-  
-      if (shouldCreatePriceChange) {
-        const lineItemKey = `${product.code}-${product.salesOrderItem}-pricechange`;
-  
-        if (processedLineItems.has(lineItemKey)) {
-          return;
-        }
-        processedLineItems.add(lineItemKey);
-  
-        console.log(`Creating PRICE CHANGE approval for main product: ${product.code}`);
-  
-        approvalsToSend.push({
-          orderSplitId,
-          requestType: "PRICE CHANGE",
-          requestedBy: user.id,
-          status: "Pending",
-          customer: subOrderData.subOrder.customer,
-          orderAmount: newPrice.toString(),
-          orderId: subOrderData.subOrder.id,
-          details: {
-            soNumber: subOrderData.subOrder.id,
-            customer: subOrderData.subOrder.customer,
-            orderDate: subOrderData.subOrder.orderDate,
-            totalValue: subOrderData.subOrder.totalValue,
-            opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-            salesPerson: selectedOrder.salesPerson || "N/A",
-            crdd: subOrderData.subOrder.requestedDeliveryDate,
-            quantity: product.quantity,
-            changedProducts: [
-              {
-                materialCode: product.code,
-                materialDescription: product.name,
-                wattPeak: product.wattPeak,
-                oldQuantity: product.oldQuantity || product.quantity,
-                newQuantity: product.quantity,
-                oldPricePerWp: product.oldPricePerWp,
-                pricePerWp: newPrice,
-                total: product.quantity * newPrice,
-                reason,
-                salesOrderItem: product.salesOrderItem || "000010",
-              },
-            ],
-          },
-        });
-      }
-    });
-  
-    const hasExistingPaymentApproval = approvals.some(
-    a => a.requestType === "PAYMENT" && a.orderSplitId === splitId && a.status === "Pending"
-  );
-  
-  if (isNonEmptyObject(editExtractedData) && !hasExistingPaymentApproval) {
-      approvalsToSend.push({
-        orderSplitId,
-        requestType: "PAYMENT",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-        details: {
-          subOrder: {
-            customer: subOrderData.subOrder.customer,
-            orderDate: subOrderData.subOrder.orderDate,
-            totalValue: subOrderData.subOrder.totalValue,
-            quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
-            expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
-          },
-          masterOrder: {
-            opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-            customer: subOrderData.masterOrder.customer,
-            salesPerson: selectedOrder.salesPerson || "N/A",
-            totalValue: subOrderData.masterOrder.totalValue,
-            quantity: subOrderData.masterOrder.quantity,
-            crdd: subOrderData.masterOrder.orderDate,
-          },
-          extractedData: editExtractedData,
-        },
-      });
-      setEditExtractedData(null);
-    setShowExtractedData(false);
-    }
-  
-    const deliveryApprovals = pendingApprovals.filter(a => a.requestType === "DELIVERY_EDIT");
-    if (deliveryApprovals.length > 0) {
-      approvalsToSend.push(...deliveryApprovals);
-    }
-  
-    console.log("✅ Final approvalsToSend count:", approvalsToSend.length);
-    console.log("✅ Approval types to send:", approvalsToSend.map(a => a.requestType));
-  
-    if (approvalsToSend.length === 0) {
-      console.log("❌ No approvals to send. Reasons:", {
-        hasPriceChanges: isSendingPriceChanges,
-        hasLineItemChanges: isSendingLineItemChanges,
-        hasPaymentApproval: isSendingPaymentApproval,
-        hasDeliveryApprovals: deliveryApprovals.length > 0,
-        approvalSectionPriceChanges: hasApprovalSectionPriceChanges
-      });
-      toast.warn("No changes to send for approval");
-      setIsSendingApprovals(false);
-      return;
-    }
-  
-    const uniqueApprovals = approvalsToSend.reduce((acc, current) => {
-      const key = current.details.changedProducts
-        ?.map(product => `${product.materialCode}-${product.salesOrderItem}-${current.requestType}-${product.approvalIndex || ''}-${product.productIndex || ''}`)
-        .join('|') || current.requestType;
-      
-      if (!acc[key]) {
-        acc[key] = current;
-      }
-      return acc;
-    }, {} as Record<string, any>);
-  
-    const finalApprovalsToSend = Object.values(uniqueApprovals);
-  
-    console.log("🚀 Sending approvals:", finalApprovalsToSend.length);
-    console.log("📋 Approval details:", finalApprovalsToSend.map(a => ({
-      type: a.requestType,
-      products: a.details.changedProducts?.map(p => p.materialCode) || []
-    })));
-  
-    const hasFinalLineItemChanges = finalApprovalsToSend.some(
-      approval => approval.requestType === "LINE ITEM" || approval.requestType === "LINE ITEM UPDATE"
-    );
-  
-    const hasFinalPriceChanges = finalApprovalsToSend.some(
-      approval => approval.requestType === "PRICE CHANGE"
-    );
-  
-    if (isPriceEditMode || (hasFinalPriceChanges && !hasFinalLineItemChanges)) {
-      console.log("✅ Price Edit Mode or Pure PRICE CHANGE approval — skipping quantity validation");
-    } else if (hasFinalLineItemChanges) {
-      const totalQuantity = calculateTotalQuantityWithApprovals();
-      console.log("=== QUANTITY VALIDATION ===");
-      console.log("Original Total Quantity:", originalTotalQuantity);
-      console.log("Current Total Quantity:", totalQuantity);
-  
-      if (Math.abs(totalQuantity - originalTotalQuantity) > 0.001) {
-        toast.error(`Total quantity mismatch! Expected ${originalTotalQuantity}, but got ${totalQuantity}. Please ensure the total quantity matches the original.`);
-        setIsSendingApprovals(false);
-        return;
-      }
-      console.log("✅ Quantity validation passed");
-    }
-  
-    try {
-      for (const req of finalApprovalsToSend) {
-        await sendApprovalRequest(req);
-        await fetchApprovals();
-        await addActivityComment("Approval Sent", `${req.requestType} approval sent for sub-order ${subOrderData.subOrder.id}`);
-        toast.success(`${req.requestType} approval request sent!`);
-      }
-  
-      setIsPriceEditMode(false);
-      setEditExtractedData(null);
-      setPendingApprovals([]);
-      setShowLineItemInputs(false);
-      setEditedApprovalPrices({});
-      setEditedApprovalQuantities({});
-      setApprovalReasons({});
-      setApprovalQtyReasons({});
-      setEditingApprovalPrice(null);
-      setIsPriceEditingMode(false);
-      setIsEditingExtracted(false);
-      setShowExtractedData(false);
-      setLineItemChanged(false);
-      setPricePerWp(false);
-      setEditingLineItemIndex(null);
-      setShowCancelLineItem(false);
-       useDocumentStore.getState().clearExtractedData();
-      
-      setEditData(prev => {
-        if (!prev) return prev;
-        const resetProducts = prev.subOrder.products.map(p => ({
-          ...p,
-          oldQuantity: p.quantity,
-          oldPricePerWp: p.pricePerWp,
-          reason: "",
-          isNew: false,
-          isRemoved: false,
-          isEditingPrice: false
-        }));
-        return {
-          ...prev,
-          subOrder: {
-            ...prev.subOrder,
-            products: resetProducts.filter(p => !p.isRemoved),
-          },
-        };
-      });
-  
-      if (selectedOrder && splitId) {
-        const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
-        if (currentSubOrder) {
-          const output = transformOrder(selectedOrder, currentSubOrder, prices);
-          setSubOrderData(output);
-          setEditData(output);
-        }
-      }
-  
-      toast.success("All approvals sent successfully!");
-      
-    } catch (error: any) {
-      console.error("Error sending approval request:", error);
-      toast.error(error.response?.data?.message || error.message || "Failed to send approval requests");
-    } finally {
-      setIsSendingApprovals(false);
-    }
-  };*/
-
   // Function to get latest approved delivery values from approvals
   const getLatestApprovedDeliveryValues = (): { incoterm: string; shipFrom: string; shipTo: string } | null => {
     if (!approvals || !subOrderData) return null;
@@ -2020,7 +1520,8 @@ export default function SubOrderFullDetails() {
     const isSendingPriceChanges =
       isPriceEditMode ||
       editData?.subOrder.products.some(p => {
-        const priceChanged = p.pricePerWp !== p.oldPricePerWp;
+        const priceChanged = (p.editingPrice !== undefined && p.editingPrice !== "" && Number(p.editingPrice) !== p.oldPricePerWp) ||
+          (p.pricePerWp !== p.oldPricePerWp);
         const hasQuantityChange = salesOrderItemsWithQuantityChange.has(p.salesOrderItem);
         return priceChanged && !hasQuantityChange;
       }) ||
@@ -2047,8 +1548,7 @@ export default function SubOrderFullDetails() {
 
     const approvalsToSend: any[] = [];
     const processedLineItems = new Set();
-
-    console.log("🔍 Processing approval section price changes...");
+    const allPriceChanges: any[] = [];
 
     // Process approval section price changes
     approvals
@@ -2075,44 +1575,29 @@ export default function SubOrderFullDetails() {
             }
 
             processedLineItems.add(lineItemKey);
+            const materialMultiplier = Number(product.materialCode.slice(-4, -1)) || 1;
 
 
-            approvalsToSend.push({
-              orderSplitId,
-              requestType: "PRICE CHANGE",
-              requestedBy: user.id,
-              status: "Pending",
-              customer: subOrderData.subOrder.customer,
-              orderAmount: editedPrice.toString(),
-              orderId: subOrderData.subOrder.id,
-              details: {
-                soNumber: subOrderData.subOrder.id,
-                customer: subOrderData.subOrder.customer,
-                orderDate: subOrderData.subOrder.orderDate,
-                totalValue: subOrderData.subOrder.totalValue,
-                opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-                salesPerson: selectedOrder.salesPerson || "N/A",
-                crdd: subOrderData.subOrder.requestedDeliveryDate,
-                quantity: product.newQuantity,
-                masterOrderQuantity: subOrderData.masterOrder.quantity,
-                masterOrderTotalvalue:subOrderData.masterOrder.totalValue,
-                changedProducts: [
-                  {
-                    materialCode: product.materialCode,
-                    materialDescription: product.materialDescription,
-                    wattPeak: product.wattPeak,
-                    oldQuantity: product.oldQuantity,
-                    newQuantity: product.newQuantity,
-                    oldPricePerWp: product.pricePerWp,
-                    pricePerWp: editedPrice,
-                    originalWp: product.originalWp,
-                    total: product.newQuantity * editedPrice,
-                    reason: reason,
-                    salesOrderItem: product.salesOrderItem, // Keep original salesOrderItem
-                    isNew: product.isNew,
-                  },
-                ],
-              },
+
+
+            allPriceChanges.push({
+              materialCode: product.materialCode,
+              materialDescription: product.materialDescription,
+              wattPeak: product.wattPeak,
+              oldQuantity: product.oldQuantity,
+              newQuantity: product.newQuantity,
+              oldPricePerWp: product.pricePerWp,
+              pricePerWp: editedPrice,
+              originalWp: product.originalWp,
+              newTotal: product.newQuantity * editedPrice * materialMultiplier,
+              oldTotal: product.newQuantity * product.pricePerWp * materialMultiplier,
+              reason: reason,
+              salesOrderItem: product.salesOrderItem,
+              crdd: subOrderData.masterOrder.crdd,
+              isNew: product.isNew,
+              source: 'approval_section',
+              approvalIndex: approvalIndex,
+              productIndex: productIndex
             });
           }
         });
@@ -2158,7 +1643,7 @@ export default function SubOrderFullDetails() {
               newQuantity: finalQuantity,
               oldPricePerWp: product.oldPricePerWp ?? product.pricePerWp,
               pricePerWp: finalPrice,
-              originalWp: product.originalWp, 
+              originalWp: product.originalWp,
               total: finalQuantity * finalPrice,
               reason: reason || product.reason || "Quantity adjustment in approval section",
               salesOrderItem: product.salesOrderItem, // Keep original salesOrderItem
@@ -2187,8 +1672,8 @@ export default function SubOrderFullDetails() {
         newQuantity: p.quantity,
         oldPricePerWp: p.oldPricePerWp,
         pricePerWp: p.pricePerWp,
-         originalWp: p.originalWp,
-        total:p.totalValue,
+        originalWp: p.originalWp,
+        total: p.totalValue,
         reason: p.reason || "N/A",
         isNew: true,
         source: 'main_section_new'
@@ -2206,20 +1691,30 @@ export default function SubOrderFullDetails() {
         const baseItem = p.salesOrderItem || "000010";
         const uniqueSalesOrderItem = `${baseItem}`;
         const lineItemKey = `${p.code}-${uniqueSalesOrderItem}-updated`;
-        return { ...p, lineItemKey, uniqueSalesOrderItem };
+
+        const latestApprovedValues = getLatestApprovedValues(
+          p.code,
+          p.salesOrderItem,
+          approvals,
+          subOrderData?.subOrder.id || ""
+        );
+
+        const latestQuantity = latestApprovedValues?.quantity || p.oldQuantity;
+        return { ...p, lineItemKey, uniqueSalesOrderItem, latestQuantity };
       })
       .filter(p => {
         const isPriceChange = isPriceEditMode &&
           p.pricePerWp !== p.oldPricePerWp &&
           p.reason?.trim();
 
-        return !processedLineItems.has(p.lineItemKey) && !isPriceChange;
+        const hasQuantityChange = p.quantity !== p.latestQuantity;
+        return !processedLineItems.has(p.lineItemKey) && !isPriceChange && hasQuantityChange;
       })
       .map(p => ({
-        materialCode: p.code,
-        materialDescription: p.name,
-        wattPeak: p.wattPeak,
-        oldQuantity: p.oldQuantity,
+        materialCode: selectedOrder.lineItems[0].material_code,
+        materialDescription: selectedOrder.lineItems[0].material_description,
+        wattPeak: selectedOrder.lineItems[0].wattPeak,
+        oldQuantity: p.latestQuantity,
         newQuantity: p.quantity,
         oldPricePerWp: p.pricePerWp,
         pricePerWp: p.pricePerWp,
@@ -2253,12 +1748,13 @@ export default function SubOrderFullDetails() {
           totalValue: subOrderData.subOrder.totalValue,
           opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
           salesPerson: selectedOrder.salesPerson || "N/A",
-          crdd: subOrderData.subOrder.requestedDeliveryDate,
+          crdd: subOrderData.masterOrder.crdd,
           quantity: allLineItemChanges.reduce((sum, p) => sum + p.newQuantity, 0),
           changedProducts: allLineItemChanges,
           changeType: "COMBINED",
           masterOrderQuantity: subOrderData.masterOrder.quantity,
-           masterOrderTotalvalue:subOrderData.masterOrder.totalValue,
+          masterOrderTotalvalue: subOrderData.masterOrder.totalValue,
+          expectedDeliveryDate: subOrderData?.subOrder?.requestedDeliveryDate || '',
         },
       };
 
@@ -2269,9 +1765,23 @@ export default function SubOrderFullDetails() {
     const existingProducts = editData?.subOrder.products.filter(p => !p.isNew && !p.isRemoved) || [];
     existingProducts.forEach(product => {
       const key = `main-${editData?.subOrder.products.indexOf(product)}`;
-      const newPrice = editedApprovalPrices[key] ?? product.pricePerWp;
+      const newPrice = product.editingPrice !== undefined && product.editingPrice !== ""
+        ? Number(product.editingPrice)
+        : (editedApprovalPrices[key] ?? product.pricePerWp);
       const reason = approvalReasons[key] ?? product.reason;
       const hasQuantityChange = salesOrderItemsWithQuantityChange.has(product.salesOrderItem);
+
+      const salesOrderItem = product.salesOrderItem || "000010";
+      const latestApprovedValues = getLatestApprovedValues(
+        product.code,
+        salesOrderItem,
+        approvals,
+        subOrderData?.subOrder.id || ""
+      );
+
+      // Use the latest approved price as old price, fallback to current oldPricePerWp
+      const correctOldPrice = latestApprovedValues?.pricePerWp || product.oldPricePerWp || product.pricePerWp;
+
 
       const shouldCreatePriceChange =
         (isPriceEditMode && reason && reason.trim() !== "" && newPrice !== product.oldPricePerWp) ||
@@ -2285,44 +1795,61 @@ export default function SubOrderFullDetails() {
         }
         processedLineItems.add(lineItemKey);
 
-        approvalsToSend.push({
-          orderSplitId,
-          requestType: "PRICE CHANGE",
-          requestedBy: user.id,
-          status: "Pending",
-          customer: subOrderData.subOrder.customer,
-          orderAmount: newPrice.toString(),
-          orderId: subOrderData.subOrder.id,
-          details: {
-            soNumber: subOrderData.subOrder.id,
-            customer: subOrderData.subOrder.customer,
-            orderDate: subOrderData.subOrder.orderDate,
-            totalValue: totalAmount,
-            opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-            salesPerson: selectedOrder.salesPerson || "N/A",
-            crdd: subOrderData.subOrder.requestedDeliveryDate,
-            quantity: product.quantity,
-            masterOrderQuantity: subOrderData.masterOrder.quantity,
-              masterOrderTotalvalue:subOrderData.masterOrder.totalValue,
-            changedProducts: [
-              {
-                materialCode: product.code,
-                materialDescription: product.name,
-                wattPeak: product.wattPeak,
-                oldQuantity: product.oldQuantity || product.quantity,
-                newQuantity: product.quantity,
-                oldPricePerWp: product.oldPricePerWp,
-                pricePerWp: newPrice,
-                  originalWp: product.originalWp,
-                total: product.quantity * newPrice,
-                reason,
-                salesOrderItem: product.salesOrderItem || "000010", // Use actual salesOrderItem
-              },
-            ],
-          },
+        const materialMultiplier = Number(product.code.slice(-4, -1)) || 1;
+
+        allPriceChanges.push({
+          materialCode: product.code,
+          materialDescription: selectedOrder.lineItems[0].material_description,
+          wattPeak: selectedOrder.lineItems[0].wattPeak,
+          oldQuantity: product.oldQuantity || product.quantity,
+          newQuantity: product.quantity,
+          oldPricePerWp: correctOldPrice,
+          pricePerWp: newPrice,
+          originalWp: product.originalWp,
+          oldTotal: product.quantity * correctOldPrice * materialMultiplier,
+          newTotal: product.quantity * newPrice * materialMultiplier,
+          reason,
+          salesOrderItem: product.salesOrderItem || "000010",
+          source: 'main_section',
+          productIndex: editData?.subOrder.products.indexOf(product)
         });
       }
     });
+
+    if (allPriceChanges.length > 0) {
+      const combinedPriceChangeApproval = {
+        orderSplitId,
+        requestType: "PRICE CHANGE",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: subOrderData.subOrder.customer,
+        orderAmount: allPriceChanges.reduce((sum, p) => sum + p.newTotal, 0).toString(),
+        orderId: subOrderData.subOrder.id,
+        details: {
+          soNumber: subOrderData.subOrder.id,
+          customer: subOrderData.subOrder.customer,
+          orderDate: subOrderData.subOrder.orderDate,
+          masterCrdd: subOrderData.masterOrder.crdd,
+          totalValue: totalAmount,
+          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+          salesPerson: selectedOrder.salesPerson || "N/A",
+          totalquantity: originalTotalQuantity,
+          crdd: subOrderData.subOrder.requestedDeliveryDate,
+          masterOrderQuantity: subOrderData.masterOrder.quantity,
+          masterOrderTotalvalue: subOrderData.masterOrder.totalValue,
+          changedProducts: allPriceChanges,
+          changeType: "COMBINED_PRICE_CHANGE",
+          totalOldValue: allPriceChanges.reduce((sum, p) => sum + p.oldTotal, 0),
+          totalNewValue: allPriceChanges.reduce((sum, p) => sum + p.newTotal, 0),
+          expectedDeliveryDate: subOrderData?.subOrder?.requestedDeliveryDate || '',
+        },
+      };
+
+      approvalsToSend.push(combinedPriceChangeApproval);
+      console.log(`✅ Combined ${allPriceChanges.length} price changes into single request`);
+    }
+
+    // 4. PROCESS LINE ITEM CHANGES (keep your existing line item logic)
 
     // Process payment approvals
     const hasExistingPaymentApproval = approvals.some(
@@ -2422,25 +1949,25 @@ export default function SubOrderFullDetails() {
     try {
 
       console.group("🧾 Final Approvals to Send");
-finalApprovalsToSend.forEach((approval, index) => {
-  console.log(`\n📦 [${index + 1}] Request Type: ${approval.requestType}`);
-  console.log("➡️ Approval Payload:", approval);
+      finalApprovalsToSend.forEach((approval, index) => {
+        console.log(`\n📦 [${index + 1}] Request Type: ${approval.requestType}`);
+        console.log("➡️ Approval Payload:", approval);
 
-  if (approval.details?.changedProducts?.length > 0) {
-    approval.details.changedProducts.forEach((p, i) => {
-      console.log(`   🔹 Product ${i + 1}:`);
-      console.log(`      - Material Code: ${p.materialCode}`);
-      console.log(`      - SalesOrderItem: ${p.salesOrderItem}`);
-      console.log(`      - Old Price/Wp: ${p.oldPricePerWp}`);
-      console.log(`      - New Price/Wp: ${p.pricePerWp}`);
-      console.log(`      - Original Wp: ${p.originalWp}`);
-      console.log(`      - Reason: ${p.reason}`);
-    });
-  } else {
-    console.log("   ⚠️ No changedProducts found for this request");
-  }
-});
-console.groupEnd();
+        if (approval.details?.changedProducts?.length > 0) {
+          approval.details.changedProducts.forEach((p, i) => {
+            console.log(`   🔹 Product ${i + 1}:`);
+            console.log(`      - Material Code: ${p.materialCode}`);
+            console.log(`      - SalesOrderItem: ${p.salesOrderItem}`);
+            console.log(`      - Old Price/Wp: ${p.oldPricePerWp}`);
+            console.log(`      - New Price/Wp: ${p.pricePerWp}`);
+            console.log(`      - Original Wp: ${p.originalWp}`);
+            console.log(`      - Reason: ${p.reason}`);
+          });
+        } else {
+          console.log("   ⚠️ No changedProducts found for this request");
+        }
+      });
+      console.groupEnd();
 
       for (const req of finalApprovalsToSend) {
         await sendApprovalRequest(req);
@@ -2506,7 +2033,6 @@ console.groupEnd();
       setIsSendingApprovals(false);
     }
   };
-
 
   // Add these functions near your other handler functions:
 
@@ -2695,7 +2221,7 @@ console.groupEnd();
         // Use the price from the matched material
         const newPrice = Number(matchedPrice.price || 0);
         currentProduct.pricePerWp = newPrice;
-          currentProduct.originalWp = newPrice;
+        currentProduct.originalWp = newPrice;
         currentProduct.oldPricePerWp = newPrice;
 
         // Calculate total value
@@ -2789,40 +2315,203 @@ console.groupEnd();
       return;
     }
 
-    let req = {
-      orderSplitId,
-      requestType: "EXCEPTION",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: subOrderData.subOrder.customer,
-      orderAmount: subOrderData.subOrder.totalValue.toString(),
-      orderId: subOrderData.subOrder.id,
-      details: {
-        ...subOrderData
-      },
-    }
+    setIsSendingException(true);
 
     try {
-      console.log("Sending approval request:", req);
-      await sendApprovalRequest(req);
+      // Get current display state of ALL products (main + approval sections)
+      const allDisplayProducts = [];
+
+      // Add main section products
+      if (editData?.subOrder.products) {
+        editData.subOrder.products
+          .filter(p => !p.isRemoved)
+          .forEach(product => {
+            const displayValues = getProductDisplayValues(product);
+            allDisplayProducts.push({
+              source: 'main_section',
+              materialCode: product.code,
+              materialDescription: product.name,
+              wattPeak: product.wattPeak,
+              displayQuantity: displayValues.quantity,
+              displayPricePerWp: displayValues.pricePerWp,
+              displayTotalValue: displayValues.totalValue,
+              salesOrderItem: product.salesOrderItem || "000010",
+              hasLatestApproved: displayValues.hasLatestApproved,
+              approvalInfo: displayValues.approvalInfo
+            });
+          });
+      }
+
+      // Add approval section products
+      approvalGroups.forEach((group, groupIndex) => {
+        group.products.forEach((product, productIndex) => {
+          const key = `${groupIndex}-${productIndex}`;
+          const editedQuantity = editedApprovalQuantities[key];
+          const editedPrice = editedApprovalPrices[key];
+
+          allDisplayProducts.push({
+            source: 'approval_section',
+            materialCode: product.materialCode,
+            materialDescription: product.materialDescription,
+            wattPeak: product.wattPeak,
+            displayQuantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
+            displayPricePerWp: editedPrice !== undefined ? editedPrice : product.pricePerWp,
+            displayTotalValue: product.total,
+            salesOrderItem: product.salesOrderItem || "000010",
+            approvalGroupIndex: groupIndex,
+            approvalProductIndex: productIndex,
+            approvalType: group.approvals[0]?.type,
+            approvalStatus: group.approvals[0]?.status,
+            hasEdits: editedQuantity !== undefined || editedPrice !== undefined
+          });
+        });
+      });
+
+      // NEW: Filter to only include the latest updated salesOrderItem payloads
+      const filteredProducts = filterLatestSalesOrderItems(allDisplayProducts);
+      console.log('suborder total value', totalAmount.toString());
+
+      const exceptionPayload = {
+        orderSplitId,
+        requestType: "EXCEPTION",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: subOrderData.subOrder.customer,
+        orderAmount: totalAmount.toString(),
+        orderId: subOrderData.subOrder.id,
+        details: {
+          ...subOrderData,
+          // Replace products with filtered comprehensive data
+          products: filteredProducts,
+          subOrderTotalValue: totalAmount,
+          // Include summary information
+          summary: {
+            totalProducts: filteredProducts.length,
+            mainSectionProducts: filteredProducts.filter(p => p.source === 'main_section').length,
+            approvalSectionProducts: filteredProducts.filter(p => p.source === 'approval_section').length,
+            totalQuantity: calculateTotalQuantityWithApprovals(),
+            hasEdits: filteredProducts.some(p => p.hasEdits) ||
+              editedApprovalPrices.length > 0 ||
+              editedApprovalQuantities.length > 0
+          }
+        }
+      };
+
+      console.log("Sending filtered exception approval:", exceptionPayload);
+      await sendApprovalRequest(exceptionPayload);
 
       await addActivityComment(
         "Exception Sent",
-        `Exception approval sent for sub-order ${subOrderData.subOrder.id}`
+        `EXCEPTION APPROVAL sent for ${subOrderData.subOrder.id}`
       );
 
-      toast.success(`Exception approval request sent!`);
+      toast.success(`Exception approval sent`);
       await fetchApprovals();
+
     } catch (error: any) {
-      console.error("Error sending approval request:", error);
-      const errorMessage = error.response?.data?.message ||
-        error.response?.data?.error ||
-        error.message ||
-        "Failed to send one or more approval requests";
-      toast.error(errorMessage);
+      console.error("Error sending exception approval:", error);
+      toast.error(error.response?.data?.message || error.message || "Failed to send exception approval");
+    } finally {
+      setIsSendingException(false);
     }
   };
 
+  // NEW: Function to filter only the latest updated salesOrderItem payloads
+  const filterLatestSalesOrderItems = (products: any[]) => {
+    // Group products by salesOrderItem
+    const groupedBySalesOrderItem = products.reduce((acc, product) => {
+      const salesOrderItem = product.salesOrderItem || "000010";
+      if (!acc[salesOrderItem]) {
+        acc[salesOrderItem] = [];
+      }
+      acc[salesOrderItem].push(product);
+      return acc;
+    }, {});
+
+    // For each salesOrderItem group, find the product with the latest update
+    const filteredProducts = [];
+
+    Object.keys(groupedBySalesOrderItem).forEach(salesOrderItem => {
+      const productsInGroup = groupedBySalesOrderItem[salesOrderItem];
+
+      if (productsInGroup.length === 1) {
+        // Only one product for this salesOrderItem, include it
+        filteredProducts.push(productsInGroup[0]);
+      } else {
+        // Multiple products for same salesOrderItem, find the latest one
+        // Priority: products with edits > products with latest approved > others
+
+        const productsWithEdits = productsInGroup.filter(p => p.hasEdits);
+        if (productsWithEdits.length > 0) {
+          // Include products that have edits
+          filteredProducts.push(...productsWithEdits);
+        } else {
+          // Find products with latest approval info
+          const productsWithApprovalInfo = productsInGroup.filter(p => p.approvalInfo);
+
+          if (productsWithApprovalInfo.length > 0) {
+            // Sort by approval date descending and take the latest
+            const sortedByApprovalDate = productsWithApprovalInfo.sort((a, b) =>
+              new Date(b.approvalInfo.approvalDate).getTime() - new Date(a.approvalInfo.approvalDate).getTime()
+            );
+            filteredProducts.push(sortedByApprovalDate[0]);
+          } else {
+            // No approval info, just take the first one (or implement other logic)
+            filteredProducts.push(productsInGroup[0]);
+          }
+        }
+      }
+    });
+
+    console.log("Filtered products for exception approval:", filteredProducts);
+    return filteredProducts;
+  };
+
+  // ALTERNATIVE: More sophisticated filtering based on your specific business rules
+  const filterLatestSalesOrderItemsAdvanced = (products: any[]) => {
+    // Group by salesOrderItem and materialCode combination
+    const productMap = new Map();
+
+    products.forEach(product => {
+      const key = `${product.salesOrderItem}-${product.materialCode}`;
+      const existingProduct = productMap.get(key);
+
+      if (!existingProduct) {
+        // First time seeing this combination
+        productMap.set(key, product);
+      } else {
+        // Decide which one to keep based on your business rules
+        // Priority rules:
+        // 1. Products with edits
+        // 2. Products from main section
+        // 3. Products with latest approval
+        // 4. Higher quantity (or other criteria)
+
+        const currentHasEdits = product.hasEdits;
+        const existingHasEdits = existingProduct.hasEdits;
+
+        if (currentHasEdits && !existingHasEdits) {
+          productMap.set(key, product);
+        } else if (!currentHasEdits && existingHasEdits) {
+          // Keep existing one with edits
+        } else if (product.source === 'main_section' && existingProduct.source === 'approval_section') {
+          productMap.set(key, product);
+        } else if (product.approvalInfo && existingProduct.approvalInfo) {
+          // Both have approval info, take the latest
+          const currentDate = new Date(product.approvalInfo.approvalDate);
+          const existingDate = new Date(existingProduct.approvalInfo.approvalDate);
+          if (currentDate > existingDate) {
+            productMap.set(key, product);
+          }
+        } else if (product.approvalInfo && !existingProduct.approvalInfo) {
+          productMap.set(key, product);
+        }
+        // Add more business rules as needed
+      }
+    });
+
+    return Array.from(productMap.values());
+  };
   const handleEditPriceAll = () => {
     setIsPriceEditingMode(true);
     setIsPriceEditMode(true);
@@ -2908,6 +2597,7 @@ console.groupEnd();
       const updatedProducts = prev.subOrder.products.map(product => ({
         ...product,
         pricePerWp: product.oldPricePerWp || product.pricePerWp,
+        editingPrice: undefined,
         totalValue: product.quantity * (product.oldPricePerWp || product.pricePerWp),
         isEditingPrice: false,
         reason: ""
@@ -3262,103 +2952,116 @@ console.groupEnd();
                 </button>
               </>
             ) : (
-              <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
-                Edit
-              </button>
+              <div className="flex gap-x-2">
+                <button
+                  onClick={handleGenerateProformaInvoice}
+                  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+                >
+                  Generate Perfoma Invoice
+                </button>
+                <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
+                  Edit
+                </button>
+                <button><img src={Redirect} onClick={handleRedirectToProformaInvoices} /></button>
+              </div>
+
             )}
           </div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">So Number</div>
-            <div>{subOrderData.subOrder.id || "-"}</div>
+
+        {/* Sub Order Details with solid vertical separators */}
+        <div className="grid grid-cols-2 md:grid-cols-6 text-sm divide-x divide-gray-300">
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">So Number</div>
+            <div className="text-[#3D404A] font-medium">{subOrderData.subOrder.id || "-"}</div>
           </div>
-          <div>
-            <div className="text-gray-500">Customer</div>
-            <div>{subOrderData.subOrder.customer}</div>
+
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Customer</div>
+            <div className="text-[#3D404A] font-medium">{subOrderData.subOrder.customer}</div>
           </div>
-          <div>
-            <div className="text-gray-500">Order date</div>
-            <div>
-              {subOrderData?.masterOrder?.orderDate
-                ? new Date(subOrderData.masterOrder.orderDate)
-                  .toLocaleDateString("en-GB")
-                  .replace(/\//g, "-")
-                : ""}
+
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Order date</div>
+            <div className="text-[#3D404A] font-medium">
+              {subOrderData.subOrder.orderDate}
             </div>
           </div>
 
-          <div>
-            <div className="text-gray-500">Quantity</div>
-            <div>{originalTotalQuantity}</div>
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Quantity</div>
+            <div className="text-[#3D404A] font-medium">{originalTotalQuantity}</div>
           </div>
 
-          <div>
-            <div className="text-gray-500">Total Value</div>
-            <div>₹{totalAmount}</div>
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Total Value</div>
+            <div className="text-[#3D404A] font-medium">₹{totalAmount}</div>
           </div>
 
-          <div>
-            <div className="text-gray-500">Expected Delivery</div>
-
-            <div>
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Expected Delivery</div>
+            <div className="text-[#3D404A] font-medium">
               {currentSubOrder?.requestedDeliveryDate || subOrderData?.subOrder?.requestedDeliveryDate ?
                 new Date(currentSubOrder?.requestedDeliveryDate || subOrderData.subOrder.requestedDeliveryDate).toLocaleDateString("en-GB").replace(/\//g, "-")
                 : "N/A"
               }
             </div>
-
           </div>
         </div>
 
-        <h3 className="font-medium text-[#7D7D7D] mb-4 mt-4">Master Order Detail</h3>
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-sm">
-          <div>
-            <div className="text-gray-500">Opportunity ID</div>
-            <div>{selectedOrder.opportunity?.opportunity_id || ''}</div>
-          </div>
-          <div>
-            <div className="text-gray-500">Customer</div>
-            <div>{subOrderData.masterOrder.customer}</div>
-          </div>
+        {/* Horizontal dotted line separator between entities */}
+        <hr
+          className="my-5 border-0"
+          style={{
+            borderTop: "1px dotted #D0D3D9",
+            borderImage:
+              "repeating-linear-gradient(to right, #D0D3D9 0, #D0D3D9 16px, transparent 16px, transparent 32px) 1",
+          }}
+        />
 
-          <div>
-            <div className="text-gray-500">Quantity</div>
-            <div>{subOrderData.masterOrder.quantity}</div>
-          </div>
+        <h3 className="font-semibold text-[#7D7D7D] mb-4">
+          Master Order Detail
+        </h3>
 
-
-          <div>
-            <div className="text-gray-500">Product</div>
-            <div>{subOrderData.masterOrder.product}</div>
-          </div>
-
-
-          <div>
-            <div className="text-gray-500">Total Value</div>
-            <div>₹{masterOrderTotalvalue}</div>
+        {/* Master Order Details with solid vertical separators */}
+        <div className="grid grid-cols-2 md:grid-cols-6 text-sm divide-x divide-gray-300">
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Opportunity ID</div>
+            <div className="text-[#3D404A] font-medium">{selectedOrder.opportunity?.opportunity_id || ''}</div>
           </div>
 
-          <div>
-            <div className="text-gray-500">CRDD</div>
-            <div>  {subOrderData?.masterOrder?.orderDate
-                ? new Date(subOrderData.masterOrder.orderDate)
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Customer</div>
+            <div className="text-[#3D404A] font-medium">{subOrderData.masterOrder.customer}</div>
+          </div>
+
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Quantity</div>
+            <div className="text-[#3D404A] font-medium">{subOrderData.masterOrder.quantity}</div>
+          </div>
+
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Sales Person</div>
+            <div className="text-[#3D404A] font-medium">{selectedOrder.opportunity.opportunity_owner}</div>
+          </div>
+
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">Total Value</div>
+            <div className="text-[#3D404A] font-medium">₹{masterOrderTotalvalue}</div>
+          </div>
+
+          <div className="px-4 py-2">
+            <div className="text-[#3D404A] font-normal">CRDD</div>
+            <div className="text-[#3D404A] font-medium">
+              {subOrderData?.masterOrder?.crdd
+                ? new Date(subOrderData.masterOrder.crdd)
                   .toLocaleDateString("en-GB")
                   .replace(/\//g, "-")
-                : ""}</div>
+                : "N/A"}
+            </div>
           </div>
-
-
-
-
-
-
-
         </div>
-
-
       </div>
-
       {/* Product Details */}
       <div className="bg-[#FFFFFF] p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
@@ -3446,6 +3149,7 @@ console.groupEnd();
                     const approvalProduct = approvalGroup?.products.find(ap =>
                       ap.materialCode === product.code
                     );
+
                     const approvalStatus = approvalGroup?.approvals[0]?.status;
                     const approvalType = approvalGroup?.approvals[0]?.type;
                     const hasPendingChanges = approvalStatus === "Pending" && approvalProduct && (
@@ -3463,27 +3167,28 @@ console.groupEnd();
                       <div key={globalIndex} className="grid grid-cols-13 gap-4 text-sm mb-4 p-3 bg-white rounded-lg items-start relative">
                         {/* Material Code */}
                         <div className="col-span-2 pr-4 border-r border-gray-300">
-                          <div className="text-gray-500 mb-1">Material Code</div>
+                          <div className="text-[#3D404A] font-normal">Material Code</div>
                           <div className="text-blue-600 underline cursor-pointer" onClick={() => navigateToBom(product.code)}>
-                            {product.code}
+                            {selectedOrder.lineItems[0].material_code}
+
                           </div>
                         </div>
 
-                        {/* Material Description */}
+                        {/* Material Descritpion */}
                         <div className="col-span-3 pr-4 border-r border-gray-300">
-                          <div className="text-gray-500 mb-1">Material Description</div>
-                          <div>{product.name}</div>
+                          <div className="text-[#3D404A] font-normal">Material Description</div>
+                          <div>{selectedOrder.lineItems[0].material_description}</div>
                         </div>
 
                         {/* Watt Peak */}
                         <div className="col-span-1.5 pr-4 border-r border-gray-300">
-                          <div className="text-gray-500 mb-1">Watt Peak</div>
-                          <div>{product.wattPeak}</div>
+                          <div className="text-[#3D404A] font-normal">Watt Peak</div>
+                          <div>{selectedOrder.lineItems[0].wattPeak}</div>
                         </div>
 
                         {/* Quantity - UPDATED: Show latest approved values */}
                         <div className="col-span-1 pr-4 border-r border-gray-300">
-                          <div className="text-gray-500 mb-1">Quantity</div>
+                          <div className="text-[#3D404A] font-normal">Quantity</div>
                           {showLineItemInputs ? (
                             <div>
                               <input
@@ -3510,7 +3215,7 @@ console.groupEnd();
                               {hasPendingChanges ? (
                                 <div className="space-y-1">
                                   <div className="text-xs text-gray-500">
-                                 
+
                                   </div>
                                   <div>
                                     {approvalProduct.newQuantity}
@@ -3532,11 +3237,11 @@ console.groupEnd();
 
                         {/* Quantity in Watt - UPDATED: Show latest approved values */}
                         <div className="col-span-2 pr-4 border-r border-gray-300">
-                          <div className="text-gray-500 mb-1">Quantity(W)</div>
+                          <div className="text-[#3D404A] font-normal">Quantity(W)</div>
                           <div>
                             {(() => {
                               let displayQuantity = displayValues.quantity;
-                              const totalKw = product.wattPeak * displayQuantity;
+                              const totalKw = selectedOrder.lineItems[0].wattPeak * displayQuantity;
                               if (totalKw >= 1000_000) {
                                 return `${(totalKw / 1_000_000).toFixed(2)} MW`;
                               } else if (totalKw >= 1000) {
@@ -3549,23 +3254,23 @@ console.groupEnd();
                           </div>
                         </div>
 
-                           <div className="col-span-1 pr-4 border-r border-gray-300">
-          <div className="text-gray-500 mb-1">Min Price Per WP</div>
-          <div className="text-gray-600 font-medium">
-            {product.originalWp}
-          </div>
-        </div>
+                        {isEditing && (
+                          <div className="col-span-1 pr-4 border-r border-gray-300">
+                            <div className="text-[#3D404A] font-normal">Min Price Per WP</div>
+                            <div className="text-gray-600 font-medium">
+                              {product.originalWp}
+                            </div>
+                          </div>
+                        )}
 
-
-                        {/* Price Per Wp - UPDATED: Show latest approved values */}
+                        {/* Price Per Wp - UPDATED: Show latest approved values 
                         <div className="col-span-2 pr-4 border-r border-gray-300">
-                          <div className="text-gray-500 mb-1">Sales Price Per Wp</div>
+                          <div className="text-[#3D404A] font-normal"> {isPriceEditingMode ? "Enter New Price" : "Sales Price Per Wp"}</div>
                           {isPriceEditingMode ? (
                             <div className="space-y-1">
-                              {/*<div className="text-xs text-gray-500">Original: {product.oldPricePerWp || product.pricePerWp}</div> */}
                               <input
                                 type="number"
-                                value={product.pricePerWp}
+                                  value={isPriceEditingMode ? "" : product.pricePerWp || ""}
                                 onChange={(e) => handleInputChange("subOrder", `products.${globalIndex}.pricePerWp`, Number(e.target.value))}
                                 className="border rounded p-1 w-full"
                                 disabled={hasPendingApprovals(product.code, product.salesOrderItem || "000010") &&
@@ -3583,8 +3288,67 @@ console.groupEnd();
                               {hasPendingChanges ? (
                                 <div className="space-y-1">
                                   <div className="text-xs text-gray-500">
-                                    
+
                                   </div>
+                                  <div className="text-gray-600 font-medium">
+                                    {approvalProduct.pricePerWp}
+                                  </div>
+                                </div>
+                              ) : hasLatestApproved ? (
+                                <div className="space-y-1">
+                                  <div className="text-grey-600 font-medium">
+                                    {displayValues.pricePerWp}
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <div>{product.pricePerWp}</div>
+                                  {product.oldPricePerWp && product.pricePerWp !== product.oldPricePerWp && (
+                                    <span className="text-xs text-orange-600">
+                                      (was {product.oldPricePerWp})
+                                    </span>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>*/}
+
+                        <div className="col-span-2 pr-4 border-r border-gray-300">
+                          <div className="text-[#3D404A] font-normal">
+                            {isPriceEditingMode ? "Enter New Price" : "Sales Price Per Wp"}
+                          </div>
+                          {isPriceEditingMode ? (
+                            <div className="space-y-1">
+                              <input
+                                type="number"
+                                value={product.editingPrice !== undefined ? product.editingPrice : ""}
+                                onChange={(e) => {
+                                  const value = e.target.value === "" ? "" : Number(e.target.value);
+                                  handleInputChange("subOrder", `products.${globalIndex}.editingPrice`, value);
+                                }}
+                                onBlur={(e) => {
+                                  // When user leaves the field, update the actual pricePerWp if there's a value
+                                  if (e.target.value !== "" && !isNaN(Number(e.target.value))) {
+                                    handleInputChange("subOrder", `products.${globalIndex}.pricePerWp`, Number(e.target.value));
+                                  }
+                                }}
+                                className="border rounded p-1 w-full"
+                                disabled={hasPendingApprovals(product.code, product.salesOrderItem || "000010") &&
+                                  !hasApprovedPriceChange(product.code, product.salesOrderItem || "000010")}
+                                placeholder="Enter new price"
+                              />
+                              {hasPendingApprovals(product.code, product.salesOrderItem || "000010") &&
+                                !hasApprovedPriceChange(product.code, product.salesOrderItem || "000010") && (
+                                  <div className="text-xs text-red-500 mt-1">
+                                    Price editing disabled - pending approvals exist
+                                  </div>
+                                )}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              {hasPendingChanges ? (
+                                <div className="space-y-1">
                                   <div className="text-gray-600 font-medium">
                                     {approvalProduct.pricePerWp}
                                   </div>
@@ -3660,7 +3424,7 @@ console.groupEnd();
                     );
                   })}
               </div>
-              
+
             );
           })}
         </div>
@@ -3787,10 +3551,10 @@ console.groupEnd();
                     </div>
 
                     <div className="col-span-1 pr-4 border-r border-gray-300">
-              <div className="min-h-[42px] flex items-center text-gray-600 font-medium">
-                {product.originalWp || "0"}
-              </div>
-            </div>
+                      <div className="min-h-[42px] flex items-center text-gray-600 font-medium">
+                        {product.originalWp || "0"}
+                      </div>
+                    </div>
 
                     {/* Price Per Wp */}
                     <div className="col-span-1 pr-4 border-r border-gray-300">
@@ -4037,7 +3801,7 @@ console.groupEnd();
                                 {isPending ? (
                                   <div className="space-y-1">
                                     <div className="text-xs text-gray-500">
-                            
+
                                     </div>
                                     <div className="text-gray-600 font-medium">
                                       {p.newQuantity}
@@ -4073,19 +3837,23 @@ console.groupEnd();
                             </div>
                           </div>
 
-                           <div className="col-span-1 pr-4 border-r border-gray-300">
-          <div className="text-gray-600 font-medium">
-            {p.originalWp || p.oldPricePerWp || "0"}
-          </div>
-        </div>
+                          {isEditing && (<div className="col-span-1 pr-4 border-r border-gray-300">
+                            <div className="text-gray-600 font-medium">
+                              {p.originalWp || p.oldPricePerWp || "0"}
+                            </div>
+                          </div>)
+                          }
 
                           {/* Price Per Wp - UPDATED: Show latest approved values */}
                           <div className="col-span-2 pr-4 border-r border-gray-300">
-
                             {hasDifferingPrice ? (
                               <div className="space-y-1">
                                 {relatedProducts.map((product, idx) => {
                                   const uniqueKey = `${groupIndex}-${productIndex}-${idx}`;
+
+                                  // Get the original price for validation (last approved price)
+                                  const originalPrice = product.oldPricePerWp || product.pricePerWp;
+
                                   return (
                                     <div key={uniqueKey}>
                                       {isPriceEditingMode ? (
@@ -4095,18 +3863,62 @@ console.groupEnd();
                                           </div>
                                           <input
                                             type="number"
-                                            value={editedApprovalPrices[uniqueKey] ?? product.pricePerWp}
-                                            onChange={(e) =>
-                                              handleApprovalPriceChange(
-                                                groupIndex,
-                                                productIndex,
-                                                Number(e.target.value),
-                                                idx
-                                              )
-                                            }
-                                            className={`border rounded p-1 w-full text-sm ${priceValidationErrors[`approval-${uniqueKey}`] ? 'border-red-500' : ''
-                                              }`}
+                                            value={editedApprovalPrices[uniqueKey] !== undefined ? editedApprovalPrices[uniqueKey] : ""}
+                                            onChange={(e) => {
+                                              const value = e.target.value === "" ? "" : Number(e.target.value);
+                                              setEditedApprovalPrices(prev => ({
+                                                ...prev,
+                                                [uniqueKey]: value
+                                              }));
+
+                                              // Real-time validation
+                                              if (value !== "" && !isNaN(Number(value)) && Number(value) < originalPrice) {
+                                                setPriceValidationErrors(prev => ({
+                                                  ...prev,
+                                                  [`approval-${uniqueKey}`]: `Price cannot be less than ${originalPrice}`
+                                                }));
+                                              } else {
+                                                setPriceValidationErrors(prev => {
+                                                  const newErrors = { ...prev };
+                                                  delete newErrors[`approval-${uniqueKey}`];
+                                                  return newErrors;
+                                                });
+                                              }
+
+                                              // Reason validation
+                                              if (value !== "" && Number(value) !== originalPrice && !approvalReasons[uniqueKey]?.trim()) {
+                                                setPriceValidationErrors(prev => ({
+                                                  ...prev,
+                                                  [`approval-price-${uniqueKey}`]: "Reason is required for price change"
+                                                }));
+                                              } else {
+                                                setPriceValidationErrors(prev => {
+                                                  const newErrors = { ...prev };
+                                                  delete newErrors[`approval-price-${uniqueKey}`];
+                                                  return newErrors;
+                                                });
+                                              }
+                                            }}
+                                            onBlur={(e) => {
+                                              // Final validation when user leaves the field
+                                              if (e.target.value !== "" && !isNaN(Number(e.target.value))) {
+                                                const finalValue = Number(e.target.value);
+                                                setEditedApprovalPrices(prev => ({
+                                                  ...prev,
+                                                  [uniqueKey]: finalValue
+                                                }));
+
+                                                if (finalValue < originalPrice) {
+                                                  setPriceValidationErrors(prev => ({
+                                                    ...prev,
+                                                    [`approval-${uniqueKey}`]: `Price cannot be less than ${originalPrice}`
+                                                  }));
+                                                }
+                                              }
+                                            }}
+                                            className={`border rounded p-1 w-full text-sm ${priceValidationErrors[`approval-${uniqueKey}`] ? 'border-red-500' : ''}`}
                                             disabled={hasPendingLineItemApprovals() && group.approvals[0]?.status !== "Approved"}
+                                            placeholder="Enter new price"
                                           />
                                           {priceValidationErrors[`approval-${uniqueKey}`] && (
                                             <div className="text-red-500 text-xs mt-1">
@@ -4119,22 +3931,23 @@ console.groupEnd();
                                             </div>
                                           )}
 
-
-
                                           <div className="mt-2">
                                             <input
                                               type="text"
-                                              value={approvalReasons[uniqueKey] ?? product.reason}
-                                              onChange={(e) =>
-                                                handleApprovalReasonChange(
-                                                  groupIndex,
-                                                  productIndex,
-                                                  e.target.value,
-                                                  idx
-                                                )
-                                              }
-                                              className={`border rounded p-1 w-full text-xs ${priceValidationErrors[`approval-price-${uniqueKey}`] ? 'border-red-500' : ''
-                                                }`}
+                                              value={approvalReasons[uniqueKey] ?? ""}
+                                              onChange={(e) => {
+                                                handleApprovalReasonChange(groupIndex, productIndex, e.target.value, idx);
+
+                                                // Clear reason validation error when user starts typing
+                                                if (e.target.value.trim()) {
+                                                  setPriceValidationErrors(prev => {
+                                                    const newErrors = { ...prev };
+                                                    delete newErrors[`approval-price-${uniqueKey}`];
+                                                    return newErrors;
+                                                  });
+                                                }
+                                              }}
+                                              className={`border rounded p-1 w-full text-xs ${priceValidationErrors[`approval-price-${uniqueKey}`] ? 'border-red-500' : ''}`}
                                               placeholder="Reason for price change"
                                             />
                                             {priceValidationErrors[`approval-price-${uniqueKey}`] && (
@@ -4148,17 +3961,14 @@ console.groupEnd();
                                         <div className="text-sm">
                                           {isPending ? (
                                             <div className="space-y-1">
-                                           
                                               <div className="text-gray-600 font-medium">
                                                 {product.pricePerWp}
                                               </div>
                                             </div>
                                           ) : isApproved && latestApprovedValues ? (
                                             <div className="space-y-1">
-
                                               <div className="text-grey-600 font-medium">
                                                 {latestApprovedValues.pricePerWp}
-
                                               </div>
                                             </div>
                                           ) : (
@@ -4181,16 +3991,64 @@ console.groupEnd();
                                   <div className="space-y-2">
                                     <input
                                       type="number"
-                                      value={editedApprovalPrices[`${groupIndex}-${productIndex}`] ?? p.pricePerWp}
-                                      onChange={(e) =>
-                                        handleApprovalPriceChange(
-                                          groupIndex,
-                                          productIndex,
-                                          Number(e.target.value)
-                                        )
-                                      }
-                                      className={`border rounded p-1 w-full ${priceValidationErrors[`approval-${groupIndex}-${productIndex}`] ? 'border-red-500' : ''
-                                        }`}
+                                      value={editedApprovalPrices[`${groupIndex}-${productIndex}`] !== undefined ? editedApprovalPrices[`${groupIndex}-${productIndex}`] : ""}
+                                      onChange={(e) => {
+                                        const value = e.target.value === "" ? "" : Number(e.target.value);
+                                        setEditedApprovalPrices(prev => ({
+                                          ...prev,
+                                          [`${groupIndex}-${productIndex}`]: value
+                                        }));
+
+                                        // Get the original price for this product
+                                        const originalPrice = p.oldPricePerWp || p.pricePerWp;
+
+                                        // Real-time validation
+                                        if (value !== "" && !isNaN(Number(value)) && Number(value) < originalPrice) {
+                                          setPriceValidationErrors(prev => ({
+                                            ...prev,
+                                            [`approval-${groupIndex}-${productIndex}`]: `Price cannot be less than ${originalPrice}`
+                                          }));
+                                        } else {
+                                          setPriceValidationErrors(prev => {
+                                            const newErrors = { ...prev };
+                                            delete newErrors[`approval-${groupIndex}-${productIndex}`];
+                                            return newErrors;
+                                          });
+                                        }
+
+                                        // Reason validation
+                                        if (value !== "" && Number(value) !== originalPrice && !approvalReasons[`${groupIndex}-${productIndex}`]?.trim()) {
+                                          setPriceValidationErrors(prev => ({
+                                            ...prev,
+                                            [`approval-price-${groupIndex}-${productIndex}`]: "Reason is required for price change"
+                                          }));
+                                        } else {
+                                          setPriceValidationErrors(prev => {
+                                            const newErrors = { ...prev };
+                                            delete newErrors[`approval-price-${groupIndex}-${productIndex}`];
+                                            return newErrors;
+                                          });
+                                        }
+                                      }}
+                                      onBlur={(e) => {
+                                        if (e.target.value !== "" && !isNaN(Number(e.target.value))) {
+                                          const finalValue = Number(e.target.value);
+                                          setEditedApprovalPrices(prev => ({
+                                            ...prev,
+                                            [`${groupIndex}-${productIndex}`]: finalValue
+                                          }));
+
+                                          const originalPrice = p.oldPricePerWp || p.pricePerWp;
+                                          if (finalValue < originalPrice) {
+                                            setPriceValidationErrors(prev => ({
+                                              ...prev,
+                                              [`approval-${groupIndex}-${productIndex}`]: `Price cannot be less than ${originalPrice}`
+                                            }));
+                                          }
+                                        }
+                                      }}
+                                      className={`border rounded p-1 w-full ${priceValidationErrors[`approval-${groupIndex}-${productIndex}`] ? 'border-red-500' : ''}`}
+                                      placeholder="Enter new price"
                                     />
                                     {priceValidationErrors[`approval-${groupIndex}-${productIndex}`] && (
                                       <div className="text-red-500 text-xs mt-1">
@@ -4198,20 +4056,14 @@ console.groupEnd();
                                       </div>
                                     )}
 
-                                    <div className="mt-2">
-                                      {priceValidationErrors[`approval-price-${groupIndex}-${productIndex}`] && (
-                                        <div className="text-red-500 text-xs mt-1">
-                                          {priceValidationErrors[`approval-price-${groupIndex}-${productIndex}`]}
-                                        </div>
-                                      )}
-                                    </div>
+
                                   </div>
                                 ) : (
                                   <div>
                                     {isPending ? (
                                       <div className="space-y-1">
                                         <div className="text-xs text-gray-500">
-                                         
+                                          {/* Optional: Show original price */}
                                         </div>
                                         <div className="text-gray-600 font-medium">
                                           {p.pricePerWp}
@@ -4219,10 +4071,8 @@ console.groupEnd();
                                       </div>
                                     ) : isApproved && latestApprovedValues ? (
                                       <div className="space-y-1">
-
                                         <div className="text-grey-600 font-medium">
                                           {latestApprovedValues.pricePerWp}
-
                                         </div>
                                       </div>
                                     ) : (
@@ -4233,7 +4083,6 @@ console.groupEnd();
                               </div>
                             )}
                           </div>
-
 
                           {/* Reason - UPDATED: Show latest approved reason */}
                           {showLineItemInputs && (
@@ -4253,8 +4102,8 @@ console.groupEnd();
                                 }
                                 placeholder="Reason for quantity change"
                                 className={`border rounded p-1 w-full text-xs mt-2 ${lineItemValidationErrors[`approval-lineitem-${groupIndex}-${productIndex}`]
-                                    ? "border-red-500"
-                                    : ""
+                                  ? "border-red-500"
+                                  : ""
                                   }`}
                               />
                             </div>
@@ -4275,7 +4124,7 @@ console.groupEnd();
                                           </div>
                                           <input
                                             type="text"
-                                            value={approvalReasons[uniqueKey] ?? product.reason}
+                                            value={approvalReasons[`${groupIndex}-${productIndex}`] ?? ""}
                                             onChange={(e) =>
                                               handleApprovalReasonChange(
                                                 groupIndex,
@@ -4294,7 +4143,7 @@ console.groupEnd();
                                             {group.approvals[product.approvalIndex]?.type.split('_').join(' ')}:
                                           </span>
                                           <div>{product.reason || "No reason"}</div>
-                                    
+
                                         </div>
                                       )}
                                     </div>
@@ -4306,7 +4155,7 @@ console.groupEnd();
                                 {isPriceEditingMode ? (
                                   <input
                                     type="text"
-                                    value={approvalReasons[`${groupIndex}-${productIndex}`] ?? p.reason}
+                                    value={approvalReasons[`${groupIndex}-${productIndex}`] ?? ""}
                                     onChange={(e) =>
                                       handleApprovalReasonChange(
                                         groupIndex,
@@ -4319,8 +4168,8 @@ console.groupEnd();
                                   />
                                 ) : (
                                   <div>
-                                 
-                                  
+
+
                                   </div>
                                 )}
                               </div>
@@ -4353,94 +4202,98 @@ console.groupEnd();
       </div>
 
 
-{/* Delivery Details */}
-<div className="bg-white p-4 rounded-md shadow-sm">
-  <div className="flex justify-between items-center mb-4">
-    <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
-  </div>
+      {/* Delivery Details */}
+      <div className="bg-white p-4 rounded-md shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
+        </div>
 
-  <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
-    <div>
-      <div className="text-gray-500">Incoterm</div>
-      <div>
-        {isEditing ? (
-          <input
-            type="text"
-              value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
-            onChange={(e) => handleDeliveryInputChange('incoterm', e.target.value)}
-            className={`border rounded p-1 w-full ${deliveryValidationErrors.incoterm ? 'border-red-500' : ''}`}
-            disabled={hasPendingDeliveryApproval()}
-            placeholder="Enter incoterm"
-          />
-        ) : (
-          <div>{getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}</div>
-        )}
-        {deliveryValidationErrors.incoterm && (
-          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
-        )}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
+          <div>
+            <div className="text-[#3D404A] font-normal">Incoterm</div>
+            <div>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
+                  onChange={(e) => handleDeliveryInputChange('incoterm', e.target.value)}
+                  className={`border rounded p-1 w-full ${deliveryValidationErrors.incoterm ? 'border-red-500' : ''}`}
+                  disabled={hasPendingDeliveryApproval()}
+                  placeholder="Enter incoterm"
+                />
+              ) : (
+                <div>{getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}</div>
+              )}
+              {deliveryValidationErrors.incoterm && (
+                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[#3D404A] font-normal">Ship From</div>
+            <div>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
+                  onChange={(e) => handleDeliveryInputChange('shipFrom', e.target.value)}
+                  className={`border rounded p-1 w-full ${deliveryValidationErrors.shipFrom ? 'border-red-500' : ''}`}
+                  disabled={hasPendingDeliveryApproval()}
+                  placeholder="Enter ship from location"
+                />
+              ) : (
+                <div>{getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}</div>
+              )}
+              {deliveryValidationErrors.shipFrom && (
+                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[#3D404A] font-normal">Ship To</div>
+            <div>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
+                  onChange={(e) => handleDeliveryInputChange('shipTo', e.target.value)}
+                  className={`border rounded p-1 w-full ${deliveryValidationErrors.shipTo ? 'border-red-500' : ''}`}
+                  disabled={hasPendingDeliveryApproval()}
+                  placeholder="Enter ship to location"
+                />
+              ) : (
+              <div>
+                  <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
+                 <div>{currentSubOrder.accountInfo.shipToFullAddress}</div>
+              </div>
+              )}
+              {deliveryValidationErrors.shipTo && (
+                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
+              )}
+            </div>
+          </div>
+        </div>
+
       </div>
-    </div>
-
-    <div>
-      <div className="text-gray-500">Ship From</div>
-      <div>
-        {isEditing ? (
-          <input
-            type="text"
-            value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
-              onChange={(e) => handleDeliveryInputChange('shipFrom', e.target.value)}
-            className={`border rounded p-1 w-full ${deliveryValidationErrors.shipFrom ? 'border-red-500' : ''}`}
-             disabled={hasPendingDeliveryApproval()}
-              placeholder="Enter ship from location"
-          />
-        ) : (
-          <div>{getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}</div>
-        )}
-        {deliveryValidationErrors.shipFrom && (
-          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
-        )}
-      </div>
-    </div>
-
-    <div>
-      <div className="text-gray-500">Ship To</div>
-      <div>
-        {isEditing ? (
-          <input
-            type="text"
-             value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
-             onChange={(e) => handleDeliveryInputChange('shipTo', e.target.value)}
-            className={`border rounded p-1 w-full ${deliveryValidationErrors.shipTo ? 'border-red-500' : ''}`}
-            disabled={hasPendingDeliveryApproval()}
-            placeholder="Enter ship to location"
-          />
-        ) : (
-          <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
-        )}
-        {deliveryValidationErrors.shipTo && (
-          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
-        )}
-      </div>
-    </div>
-  </div>
-
-</div>
 
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-[#0080F7] mb-4">Payment Details</h3>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
           <div>
-            <div className="text-gray-500">Payment Term</div>
+            <div className="text-[#3D404A] font-normal">Payment Term</div>
             <div>{subOrderData.payment.term}</div>
           </div>
           <div>
-            <div className="text-gray-500">Billed To</div>
+            <div className="text-[#3D404A] font-normal">Billed To</div>
             <div>{subOrderData.payment.billedTo}</div>
+             <div>{currentSubOrder.accountInfo.shipToFullAddress}</div>
           </div>
 
           <div className="py-1">
-            <div className="font-medium">Credit Balance</div>
+            <div className="text-[#3D404A] font-normal">Credit Balance</div>
             <div className="mt-1">
               ₹{ledgerAmount !== undefined && ledgerAmount !== null ? (
                 ledgerAmount
@@ -4482,13 +4335,28 @@ console.groupEnd();
               onChange={handleFileUpload}
               disabled={uploading}
             />
+
             <label
               htmlFor="docUpload"
-              className="cursor-pointer px-4 py-2 text-[#1177FF] rounded-md font-medium hover:bg-blue-50"
+              className="cursor-pointer px-4 py-2 rounded-md font-medium flex flex-col items-center justify-between  h-24 hover:bg-blue-50"
             >
-              {uploading ? "Uploading..." : "Upload Document"}
+              {/* Top text */}
+              <span className="text-[#1177FF] text-center">
+                {uploading ? "Extracting..." : "Drag & Drop"}
+              </span>
+
+              {/* Optional "Or" text */}
+              <p className="text-gray-500 mt-2">Or</p>
+
+              {/* Bottom horizontal section */}
+              <div className="flex items-center gap-2 mt-auto">
+                <span className="text-[#1177FF] text-sm">Upload document</span>
+                <img src={Upload} alt="Upload" className="w-2 h-2" />
+              </div>
             </label>
-            <p className="text-gray-500 mt-2">Or drag & drop your document</p>
+
+
+
           </div>
 
           {showExtractedData && (
@@ -4527,7 +4395,7 @@ console.groupEnd();
               <div className="flex gap-8 text-sm">
                 <div className="flex-1 space-y-3">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Payment Type</span>
+                    <span className="text-[#3D404A] font-normal">Payment Type</span>
                     {isEditingExtracted ? (
                       <input
                         type="text"
@@ -4540,7 +4408,7 @@ console.groupEnd();
                     )}
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">LC Number</span>
+                    <span className="text-[#3D404A] font-normal">LC Number</span>
                     {isEditingExtracted ? (
                       <input
                         type="text"
@@ -4553,7 +4421,7 @@ console.groupEnd();
                     )}
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Date of Issue</span>
+                    <span className="text-[#3D404A] font-normal">Date of Issue</span>
                     {isEditingExtracted ? (
                       <input
                         type="date"
@@ -4562,11 +4430,11 @@ console.groupEnd();
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                     <span>
-  {editExtractedData?.dateOfIssue
-    ? new Date(editExtractedData.dateOfIssue).toLocaleDateString('en-GB')
-    : '—'}
-</span>
+                      <span>
+                        {editExtractedData?.dateOfIssue
+                          ? new Date(editExtractedData.dateOfIssue).toLocaleDateString('en-GB')
+                          : '—'}
+                      </span>
 
                     )}
                   </div>
@@ -4576,7 +4444,7 @@ console.groupEnd();
 
                 <div className="flex-1 space-y-3">
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Amount</span>
+                    <span className="text-[#3D404A] font-normal">Amount</span>
                     {isEditingExtracted ? (
                       <input
                         type="number"
@@ -4589,7 +4457,7 @@ console.groupEnd();
                     )}
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Latest Shipment Date</span>
+                    <span className="text-[#3D404A] font-normal">Latest Shipment Date</span>
                     {isEditingExtracted ? (
                       <input
                         type="date"
@@ -4598,16 +4466,16 @@ console.groupEnd();
                         className="border rounded p-1 w-40 text-right"
                       />
                     ) : (
-                    <span>
-  {editExtractedData?.latestShipmentDate
-    ? new Date(editExtractedData.latestShipmentDate).toLocaleDateString('en-GB')
-    : '—'}
-</span>
+                      <span>
+                        {editExtractedData?.latestShipmentDate
+                          ? new Date(editExtractedData.latestShipmentDate).toLocaleDateString('en-GB')
+                          : '—'}
+                      </span>
 
                     )}
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Pending Amount</span>
+                    <span className="text-[#3D404A] font-normal">Pending Amount</span>
                     {isEditingExtracted ? (
                       <input
                         type="number"
@@ -4655,7 +4523,7 @@ console.groupEnd();
                       <div className="flex-1 space-y-3">
                         {["paymentType", "lcNumber", "dateOfIssue"].map((field) => (
                           <div key={field} className="flex justify-between items-center">
-                            <span className="text-gray-500 font-medium">
+                            <span className="text-[#3D404A] font-normal">
                               {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
                             </span>
                             <span>{extractedFields[field]}</span>
@@ -4669,7 +4537,7 @@ console.groupEnd();
                           if (field === "pendingAmount" && value === undefined) return null;
                           return (
                             <div key={field} className="flex justify-between items-center">
-                              <span className="text-gray-500 font-medium">
+                              <span className="text-[#3D404A] font-normal">
                                 {field.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase())}
                               </span>
                               <span className={field === "pendingAmount" ? "font-semibold text-red-500" : ""}>
@@ -4754,7 +4622,7 @@ console.groupEnd();
 
 
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
-        {hasApprovedPayment && !dispatchOrderCreated  && !isEditing && (
+        {hasApprovedPayment && !dispatchOrderCreated && !isEditing && !hasAnyPendingApprovals() && (
           <>
             <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown>
 
@@ -4835,9 +4703,39 @@ console.groupEnd();
 
             <button
               onClick={handleExceptionApporval}
-              className="px-4 py-2 text-sm bg-[#FFFFFF] text-[#3D404A] rounded hover:bg-blue-700 hover:text-white"
+              disabled={isSendingException}
+              className={`px-4 py-2 text-sm rounded flex items-center justify-center ${isSendingException
+                ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                : "bg-[#FFFFFF] text-[#3D404A] hover:bg-blue-700 hover:text-white"
+                }`}
             >
-              Send for Exception Approval
+              {isSendingException ? (
+                <>
+                  <svg
+                    className="animate-spin h-4 w-4 text-gray-500 mr-2"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                    ></path>
+                  </svg>
+                  Sending...
+                </>
+              ) : (
+                "Send for Exception Approval"
+              )}
             </button>
           </div>
         )}

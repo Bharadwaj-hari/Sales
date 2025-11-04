@@ -321,14 +321,14 @@ export class ApprovalService {
     const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
     console.log('Normalized requestType:', requestType);
 
-            if ( requestType === "CUSTOMER_CREATE") {
+    if (requestType === "CUSTOMER_CREATE") {
 
-              let customer = await this.customerService.findOne(approval.details.id)
-              await this.customerService.save({ ...customer, metadata: { ...customer.metadata,comment: payloadFromClient.comments}, status: "declined" })
-            }
+      let customer = await this.customerService.findOne(approval.details.id)
+      payloadFromClient?.comments && await this.customerService.save({ ...customer, metadata: { ...customer.metadata, comment: payloadFromClient.comments }, status: "declined" })
+    }
 
     try {
-      if (status === 'APPROVED' || requestType === 'EXCEPTION' || requestType==="CUSTOMER_CREATE") {
+      if (status === 'APPROVED' || requestType === 'EXCEPTION' || requestType === "CUSTOMER_CREATE") {
         // Map of handlers by requestType
         const handlers: Record<string, () => Promise<void>> = {
           PAYMENT: async () => {
@@ -1074,9 +1074,9 @@ export class ApprovalService {
     }
 
     const config = await this.emailConfigService.getConfig(actionToUse.action);
-    if (!config?.users?.length) return;
+    if (!(config as any)?.users?.length) return;
 
-    const emails = config.users.map(u => u.email);
+    const emails = (config as any)?.users.map(u => u.email);
     const subject = `Approval Notification: ${approval.requestType}`;
     const body = `
 Hello,

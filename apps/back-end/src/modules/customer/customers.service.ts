@@ -2,7 +2,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike } from 'typeorm';
-import { Customer, CustomerStatus } from './entity/customer.entity';
+import { Customer, CustomerStatus } from '../customer/Entity/customer.entity';
 import { CreateCustomerDto } from './dto/create.customer';
 // import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CustomerQueryDto } from './dto/customer-query.dto';
@@ -325,6 +325,7 @@ export class CustomersService {
       [CustomerStatus.DECLINED]: 0,
       [CustomerStatus.PENDING]: 0,
       [CustomerStatus.DRAFT]: 0
+      
     };
 
     const applicationStatusResult: Record<string, number> = {};

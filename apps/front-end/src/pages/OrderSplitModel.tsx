@@ -1,4 +1,3 @@
-// components/OrderSplitModal.tsx
 import { useState, useEffect, useRef } from 'react';
 import { OrderSplitRequest, OrderSplitSummary } from '../Service/order-split.service';
 import { useSalesStore } from '../store/sales.store';
@@ -65,8 +64,7 @@ interface OrderSplitModalProps {
     }>;
     paymentTerms: Array<{ value: string; label: string }>;
     onSuborderCreated?: (suborderId: string, splitOrderId: string) => void;
-     salesPerson:string;
-
+    salesPerson: string;
   };
 }
 
@@ -94,8 +92,7 @@ interface AdditionalDetails {
   sdDocumentReason: string;
 }
 
-
-const PlantCode=[
+const PlantCode = [
   {
     "Plant": "1001",
     "Name": "Falta Manufacturing Unit"
@@ -122,6 +119,18 @@ const PlantCode=[
   }
 ]
 
+// Dummy data for local development
+const dummyShipToParties = [
+  {
+    fullAddress: "Local Local Local Local Local Local Local GANGA NAGAR, IN - 335001"
+  }
+];
+
+const dummyBillToParties = [
+  {
+    fullAddress: "Local Local Local Local Local Local Local GANGA NAGAR, IN - 335001"
+  }
+];
 
 const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   isOpen,
@@ -140,7 +149,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     shipFrom: '',
     shipTo: '',
     billTo: '',
-    paymentTerm: 'ZOO1' || '',
+    paymentTerm: '',
     comments: '',
     salesPerson
   });
@@ -151,7 +160,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remainingMaterials, setRemainingMaterials] = useState(originalMaterials);
-    const { addActivity } = useActivityStore();
+  const { addActivity } = useActivityStore();
 
   // Payment term search state
   const [paymentTermSearch, setPaymentTermSearch] = useState('');
@@ -159,6 +168,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   const [filteredPaymentTerms, setFilteredPaymentTerms] = useState<PaymentTerm[]>([]);
   const [showPaymentTermsDropdown, setShowPaymentTermsDropdown] = useState(false);
   const [isLoadingPaymentTerms, setIsLoadingPaymentTerms] = useState(false);
+    const isLocalEnv = process.env.NODE_ENV === 'development';
 
   // Additional details state
   const [showAdditionalDetails, setShowAdditionalDetails] = useState(false);
@@ -168,14 +178,24 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     completeDeliveryIsDefined: false,
     incotermsClassification: 'EXW',
     priceListType: '01',
-    salesGroup: accountInfo?.salesGroups[0]?.value || '',
-    salesOffice: accountInfo?.salesOffices[0]?.value || '',
+     salesGroup: (isLocalEnv && (!accountInfo?.salesGroups?.length)) ? 'AA1' : accountInfo?.salesGroups?.[0]?.value || '',
+  salesOffice: (isLocalEnv && (!accountInfo?.salesOffices?.length)) ? 'AA2' : accountInfo?.salesOffices?.[0]?.value || '',
     sdDocumentReason: 'A01'
   });
 
-  console.log('accountInfo',accountInfo);
+  console.log('accountInfo', accountInfo);
+
   // Refs for dropdowns
   const paymentTermsRef = useRef<HTMLDivElement>(null);
+
+  // Determine if we're in local environment and API data is empty
+
+  const hasShipToData = accountInfo?.shipToParties?.length > 0;
+  const hasBillToData = accountInfo?.billToParties?.length > 0;
+
+  // Use dummy data if in local env and API data is empty
+  const shipToParties = (isLocalEnv && !hasShipToData) ? dummyShipToParties : accountInfo?.shipToParties || [];
+  const billToParties = (isLocalEnv && !hasBillToData) ? dummyBillToParties : accountInfo?.billToParties || [];
 
   // Shipping conditions options
   const shippingConditions = [
@@ -201,7 +221,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
   // Initialize state arrays based on materialItems length
   useEffect(() => {
-    const materials = originalMaterials.map((v) => ({
+    const materials = originalMaterials?.map((v) => ({
       materialCode: v.materialCode,
       quantity: 0,
       pricePerWp: v.pricePerWp,
@@ -210,6 +230,10 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     }));
     setMaterialItems(materials);
   }, [originalMaterials]);
+
+  useEffect(() => {
+    console.log('Available payment terms:', accountInfo?.paymentTerms);
+  }, [accountInfo?.paymentTerms]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -231,7 +255,11 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
       setIsLoadingPaymentTerms(true);
       try {
         const response = await getPaymentTerms(searchTerm);
-        const terms = response.data.data || [];
+        const terms = response.data?.data?.length ? response.data.data : response.data;
+        console.log('Fetched payment response:', response);
+        console.log('Fetched payment terms:', terms);
+        console.log('Fetched payment response.data:', response.data);
+
         setPaymentTerms(terms);
         setFilteredPaymentTerms(terms);
       } catch (error) {
@@ -244,14 +272,35 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   ).current;
 
   // Handle payment term search input change
-  useEffect(() => {
+  /*useEffect(() => {
     if (paymentTermSearch) {
       debouncedPaymentTermSearch(paymentTermSearch);
     } else {
       setPaymentTerms([]);
       setFilteredPaymentTerms([]);
     }
-  }, [paymentTermSearch, debouncedPaymentTermSearch]);
+  }, [paymentTermSearch, debouncedPaymentTermSearch]);*/
+
+  useEffect(() => {
+  const fetchPaymentTerms = async () => {
+    // Local mode — just use entered value directly
+    if (isLocalEnv) {
+      setPaymentTerms([{ Payment_Terms: paymentTermSearch, Payment_Terms_Explanation: "Local Entry" }]);
+      setFilteredPaymentTerms([{ Payment_Terms: paymentTermSearch, Payment_Terms_Explanation: "Local Entry" }]);
+      return;
+    }
+
+    // Otherwise, call API
+    if (paymentTermSearch) {
+      await debouncedPaymentTermSearch(paymentTermSearch);
+    } else {
+      setPaymentTerms([]);
+      setFilteredPaymentTerms([]);
+    }
+  };
+
+  fetchPaymentTerms();
+}, [paymentTermSearch, debouncedPaymentTermSearch, isLocalEnv]);
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -289,7 +338,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
       const quantity = field === 'quantity' ? Number(value) : newMaterials[index].quantity;
       const pricePerWp = field === 'pricePerWp' ? Number(value) : newMaterials[index].pricePerWp;
-      newMaterials[index].totalValue = quantity * pricePerWp *Number(newMaterials[index].materialCode.slice(-4,-1)) ;
+      newMaterials[index].totalValue = quantity * pricePerWp * Number(newMaterials[index].materialCode.slice(-4, -1));
     }
 
     setMaterialItems(newMaterials);
@@ -297,7 +346,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   };
 
   const updateRemainingMaterials = (materials: MaterialItem[]) => {
-    const newRemaining = originalMaterials.map(original => {
+    const newRemaining = originalMaterials?.map(original => {
       const allocatedQty = materials
         .filter(item => item.materialCode === original.materialCode)
         .reduce((sum, item) => sum + item.quantity, 0);
@@ -335,24 +384,28 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     setError(null);
 
     try {
+      const shipToParty = shipToParties.find(p => p.value === formData.shipTo);
       const requestData = {
         ...formData,
+        orderDate,
         materials: materialItems,
         additionalDetails: additionalDetails,
-        accountInfo: accountInfo
-    };
+        accountInfo: {
+          ...accountInfo,
+          shipToFullAddress: shipToParty?.fullAddress || ''
+        }
+      };
 
       const newSplitOrder = await splitOrder(requestData);
 
-        if (onSuborderCreated && newSplitOrder.data.soNumber) {
-          console.log('newSplitOrder.data.soNumber',newSplitOrder.data.soNumber);
-      onSuborderCreated(newSplitOrder.data.soNumber,newSplitOrder.data.id);
-    }
-  
-      
+      if (onSuborderCreated && newSplitOrder.data.soNumber) {
+        console.log('newSplitOrder.data.soNumber', newSplitOrder.data.soNumber);
+        onSuborderCreated(newSplitOrder.data.soNumber, newSplitOrder.data.id);
+      }
+
       if (onSuccess) onSuccess();
       onClose();
-      
+
       navigate(`/details/${newSplitOrder.data.id}`, {
         state: { splitId: newSplitOrder.data.id },
       });
@@ -367,7 +420,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg bg-opacity-50  h-[100%]">
+    <div className="fixed inset-0 z-50 flex items-center justify-end bg bg-opacity-50 h-[100%]">
       <div
         className="relative bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[100vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -388,8 +441,6 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </button>
         </div>
 
-       
-
         {/* Form Content */}
         <form onSubmit={handleSubmit} className="p-6">
           {/* Customer Info */}
@@ -406,6 +457,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
           {/* Shipping and Billing */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Ship from
@@ -419,37 +471,55 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 disabled={isLoading}
               >
                 <option value="">- Select -</option>
-               {PlantCode.map((plant) => (
-                 <option key={plant.Plant} value={plant.Plant}>
-                   {plant.Name} ({plant.Plant})
-                 </option>
-               ))}
+                {PlantCode?.map((plant) => (
+                  <option key={plant.Plant} value={plant.Plant}>
+                    {plant.Name} ({plant.Plant})
+                  </option>
+                ))}
               </select>
             </div>
-            <div>
+
+            <div className="relative">
               <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Ship to
+                Ship To
               </label>
               <select
                 name="shipTo"
                 value={formData.shipTo}
                 onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm break-words max-w-full"
                 required
                 disabled={isLoading}
+                style={{
+                  wordWrap: 'break-word',
+                  overflowWrap: 'break-word'
+                }}
               >
                 <option value="">- Select -</option>
-                {accountInfo.shipToParties.map((party) => (
-                  <option key={party.value} value={party.value}>
-                    {party.label}
+                {shipToParties.map((party) => (
+                  <option
+                    key={party.value}
+                    value={party.value}
+                    className="break-words whitespace-normal text-sm"
+                    style={{
+                      wordWrap: 'break-word',
+                      overflowWrap: 'break-word',
+                      maxWidth: '100%'
+                    }}
+                  >
+                    {party.label} — {party.fullAddress}
                   </option>
                 ))}
               </select>
+              {isLocalEnv && !hasShipToData && (
+                <p className="text-xs text-gray-500 mt-1">Using local dummy data</p>
+              )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div>
+
+            <div className="relative">
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Bill To
               </label>
@@ -457,43 +527,75 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 name="billTo"
                 value={formData.billTo}
                 onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm break-words max-w-full"
                 required
                 disabled={isLoading}
+                style={{
+                  wordWrap: 'break-word',
+                  overflowWrap: 'break-word'
+                }}
               >
                 <option value="">- Select -</option>
-                {accountInfo.billToParties.map((party) => (
-                  <option key={party.value} value={party.value}>
-                    {party.label}
+                {billToParties.map((party) => (
+                  <option
+                    key={party.value}
+                    value={party.value}
+                    className="break-words whitespace-normal text-sm"
+                    style={{
+                      wordWrap: 'break-word',
+                      overflowWrap: 'break-word',
+                      maxWidth: '100%'
+                    }}
+                  >
+                    {party.label} — {party.fullAddress}
                   </option>
                 ))}
               </select>
+              {isLocalEnv && !hasBillToData && (
+                <p className="text-xs text-gray-500 mt-1">Using local dummy data</p>
+              )}
             </div>
+
             <div className="relative" ref={paymentTermsRef}>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Payment Term
               </label>
-              <select
-                name="paymentTerm"
-                value={formData.paymentTerm}
-                onChange={handleChange}
+              <input
+                type="text"
+                placeholder="Search payment terms..."
+                value={paymentTermSearch}
+                onChange={(e) => {
+                  setPaymentTermSearch(e.target.value);
+                  setShowPaymentTermsDropdown(true);
+                }}
+                onFocus={() => setShowPaymentTermsDropdown(true)}
                 className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                required
-                disabled={isLoading}
-              >
-                <option value="">- Select -</option>
-                {accountInfo.paymentTerms.map((term) => (
-                  <option key={term.value} value={term.value}>
-                    {term.label}
-                  </option>
-                ))}
-              </select>
-                </div>
-              
+              />
 
+              {showPaymentTermsDropdown && (
+                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                  {isLoadingPaymentTerms ? (
+                    <div className="p-2 text-center text-gray-500">Loading...</div>
+                  ) : filteredPaymentTerms?.length > 0 ? (
+                    filteredPaymentTerms?.map((term, index) => (
+                      <div
+                        key={index}
+                        className="p-2 cursor-pointer hover:bg-gray-100"
+                        onClick={() => handlePaymentTermSelect(term)}
+                      >
+                        <div className="font-medium">{term.Payment_Terms}</div>
+                        <div className="text-sm text-gray-600">{term.Payment_Terms_Explanation}</div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-2 text-center text-gray-500">Start typing to search payment terms</div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Requested Delivery Date
@@ -516,7 +618,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                 className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 disabled={isLoading}
               >
-                {incotermsOptions.map((option) => (
+                {incotermsOptions?.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -526,15 +628,15 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           </div>
 
 
-    
+
 
           {/* Additional Details Form */}
           {showAdditionalDetails && (
             <div className="mb-6 border rounded-md p-4 bg-gray-50">
               <h4 className="text-lg font-semibold text-gray-800 mb-4">Additional Order Details</h4>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/*  <div>
+                {/*  <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Requested Delivery Date
                   </label>
@@ -564,7 +666,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                     ))}
                   </select>
                 </div> */}
-{/*
+                {/*
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Incoterms Classification
@@ -605,38 +707,40 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Sales Group
                   </label>
-                  <select
-                    value={additionalDetails.salesGroup}
-                    onChange={(e) => handleAdditionalDetailsChange('salesGroup', e.target.value)}
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    disabled={isLoading}
-                  >
-                    <option value="">- Select -</option>
-                    {accountInfo.salesGroups.map((group) => (
-                      <option key={group.value} value={group.value}>
-                        {group.label}
-                      </option>
-                    ))}
-                  </select>
+     <select
+  value={additionalDetails.salesGroup}
+  onChange={(e) => handleAdditionalDetailsChange('salesGroup', e.target.value)}
+  className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+  disabled={isLoading}
+>
+  <option value="">- Select -</option>
+  {(isLocalEnv && !accountInfo?.salesGroups?.length)
+    ? <option value="AA1">AA1</option>
+    : accountInfo?.salesGroups?.map((group) => (
+        <option key={group.value} value={group.value}>{group.label}</option>
+      ))
+  }
+</select>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Sales Office
                   </label>
-                  <select
-                    value={additionalDetails.salesOffice}
-                    onChange={(e) => handleAdditionalDetailsChange('salesOffice', e.target.value)}
-                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    disabled={isLoading}
-                  >
-                    <option value="">- Select -</option>
-                    {accountInfo.salesOffices.map((office) => (
-                      <option key={office.value} value={office.value}>
-                        {office.label}
-                      </option>
-                    ))}
-                  </select>
+                 <select
+  value={additionalDetails.salesOffice}
+  onChange={(e) => handleAdditionalDetailsChange('salesOffice', e.target.value)}
+  className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+  disabled={isLoading}
+>
+  <option value="">- Select -</option>
+  {(isLocalEnv && !accountInfo?.salesOffices?.length)
+    ? <option value="AA2">AA2</option>
+    : accountInfo?.salesOffices?.map((office) => (
+        <option key={office.value} value={office.value}>{office.label}</option>
+      ))
+  }
+</select>
                 </div>
 
                 {/* <div className="md:col-span-2">
@@ -657,7 +761,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
             </div>
           )}
 
-                {/* Additional Details Toggle */}
+          {/* Additional Details Toggle */}
           <div className="mb-6">
             <button
               type="button"
@@ -681,7 +785,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
           {/* Materials Section */}
           <div className="mb-6">
             <h4 className="text-lg font-semibold text-gray-800 mb-4">Materials</h4>
-            {materialItems.map((item, index) => (
+            {materialItems?.map((item, index) => (
               <div key={index} className="grid grid-cols-12 gap-4 mb-4 p-3 border rounded-md">
                 <div className="col-span-5">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -697,7 +801,7 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
 
                 <div className="col-span-3">
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Quantity 
+                    Quantity
                   </label>
                   <input
                     type="number"
@@ -719,19 +823,19 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Price/Wp
                   </label>
-                <input
-  type="text"
-  value={
-    item.pricePerWp % 1 === 0
-      ? String(parseInt(item.pricePerWp.toString()))
-      : String(item.pricePerWp)
-  }
-  onChange={(e) => handleMaterialChange(index, 'pricePerWp', e.target.value ? Number(e.target.value) : 0)}
-  placeholder="Enter price"
-  className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-  required
-  disabled={isLoading}
-/>
+                  <input
+                    type="text"
+                    value={
+                      item.pricePerWp % 1 === 0
+                        ? String(parseInt(item.pricePerWp.toString()))
+                        : String(item.pricePerWp)
+                    }
+                    onChange={(e) => handleMaterialChange(index, 'pricePerWp', e.target.value ? Number(e.target.value) : 0)}
+                    placeholder="Enter price"
+                    className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                    disabled={isLoading}
+                  />
 
                 </div>
 

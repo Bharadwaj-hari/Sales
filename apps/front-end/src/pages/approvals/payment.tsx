@@ -29,7 +29,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
   const { id: approvalId } = useParams<{ id: string }>();
   const { selectedApproval, fetchApprovalById, updateStatus } = useApprovalStore();
   const { signedUrl, fetchSignedUrl } = useDocumentStore();
-  
+
   // Local states for form fields
   const [orderId, setOrderId] = useState('');
   const [customer, setCustomer] = useState('SunRise Energy');
@@ -55,7 +55,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
   const [CRDD, setCRDD] = useState('');
   const [lcCurrency, setLcCurrency] = useState('');
   const [salesPerson, setSalesPerson] = useState('');
-  
+
   const { activities, fetchActivities, addActivity, loading } = useActivityStore();
   const user = useAuthStore((state) => state.user);
 
@@ -98,7 +98,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
 
         // ✅ Always send "APPROVED" to backend - backend will handle R1/R2 logic
         await updateStatus(Number(approvalId), "APPROVED", lcData, selectedApproval.orderId);
-        
+
         // ✅ Refresh data to get updated status from backend
         await fetchApprovalById(Number(approvalId));
 
@@ -106,12 +106,12 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
         if (isFirstApproval) {
           await addActivityComment(
             "Payment Partially Approved",
-            `Payment Approval partially approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `PAYMENT Approval partially approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         } else if (isSecondApproval) {
           await addActivityComment(
             "Payment Approved",
-            `Payment Approval fully approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+            `PAYMENT Approval fully approved for Sub-order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
           );
         }
       }
@@ -128,14 +128,14 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
       if (approvalId && selectedApproval?.orderId) {
         // ✅ Send reject status to backend
         await updateStatus(Number(approvalId), "REJECTED");
-        
+
         // ✅ Refresh data to get updated status from backend
         await fetchApprovalById(Number(approvalId));
 
         // ✅ ADDED: Add rejection activity comment
         await addActivityComment(
           "Payment Rejected",
-          `Payment Approval rejected for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
+          `PAYMENT Approval rejected for split order ${selectedApproval?.details?.subOrder?.id || selectedApproval.orderId}`
         );
       }
     } catch (err) {
@@ -197,12 +197,12 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
       setLcAmount(selectedApproval.details.extractedData?.amount);
       setBgNumber(selectedApproval.bgNumber || '');
       setBgAmount(selectedApproval.bgAmount || '');
-      setValidFrom(formatDate(selectedApproval.details.extractedData?.dateOfIssue|| ''));
-      setValidTo(formatDate(selectedApproval.details.extractedData?.latestShipmentDate|| ''));
+      setValidFrom(formatDate(selectedApproval.details.extractedData?.dateOfIssue || ''));
+      setValidTo(formatDate(selectedApproval.details.extractedData?.latestShipmentDate || ''));
       setExpectedDeliveryDate(formatDate(selectedApproval.details.subOrder?.expectedDeliveryDate));
       setQuantity(selectedApproval?.details?.subOrder?.quantity || '');
       setMasterOrderQuantity(selectedApproval?.details?.masterOrder?.quantity || '');
-      setOrderDate(formatDate(selectedApproval?.details?.subOrder?.orderDate));
+      setOrderDate(selectedApproval?.details?.subOrder?.orderDate);
       setTotalValue(selectedApproval?.details?.subOrder?.totalValue || '');
       setMasterOrderTotalValue(selectedApproval?.details?.masterOrder?.totalValue || '');
       setOpportunityId(selectedApproval?.details?.masterOrder?.opportunityId || '');
@@ -222,7 +222,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
   // ✅ Get button text based on current status
   const getApproveButtonText = () => {
     if (isApproving) return "Processing...";
-    
+
     switch (status) {
       case 'Pending':
         return "Approve";
@@ -267,7 +267,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
         </button>
         <h1 className="text-[19px] font-bold text-[#202020]">Payment Approval</h1>
       </div>
-      
+
       <div className="bg-white shadow-sm rounded-md p-4 mb-6">
         <Stepper
           currentStep={status === "Partial Approved" || status === "PARTIAL_APPROVED" ? 1 : (status === "Approved" || status === "APPROVED") ? 2 : 0}
@@ -278,7 +278,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
           ]}
         />
       </div>
-      
+
       {/* Main Content */}
       <div className="bg-white shadow-sm rounded-md p-4 mb-6">
         {/* Order Details Heading with Status */}
@@ -287,17 +287,16 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             Sub order detail
           </h2>
           <span
-            className={`text-sm font-medium px-3 py-1 rounded-full ${
-              status === "Pending"
+            className={`text-sm font-medium px-3 py-1 rounded-full ${status === "Pending"
                 ? "text-[#1D4AB8] bg-[#D4E4FE]"
                 : status === "Approved" || status === "APPROVED"
-                ? "text-[#060505] bg-[#E3F3E6]"
-                : status === "Partial Approved" || status === "PARTIAL_APPROVED"
-                ? "text-yellow-700 bg-yellow-100"
-                : status === "REJECTED" || status === "Declined"
-                ? "text-red-700 bg-red-100"
-                : "text-gray-700 bg-gray-100"
-            }`}
+                  ? "text-[#060505] bg-[#E3F3E6]"
+                  : status === "Partial Approved" || status === "PARTIAL_APPROVED"
+                    ? "text-yellow-700 bg-yellow-100"
+                    : status === "REJECTED" || status === "Declined"
+                      ? "text-red-700 bg-red-100"
+                      : "text-gray-700 bg-gray-100"
+              }`}
           >
             {status}
           </span>
@@ -395,11 +394,11 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
                 <img src={View} alt="View" className="w-4 h-4 cursor-pointer" onClick={handleOpenPdf} />
               </div>
             </div>
-            
+
             {isPdfOpen && signedUrl && (
               <PDFViewerSidebar fileUrl={signedUrl} onClose={() => setIsPdfOpen(false)} />
             )}
-            
+
             {/* LC-specific fields */}
             {isLC && (
               <>
@@ -409,14 +408,14 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
                 </div>
                 <div className="pl-2 pr-6">
                   <p className="text-sm text-[#3D404A]-600">LC Amount</p>
-                <p className="text-sm font-semibold text-[#3D404A] bg-[#E3F3E6] rounded-full px-3 py-1 inline-block">
-  ₹{lcAmount}
-</p>
+                  <p className="text-sm font-semibold text-[#3D404A] bg-[#E3F3E6] rounded-full px-3 py-1 inline-block">
+                    ₹{lcAmount}
+                  </p>
 
                 </div>
               </>
             )}
-            
+
             {/* BG-specific fields */}
             {isBG && (
               <>
@@ -430,7 +429,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
                 </div>
               </>
             )}
-            
+
             {/* Cash-specific field */}
             {isCash && (
               <div className="pl-4 pr-6">
@@ -438,7 +437,7 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
                 <p className="text-sm text-gray-600">{orderAmount}</p>
               </div>
             )}
-            
+
             {/* Validity fields for LC and BG */}
             {(isLC || isBG) && (
               <>
@@ -474,11 +473,10 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             <button
               onClick={handleReject}
               disabled={isRejectDisabled}
-              className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
-                isRejectDisabled
+              className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${isRejectDisabled
                   ? "bg-gray-400 cursor-not-allowed"
                   : "bg-[#777777] hover:bg-[#666666]"
-              }`}
+                }`}
             >
               {isRejecting ? "Processing..." : "Reject"}
             </button>
@@ -486,11 +484,10 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             <button
               onClick={handleApprove}
               disabled={isApproveDisabled}
-              className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
-                isApproveDisabled
+              className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${isApproveDisabled
                   ? "bg-[#1177FF] cursor-not-allowed"
                   : "bg-[#1177FF] hover:bg-[#0066CC]"
-              }`}
+                }`}
             >
               {getApproveButtonText()}
             </button>

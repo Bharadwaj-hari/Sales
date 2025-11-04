@@ -1,5 +1,5 @@
 // LineItemApproval.tsx
-import React, { useState,  useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from "react-router-dom";
 import { useApprovalStore } from "../../store/approval.store";
 import { useActivityStore } from "../../store/activity.store";
@@ -27,7 +27,7 @@ interface LineItemApprovalProps {
   lcExpiryDate: string;
 }
 
-const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
+const PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
   orderId = "ORD-502",
   requestedBy = "Mukesh M",
   customerName = "Green Energy Pvt Ltd",
@@ -39,39 +39,39 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
   lcExpiryDate = "30/07/2025",
 }) => {
 
-   const { id: approvalId } = useParams<{ id: string }>();
+  const { id: approvalId } = useParams<{ id: string }>();
   const [status, setStatus] = useState('Pending');
   const [comment, setComment] = useState('');
-  const [soNumber,setSonumber] = useState('');
-  const [customer,setCustomer] = useState('');
-  const [orderDate,setOrderDate]= useState('');
-  const [totalValue,setTotalValue]= useState('');
-  const [masterOrderQuantity,setMasterOrderQuantity] = useState('');
-  const [expectedDeliveryDate,setExpectedDeliveryDate] = useState('');
-  const [opportunityId,setOpportunityId]= useState('');
-  const [salesPerson,setSalesPerson]= useState('');
-  const [materialCode,setMaterialCode]= useState('');
-  const [materialDescription, setMaterialDescription]= useState('');
-  const [wattPeak,setWattPeak]= useState('');
-  const [oldQuantity,setOldQuantity] =useState('');
-  const [newQuantity,setNewQuantity]= useState('');
-  const [pricePerWP,setPricePerWP]=useState('');
-  const [lineItemTotalValue,setlineItemTotalValue]=useState('');
-  const [quantity,setQuantity]= useState('');
-  const [crdd,setCrdd] = useState('');
-  console.log('approvalId' ,approvalId);
-   const user = useAuthStore((state) => state.user);
-     const { activities, fetchActivities, addActivity } = useActivityStore();
+  const [soNumber, setSonumber] = useState('');
+  const [customer, setCustomer] = useState('');
+  const [orderDate, setOrderDate] = useState('');
+  const [totalValue, setTotalValue] = useState('');
+  const [masterOrderQuantity, setMasterOrderQuantity] = useState('');
+  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
+  const [opportunityId, setOpportunityId] = useState('');
+  const [salesPerson, setSalesPerson] = useState('');
+  const [materialCode, setMaterialCode] = useState('');
+  const [materialDescription, setMaterialDescription] = useState('');
+  const [wattPeak, setWattPeak] = useState('');
+  const [oldQuantity, setOldQuantity] = useState('');
+  const [newQuantity, setNewQuantity] = useState('');
+  const [pricePerWP, setPricePerWP] = useState('');
+  const [lineItemTotalValue, setlineItemTotalValue] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [crdd, setCrdd] = useState('');
+  console.log('approvalId', approvalId);
+  const user = useAuthStore((state) => state.user);
+  const { activities, fetchActivities, addActivity } = useActivityStore();
 
-  const { selectedApproval, fetchApprovalById,updateStatus, loading } = useApprovalStore();
-    const [isProcessing, setIsProcessing] = useState(false);
-      const [isApproving, setIsApproving] = useState(false);
-    const [isRejecting, setIsRejecting] = useState(false);
-    const [approved, setApproved] = useState(false);
-    const [rejected, setRejected] = useState(false);
-     const [masterOrderTotalvalue, setMasterOrderTotalvalue]=useState('');
+  const { selectedApproval, fetchApprovalById, updateStatus, loading } = useApprovalStore();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [approved, setApproved] = useState(false);
+  const [rejected, setRejected] = useState(false);
+  const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
 
-      const addActivityComment = async (activityName: string, comment: string) => {
+  const addActivityComment = async (activityName: string, comment: string) => {
     try {
       await addActivity({
         activityUserId: user.id,
@@ -79,131 +79,161 @@ const  PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
         comment,
         relationId: selectedApproval.orderSplitId,
       });
-         fetchActivities(selectedApproval.orderSplitId);
+      fetchActivities(selectedApproval.orderSplitId);
     } catch (err) {
       console.error("Failed to add activity comment:", err);
     }
   };
-   console.log('pricechange approval',selectedApproval);
+  console.log('pricechange approval', selectedApproval);
 
   const handleApprove = async () => {
-  setIsApproving(true);
+    setIsApproving(true);
 
-  if (!selectedApproval) return;
-
- 
-  const salesOrder = selectedApproval.orderId;
-  const plant = selectedApproval?.details?.delivery?.shipFrom || "1001";
+    if (!selectedApproval) return;
 
 
-  // Loop over changed products and build payloads
-  const payloads = selectedApproval.details.changedProducts.map((p, index) => {
-   const salesOrderItem =p.salesOrderItem ;
-   console.log('salesOrderItem',salesOrderItem);
-    return {
-      SalesOrder: salesOrder,
-      SalesOrderItem: salesOrderItem,
-      Material: p.materialCode,
-      RequestedQuantity: String(p.newQuantity || 0),
-      RequestedQuantityUnit: "EA",
-      ProductionPlant: plant,
-    };
-  });
-
-  console.log("Price Change Approval Payloads:", payloads);
-
-  try {
-    // Send all payloads one by one
-    for (const payload of payloads) {
-      await updateStatus(
-        Number(approvalId), // requestId
-        "APPROVED",
-        payload,
-        selectedApproval.orderId
-      );
-    }
-
-    // ✅ Add activity log for line item approval
-    await addActivityComment(
-      "Price Change Approved",
-      `Price Change Approval ${approvalId} approved for  Sub-order ${selectedApproval.orderId}`
-    );
-
-    setStatus("Approved");
-    setApproved(true);
-  } catch (err) {
-    console.error("Approval update failed:", err);
-  } finally {
-    setIsApproving(false);
-  }
-};
+    const salesOrder = selectedApproval.orderId;
+    const plant = selectedApproval?.details?.delivery?.shipFrom || "1001";
 
 
- const handleReject = async () => {
-  setIsRejecting(true);
+    // Loop over changed products and build payloads
+    const payloads = selectedApproval.details.changedProducts.map((p, index) => {
+      const salesOrderItem = p.salesOrderItem;
+      console.log('salesOrderItem', salesOrderItem);
+      return {
+        SalesOrder: salesOrder,
+        SalesOrderItem: salesOrderItem,
+        Material: p.materialCode,
+        RequestedQuantity: String(p.newQuantity || 0),
+        RequestedQuantityUnit: "EA",
+        ProductionPlant: plant,
+      };
+    });
 
-  try {
-    if (approvalId && selectedApproval) {
-      await updateStatus(Number(approvalId), "REJECTED");
+    console.log("Price Change Approval Payloads:", payloads);
 
-      // ✅ Add activity log for line item rejection
+    try {
+      // Send all payloads one by one
+      for (const payload of payloads) {
+        await updateStatus(
+          Number(approvalId), // requestId
+          "APPROVED",
+          payload,
+          selectedApproval.orderId
+        );
+      }
+
+      // ✅ Add activity log for line item approval
       await addActivityComment(
-        "Price Change Rejected",
-        `Price Change Approval ${approvalId} rejected for Sub-order ${selectedApproval.orderId}`
+        "Price Change Approved",
+        `PRICE CHANGE Approval approved for  SubOrder ${selectedApproval.orderId}`
       );
 
-      setStatus("Rejected");
-      setRejected(true);
+      setStatus("Approved");
+      setApproved(true);
+    } catch (err) {
+      console.error("Approval update failed:", err);
+    } finally {
+      setIsApproving(false);
     }
-  } catch (err) {
-    console.error("Price Change rejection failed:", err);
-  } finally {
-    setIsRejecting(false);
-  }
-};
+  };
+
+
+  const handleReject = async () => {
+    setIsRejecting(true);
+
+    try {
+      if (approvalId && selectedApproval) {
+        await updateStatus(Number(approvalId), "REJECTED");
+
+        // ✅ Add activity log for line item rejection
+        await addActivityComment(
+          "Price Change Rejected",
+          `PRICE CHANGE  Approval rejected for SubOrder ${selectedApproval.orderId}`
+        );
+
+        setStatus("Rejected");
+        setRejected(true);
+      }
+    } catch (err) {
+      console.error("Price Change rejection failed:", err);
+    } finally {
+      setIsRejecting(false);
+    }
+  };
 
 
   useEffect(() => {
-  if (approvalId) {
-    fetchApprovalById(approvalId); // fetch the approval from the store/backend
+    if (approvalId) {
+      fetchApprovalById(approvalId); // fetch the approval from the store/backend
+    }
+  }, [approvalId, fetchApprovalById]);
+
+  function formatDate(dateString?: string) {
+    if (!dateString) return "";
+    const d = new Date(dateString);
+    return d.toLocaleDateString("en-GB"); // gives DD/MM/YYYY
   }
-}, [approvalId, fetchApprovalById]);
 
-function formatDate(dateString?: string) {
-  if (!dateString) return "";
-  const d = new Date(dateString);
-  return d.toLocaleDateString("en-GB"); // gives DD/MM/YYYY
-}
+  useEffect(() => {
+    console.log("selectedApproval changed:", selectedApproval);
+    if (selectedApproval) {
+      console.log("Selected approval data:", selectedApproval); // <-- log the full object
+      console.log('selectedApproval?.paymentDownloadUrl', selectedApproval?.paymentDownloadUrl);
+      console.log('selectedApproval.details.orderId', selectedApproval.orderId);
+      setSonumber(selectedApproval.orderId || '');
+      setCustomer(selectedApproval.customer || '');
+      setOrderDate((selectedApproval.details.orderDate || ''));
+      setQuantity(selectedApproval?.details.totalquantity || '');
+      setTotalValue(selectedApproval.details.totalValue || '');
+      setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '');
+      setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
+      setExpectedDeliveryDate(formatDate(selectedApproval?.details?.crdd || ''));
+      setOpportunityId(selectedApproval?.details.opportunityId || '');
+      setSalesPerson(selectedApproval.salesPerson || '');
+      setMaterialCode(selectedApproval?.details?.subOrder?.products[0]?.code || '');
+      setMaterialDescription(selectedApproval?.details?.subOrder?.products[0]?.name || '');
+      setWattPeak(selectedApproval?.details?.subOrder?.products[0]?.wattPeak || '');
+      setOldQuantity(selectedApproval?.details?.subOrder?.products[0]?.oldQuantity || '');
+      setNewQuantity(selectedApproval?.details?.subOrder?.products[0]?.quantity || '');
+      setPricePerWP(selectedApproval?.details?.subOrder?.products[0]?.pricePerWp || '');
+      setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0]?.totalValue || '');
+      setCrdd(formatDate(selectedApproval?.details?.masterCrdd || ''));
+      console.log('crdd', selectedApproval?.details?.masterCrdd);
+      setStatus(selectedApproval?.status);
 
-    useEffect(() => {
-       console.log("selectedApproval changed:", selectedApproval);
-      if (selectedApproval) {
-        console.log("Selected approval data:", selectedApproval); // <-- log the full object
-        console.log('selectedApproval?.paymentDownloadUrl',selectedApproval?.paymentDownloadUrl);
-        console.log('selectedApproval.details.orderId',selectedApproval.orderId);
-        setSonumber(selectedApproval.orderId || '');
-        setCustomer(selectedApproval.customer || '');
-        setOrderDate(formatDate((selectedApproval.details.orderDate || '')));
-         setQuantity(selectedApproval?.details.quantity || '');
-        setTotalValue(selectedApproval.details.totalValue || '');
-        setMasterOrderQuantity(selectedApproval.details.masterOrderQuantity || '');
-         setMasterOrderTotalvalue(selectedApproval.details.masterOrderTotalvalue || '')
-        setExpectedDeliveryDate(selectedApproval.requestedDate);
-        setOpportunityId(selectedApproval?.details.opportunityId || '');
-         setSalesPerson(selectedApproval.salesPerson || '');
-         setMaterialCode(selectedApproval?.details?.subOrder?.products[0]?.code|| '');
-         setMaterialDescription(selectedApproval?.details?.subOrder?.products[0]?.name|| '');
-         setWattPeak(selectedApproval?.details?.subOrder?.products[0]?.wattPeak|| '');
-          setOldQuantity(selectedApproval?.details?.subOrder?.products[0]?.oldQuantity|| '');
-          setNewQuantity(selectedApproval?.details?.subOrder?.products[0]?.quantity|| '');
-           setPricePerWP(selectedApproval?.details?.subOrder?.products[0]?.pricePerWp|| '');
-           setlineItemTotalValue(selectedApproval?.details?.subOrder?.products[0]?.totalValue|| '');
-        setCrdd(formatDate(selectedApproval?.details?.crdd || ''));
-        console.log('crdd',selectedApproval?.details?.masterOrder?.crdd);
-          setStatus(selectedApproval?.status);
-          
-        }
+    }
   }, [selectedApproval]);
+
+  const grandTotals = useMemo(() => {
+    if (!selectedApproval?.details?.changedProducts) {
+      return { oldTotal: 0, newTotal: 0, difference: 0 };
+    }
+
+    const oldTotal = selectedApproval.details.changedProducts.reduce(
+      (sum, product) => sum + (product.oldTotal || 0),
+      0
+    );
+
+    const newTotal = selectedApproval.details.changedProducts.reduce(
+      (sum, product) => sum + (product.newTotal || 0),
+      0
+    );
+
+    const difference = newTotal - oldTotal;
+
+    return { oldTotal, newTotal, difference };
+  }, [selectedApproval?.details?.changedProducts]);
+
+  // Format currency function
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
 
   return (
     <div className="bg-[#EEEEEE] min-h-screen p-6 flex flex-col gap-6">
@@ -230,20 +260,19 @@ function formatDate(dateString?: string) {
       </div>
 
       {/* Main Content */}
-    <div className="bg-white p-6 box-lg shadow-md">
+      <div className="bg-white p-6 box-lg shadow-md">
         {/* Order Details Heading with Status */}
         <div className="flex items-center justify-between mb-3 pb-2">
           <h2 className="text-[16px] font-semibold text-[#0080F7]">
             Sub order detail
           </h2>
           <span
-            className={`text-sm font-medium px-3 py-1 rounded-full ${
-              status === "Pending"
+            className={`text-sm font-medium px-3 py-1 rounded-full ${status === "Pending"
                 ? "text-[#1D4AB8] bg-[#D4E4FE]"
                 : status === "Approved"
-                ? "text-[#060505] bg-[#E3F3E6]"
-                : "text-red-700 bg-red-100"
-            }`}
+                  ? "text-[#060505] bg-[#E3F3E6]"
+                  : "text-red-700 bg-red-100"
+              }`}
           >
             {status}
           </span>
@@ -251,12 +280,12 @@ function formatDate(dateString?: string) {
 
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
-           {/**
+            {/**
             *  <p className="text-sm text-gray-600">Request ID</p>
             <p className="text-sm text-gray-600">{approvalId}</p>
             */}
-             <p className="text-sm text-gray-600">SO Number</p>
-             <p className="text-sm text-gray-600">{soNumber}</p>
+            <p className="text-sm text-gray-600">SO Number</p>
+            <p className="text-sm text-gray-600">{soNumber}</p>
 
           </div>
           <div className="pl-4 pr-6">
@@ -264,15 +293,15 @@ function formatDate(dateString?: string) {
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
 
-           <div className="pl-4 pr-6">
+          <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Order Date</p>
             <p className="text-sm text-gray-600">{orderDate}</p>
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{totalValue}</p>
+            <p className="text-sm text-gray-600">₹{totalValue}</p>
           </div>
-           <div className="pl-4 pr-6">
+          <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
             <p className="text-sm text-gray-600">{quantity}</p>
           </div>
@@ -292,18 +321,18 @@ function formatDate(dateString?: string) {
           }}
         />
 
-         <h2 className="text-[16px] font-semibold text-[#7D7D7D]">
-            Master order detail
-          </h2>
+        <h2 className="text-[16px] font-semibold text-[#7D7D7D]">
+          Master order detail
+        </h2>
 
-          <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
+        <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
-           {/**
+            {/**
             *  <p className="text-sm text-gray-600">Request ID</p>
             <p className="text-sm text-gray-600">{approvalId}</p>
             */}
-             <p className="text-sm text-gray-600">Opportunity ID</p>
-              <p className="text-sm text-gray-600">{opportunityId}</p>
+            <p className="text-sm text-gray-600">Opportunity ID</p>
+            <p className="text-sm text-gray-600">{opportunityId}</p>
 
           </div>
           <div className="pl-4 pr-6">
@@ -311,15 +340,15 @@ function formatDate(dateString?: string) {
             <p className="text-sm text-gray-600">{customer}</p>
           </div>
 
-          {/* <div className="pl-4 pr-6">
+          <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Sales Person</p>
             <p className="text-sm text-gray-600">{salesPerson}</p>
-          </div>*/} 
+          </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
-            <p className="text-sm text-gray-600">{masterOrderTotalvalue}</p>
+            <p className="text-sm text-gray-600">₹{masterOrderTotalvalue}</p>
           </div>
-           <div className="pl-4 pr-6">
+          <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Quantity</p>
             <p className="text-sm text-gray-600">{masterOrderQuantity}</p>
           </div>
@@ -332,78 +361,99 @@ function formatDate(dateString?: string) {
         {/* Payment Information */}
 
         {/* Separator */}
-      
+
 
       </div>
 
-    <div className="bg-white p-6 rounded-lg shadow-md">
-  <table className="w-full border-collapse">
-    <thead>
-      <tr className="divide-x divide-gray-300">
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Code</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Description</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Quantity</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Price</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">New Price</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Total (₹)</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">New Total (₹)</th>
-         <th className="px-4 py-2 text-sm text-gray-600 text-center">Difference</th>
-        <th className="px-4 py-2 text-sm text-gray-600 text-center">Reason for change</th>
-      </tr>
-    </thead>
+      <div className="bg-white p-6 rounded-lg shadow-md">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="divide-x divide-gray-300">
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Code</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Description</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">Quantity</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Price</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">New Price</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Total (₹)</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">New Total (₹)</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">Difference</th>
+              <th className="px-4 py-2 text-sm text-gray-600 text-center">Reason for change</th>
+            </tr>
+          </thead>
 
-    <tbody className="divide-y divide-gray-200">
-      {selectedApproval?.details?.changedProducts?.map((product, index) => (
-        <tr key={index}>
-          <td className="py-2 px-3 text-center">{product.materialCode}</td>
-          <td className="py-2 px-3 text-center">{product.materialDescription}</td>
-          <td className="py-2 px-3 text-center">{product.newQuantity}</td>
-          <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
-          <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
-          <td className="py-2 px-3 text-center">₹{product.newQuantity * product.oldPricePerWp}</td>
-          <td className="py-2 px-3 text-center">₹{product.newQuantity * product.pricePerWp}</td>
-          <td className="py-2 px-3 text-center font-semibold">
-  ₹{Math.abs((product.newQuantity * product.pricePerWp) - (product.newQuantity * product.oldPricePerWp))}
-</td>
+          <tbody className="divide-y divide-gray-200">
+            {selectedApproval?.details?.changedProducts?.map((product, index) => (
+              <tr key={index}>
+                <td className="py-2 px-3 text-center">{product.materialCode}</td>
+                <td className="py-2 px-3 text-center">{product.materialDescription}</td>
+                <td className="py-2 px-3 text-center">{product.newQuantity}</td>
+                <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
+                <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
+                <td className="py-2 px-3 text-center">₹{product.oldTotal}</td>
+                <td className="py-2 px-3 text-center">₹{product.newTotal}</td>
+                <td className="py-2 px-3 text-center font-semibold">
+                  ₹{Math.abs((product.newTotal) - (product.oldTotal))}
+                </td>
 
-          <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
-        </tr>
-      ))}
+                <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
+              </tr>
+            ))}
 
-      {/* Grand Total Row */}
+            {/* Grand Total Row */}
 
-    </tbody>
-  </table>
-</div>
+          </tbody>
 
-   {/* Action Buttons */}
-{status === "Pending" && (
-  <div className="flex justify-center space-x-4 mt-4">
-    <button
-      onClick={handleReject}
-      disabled={isRejecting || isApproving}
-      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
-        isRejecting || isApproving
-          ? "bg-gray-400 cursor-not-allowed"
-          : "bg-[#777777] hover:bg-[#666666]"
-      }`}
-    >
-      {isRejecting ? "Processing..." : "Reject"}
-    </button>
+          <tfoot>
+            <tr className=" border-t-2 border-gray-300 font-semibold">
+              {/* Show 'Grand Total' only under Material Code column */}
+              <td className="py-3 px-3 text-center text-gray-700 text-sm font-bold">
+                Grand Total (₹)
+              </td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td className="py-3 px-3 text-center text-gray-700 text-sm font-bold">
+                {formatCurrency(grandTotals.oldTotal)}
+              </td>
+              <td className="py-3 px-3 text-center text-gray-700 text-sm font-bold">
+                {formatCurrency(grandTotals.newTotal)}
+              </td>
+              <td className="py-3 px-3 text-center text-sm font-bold text-black">
+                {formatCurrency(Math.abs(grandTotals.difference))}
+              </td>
+            </tr>
+          </tfoot>
 
-    <button
-      onClick={handleApprove}
-      disabled={isApproving || isRejecting}
-      className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${
-        isApproving || isRejecting
-          ? "bg-[#1177FF] cursor-not-allowed"
-          : "bg-[#1177FF] hover:bg-[#0066CC]"
-      }`}
-    >
-      {isApproving ? "Processing..." : "Approve"}
-    </button>
-  </div>
-)}
+        </table>
+      </div>
+
+      {/* Action Buttons */}
+      {status === "Pending" && (
+        <div className="flex justify-center space-x-4 mt-4">
+          <button
+            onClick={handleReject}
+            disabled={isRejecting || isApproving}
+            className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${isRejecting || isApproving
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-[#777777] hover:bg-[#666666]"
+              }`}
+          >
+            {isRejecting ? "Processing..." : "Reject"}
+          </button>
+
+          <button
+            onClick={handleApprove}
+            disabled={isApproving || isRejecting}
+            className={`w-[200px] px-6 py-2 text-[#FFFFFF] font-medium rounded-md focus:outline-none focus:ring-2 ${isApproving || isRejecting
+                ? "bg-[#1177FF] cursor-not-allowed"
+                : "bg-[#1177FF] hover:bg-[#0066CC]"
+              }`}
+          >
+            {isApproving ? "Processing..." : "Approve"}
+          </button>
+        </div>
+      )}
 
     </div>
   );

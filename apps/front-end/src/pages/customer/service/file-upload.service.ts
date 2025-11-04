@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "config/url.config";
+import { API_BASE_URL } from "../../../config/url.config";
 import { api } from "Service/api.service";
 
 // services/file-upload.service.ts
