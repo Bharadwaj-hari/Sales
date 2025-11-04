@@ -517,7 +517,7 @@ const CustomerApproval: React.FC = () => {
 
       {customerData.soldToParty && (
   <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
-    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party</h3>
+    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party (SAP)</h3>
     <table className="min-w-full text-sm text-gray-700">
       <tbody>
         <tr className="border-b">
@@ -532,7 +532,7 @@ const CustomerApproval: React.FC = () => {
 {/* ---- SOLD TO PARTY ---- */}
 {customerData.soldToParty && (
   <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
-    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party</h3>
+    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party(SAP)</h3>
     <table className="min-w-full text-sm text-gray-700 border">
       <thead className="bg-gray-100 text-left">
         <tr>
@@ -582,7 +582,7 @@ const CustomerApproval: React.FC = () => {
 {/* ---- SHIP TO PARTIES ---- */}
 {customerData.shipToParties && customerData.shipToParties.length > 0 && (
   <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white mt-5">
-    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties</h3>
+    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties (SAP)</h3>
     <table className="min-w-full text-sm text-gray-700 border">
       <thead className="bg-gray-100 text-left">
         <tr>

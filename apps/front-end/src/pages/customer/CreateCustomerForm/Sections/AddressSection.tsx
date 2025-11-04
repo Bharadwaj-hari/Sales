@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Upload,
   FileText,
@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { fileUploadService } from "../../service/file-upload.service";
 import { ExtractedFileData } from "../../types/customer";
+import { tzones } from "../../constant_transpotaion_zone";
+import debounce from "lodash";
 
 interface ExtractedGSTData {
   address: string;
@@ -19,6 +21,7 @@ interface ExtractedGSTData {
 }
 
 interface Address {
+  transportationZone: string;
   id: string;
   type: "billing" | "shipping";
   streetName: string;
@@ -46,6 +49,115 @@ interface Props {
 
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024;
 
+
+const TRANSPORT_ZONES: Record<string, string> = { ...tzones }
+
+const useDebounce = (callback: (...args: any[]) => void, delay: number) => {
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  return useCallback(
+    (...args: any[]) => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      timeoutRef.current = setTimeout(() => {
+        callback(...args);
+      }, delay);
+    },
+    [callback, delay]
+  );
+};
+
+const TransportationZoneSearch: React.FC<{
+  postalCode: string;
+  currentZone: string | undefined;
+  onZoneSelect: (zone: string) => void;
+  disabled?: boolean;
+}> = ({ postalCode, currentZone, onZoneSelect, disabled = false }) => {
+  const [query, setQuery] = useState(postalCode);
+  const [results, setResults] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  // Simulated API call (replace with real fetch if you have an endpoint)
+  const searchZones = async (pin: string) => {
+    setLoading(true);
+    // Simulate network delay
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const mockResults = Object.entries(TRANSPORT_ZONES)
+      .filter(([, zone]) => zone.includes(pin))
+      .map(([, zone]) => zone);
+    console.log(Object.entries(TRANSPORT_ZONES))
+    setResults(mockResults.length ? mockResults : ["No zones found for this pincode"]);
+    setLoading(false);
+    setShowDropdown(true);
+  };
+
+  // Debounced search
+  const debouncedSearch = useDebounce((q: string) => {
+    if (q.trim().length >= 2) {
+      searchZones(q.trim());
+    } else {
+      setResults([]);
+      setShowDropdown(false);
+    }
+  }, 500);
+
+  useEffect(() => {
+    setQuery(postalCode);
+    if (postalCode) debouncedSearch(postalCode);
+  }, [postalCode]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setQuery(val);
+    debouncedSearch(val);
+  };
+
+  const selectZone = (zone: string) => {
+    if (zone.includes("No zones")) return;
+    onZoneSelect(zone);
+    setShowDropdown(false);
+  };
+
+  return (
+    <div className="relative mt-3">
+      <label className="block text-sm font-medium text-gray-700 mb-1">
+        Transportation Zone
+      </label>
+      <input
+        type="text"
+        value={query}
+        name={"transportationZone"}
+        onChange={handleInputChange}
+        onFocus={() => results.length > 0 && setShowDropdown(true)}
+        placeholder="Enter pincode to search zone"
+        disabled={disabled}
+        className="w-full p-2 border rounded-md"
+      />
+      {currentZone && (
+        <p className="mt-1 text-sm text-blue-600">
+          Selected: <span className="font-medium">{currentZone}</span>
+        </p>
+      )}
+      {loading && <p className="mt-1 text-xs text-gray-500">Searching...</p>}
+      {/* {console.log(results)} */}
+      {!loading && showDropdown && results.length > 0 && (
+        <ul className="absolute z-10 w-full mt-1 bg-white border rounded-md shadow-lg max-h-48 overflow-y-auto">
+          {results.map((zone, idx) => (
+            <li
+              key={idx}
+              onClick={() => selectZone(zone)}
+              className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
+            >
+              {zone}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 // --------------------------
 // FileUploadField (inner)
 // --------------------------
@@ -72,117 +184,117 @@ const FileUploadField: React.FC<{
   onRemoveFromAddress,
   onRemoveTemp,
 }) => {
-  const [isDragging, setIsDragging] = useState(false);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const uploadedForField = uploadedFilesMap[fieldName] || [];
+    const uploadedForField = uploadedFilesMap[fieldName] || [];
 
-  const clickInput = () => {
-    if (disabled) return;
-    inputRef.current?.click();
-  };
+    const clickInput = () => {
+      if (disabled) return;
+      inputRef.current?.click();
+    };
 
-  const onInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (disabled) return;
-    if (e.target.files && e.target.files.length) {
-      onUpload(e.target.files, fieldName, addressId);
-      e.currentTarget.value = "";
-    }
-  };
+    const onInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (disabled) return;
+      if (e.target.files && e.target.files.length) {
+        onUpload(e.target.files, fieldName, addressId);
+        e.currentTarget.value = "";
+      }
+    };
 
-  const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    if (disabled) return;
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length) {
-      onUpload(e.dataTransfer.files, fieldName, addressId);
-    }
-  };
+    const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
+      if (disabled) return;
+      e.preventDefault();
+      setIsDragging(false);
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        onUpload(e.dataTransfer.files, fieldName, addressId);
+      }
+    };
 
-  return (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-2">
-        {label}
-      </label>
+    return (
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          {label}
+        </label>
 
-      <div
-        className={`mt-2 border-2 border-dashed rounded-lg p-4 transition-colors ${isDragging ? "border-blue-400 bg-blue-50" : "border-gray-300 hover:border-blue-400 cursor-pointer"} ${disabled ? "bg-gray-100 cursor-not-allowed" : ""}`}
-        onClick={clickInput}
-        onDragOver={(e) => {
-          if (disabled) return;
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={onDrop}
-        role={disabled ? undefined : "button"}
-        tabIndex={disabled ? -1 : 0}
-        aria-label={disabled ? undefined : `Upload ${label}`}
-      >
-        <div className="flex flex-col items-center justify-center">
-          <Upload className={`w-8 h-8 mb-2 ${disabled ? "text-gray-300" : "text-gray-400"}`} />
-          <span className={`text-sm text-center ${disabled ? "text-gray-400" : "text-gray-600"}`}>
-            {disabled ? "File upload disabled" : "Click to upload or drag and drop"}
-            <br />
-            <span className="text-xs text-gray-500">PDF only (Max 20MB each)</span>
-          </span>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={accept}
-            multiple={multiple}
-            onChange={onInputChange}
-            className="hidden"
-            aria-hidden
-            disabled={disabled}
-          />
+        <div
+          className={`mt-2 border-2 border-dashed rounded-lg p-4 transition-colors ${isDragging ? "border-blue-400 bg-blue-50" : "border-gray-300 hover:border-blue-400 cursor-pointer"} ${disabled ? "bg-gray-100 cursor-not-allowed" : ""}`}
+          onClick={clickInput}
+          onDragOver={(e) => {
+            if (disabled) return;
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={onDrop}
+          role={disabled ? undefined : "button"}
+          tabIndex={disabled ? -1 : 0}
+          aria-label={disabled ? undefined : `Upload ${label}`}
+        >
+          <div className="flex flex-col items-center justify-center">
+            <Upload className={`w-8 h-8 mb-2 ${disabled ? "text-gray-300" : "text-gray-400"}`} />
+            <span className={`text-sm text-center ${disabled ? "text-gray-400" : "text-gray-600"}`}>
+              {disabled ? "File upload disabled" : "Click to upload or drag and drop"}
+              <br />
+              <span className="text-xs text-gray-500">PDF only (Max 20MB each)</span>
+            </span>
+            <input
+              ref={inputRef}
+              type="file"
+              accept={accept}
+              multiple={multiple}
+              onChange={onInputChange}
+              className="hidden"
+              aria-hidden
+              disabled={disabled}
+            />
+          </div>
         </div>
+
+        {(uploadedForField.length > 0) && (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm font-medium text-gray-700">Uploaded files:</p>
+
+            {uploadedForField.map((file, idx) => {
+              const filename = file.name || (typeof file === "string" ? file.split("/").pop() : `document_${idx + 1}.pdf`);
+              return (
+                <div key={idx} className="flex items-center gap-2 text-sm bg-blue-50 px-3 py-2 rounded-md">
+                  <FileText className="w-4 h-4 text-blue-600" />
+                  <span className="flex-1 text-blue-600 break-words">{filename}</span>
+
+                  {fieldName.includes("gstCertificates") && (file as any).extractedData?.gstin && (
+                    <span className="text-xs text-gray-500 mr-2">
+                      (GSTIN: {(file as any).extractedData.gstin})
+                    </span>
+                  )}
+
+                  {!disabled && onRemoveFromAddress && addressId && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveFromAddress(addressId, fieldName, idx)}
+                      className="text-red-500 hover:text-red-700 text-xs"
+                    >
+                      Remove
+                    </button>
+                  )}
+
+                  {!disabled && !addressId && onRemoveTemp && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveTemp(fieldName, idx)}
+                      className="text-red-500 hover:text-red-700 text-xs"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
-
-      {(uploadedForField.length > 0) && (
-        <div className="mt-3 space-y-2">
-          <p className="text-sm font-medium text-gray-700">Uploaded files:</p>
-
-          {uploadedForField.map((file, idx) => {
-            const filename = file.name || (typeof file === "string" ? file.split("/").pop() : `document_${idx + 1}.pdf`);
-            return (
-              <div key={idx} className="flex items-center gap-2 text-sm bg-blue-50 px-3 py-2 rounded-md">
-                <FileText className="w-4 h-4 text-blue-600" />
-                <span className="flex-1 text-blue-600 break-words">{filename}</span>
-
-                {fieldName.includes("gstCertificates") && (file as any).extractedData?.gstin && (
-                  <span className="text-xs text-gray-500 mr-2">
-                    (GSTIN: {(file as any).extractedData.gstin})
-                  </span>
-                )}
-
-                {!disabled && onRemoveFromAddress && addressId && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveFromAddress(addressId, fieldName, idx)}
-                    className="text-red-500 hover:text-red-700 text-xs"
-                  >
-                    Remove
-                  </button>
-                )}
-
-                {!disabled && !addressId && onRemoveTemp && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveTemp(fieldName, idx)}
-                    className="text-red-500 hover:text-red-700 text-xs"
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-};
+    );
+  };
 
 // --------------------------
 // TaxSection (inner) - Simplified TCS/TDS only
@@ -268,189 +380,207 @@ const AddressCard: React.FC<{
   handleFileUpload,
   removeUploadedFileFromMap,
 }) => {
-  const gstField = `${address.type}_gstCertificates_${address.id}`;
-  const intransitFieldNames = addressFileFields[address.id] || [];
+    const gstField = `${address.type}_gstCertificates_${address.id}`;
+    const intransitFieldNames = addressFileFields[address.id] || [];
 
-  const updateField = (patch: Partial<Address>) => {
-    onUpdate({ ...address, ...patch });
-  };
+    const updateField = (patch: Partial<Address>) => {
+      onUpdate({ ...address, ...patch });
+    };
 
-  const addIntransitField = () => {
-    const newField = `${address.type}_intransitCertificate_${Date.now()}`;
-    setAddressFileFields({ ...addressFileFields, [address.id]: [...(intransitFieldNames || []), newField] });
-  };
+    const addIntransitField = () => {
+      const newField = `${address.type}_intransitCertificate_${Date.now()}`;
+      setAddressFileFields({ ...addressFileFields, [address.id]: [...(intransitFieldNames || []), newField] });
+    };
 
-  const removeIntransitField = (fieldName: string) => {
-    const updated = { ...addressFileFields };
-    updated[address.id] = (updated[address.id] || []).filter((f) => f !== fieldName);
-    setAddressFileFields(updated);
+    const removeIntransitField = (fieldName: string) => {
+      const updated = { ...addressFileFields };
+      updated[address.id] = (updated[address.id] || []).filter((f) => f !== fieldName);
+      setAddressFileFields(updated);
 
-    if (removeUploadedFileFromMap && uploadedFilesMap[fieldName]) {
-      removeUploadedFileFromMap(fieldName, -1);
-    }
-  };
+      if (removeUploadedFileFromMap && uploadedFilesMap[fieldName]) {
+        removeUploadedFileFromMap(fieldName, -1);
+      }
+    };
 
-  const removeFileFromAddress = (addressId: string, fieldName: string, index: number) => {
-    if (!addressId) return;
-    const a = { ...address };
-    if (fieldName.includes("gstCertificates")) {
-      a.gstCertificates = (a.gstCertificates || []).filter((_, i) => i !== index);
-    } else if (fieldName.includes("intransitCertificate")) {
-      a.intransitCertificates = (a.intransitCertificates || []).filter((_, i) => i !== index);
-    }
-    onUpdate(a);
-  };
+    const removeFileFromAddress = (addressId: string, fieldName: string, index: number) => {
+      if (!addressId) return;
+      const a = { ...address };
+      if (fieldName.includes("gstCertificates")) {
+        a.gstCertificates = (a.gstCertificates || []).filter((_, i) => i !== index);
+      } else if (fieldName.includes("intransitCertificate")) {
+        a.intransitCertificates = (a.intransitCertificates || []).filter((_, i) => i !== index);
+      }
+      onUpdate(a);
+    };
 
-  const removeTempUpload = (fieldName: string, index: number) => {
-    if (removeUploadedFileFromMap) removeUploadedFileFromMap(fieldName, index);
-  };
+    const removeTempUpload = (fieldName: string, index: number) => {
+      if (removeUploadedFileFromMap) removeUploadedFileFromMap(fieldName, index);
+    };
 
-  return (
-    <div className="border p-4 rounded-lg bg-white">
-      <div className="flex justify-between items-start gap-2">
-        <div>
-          <h4 className="font-semibold">{address.type === "billing" ? "Billing Address" : "Shipping Address"}</h4>
-          <p className="text-xs text-gray-500">ID: {address.id}</p>
+    return (
+      <div className="border p-4 rounded-lg bg-white">
+        <div className="flex justify-between items-start gap-2">
+          <div>
+            <h4 className="font-semibold">{address.type === "billing" ? "Billing Address" : "Shipping Address"}</h4>
+            <p className="text-xs text-gray-500">ID: {address.id}</p>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!isEditable}
+              onClick={() => onSetPrimary(address.id)}
+              className={`px-3 py-1 rounded ${address.isPrimary ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700"}`}
+            >
+              {address.isPrimary ? "Primary" : "Set Primary"}
+            </button>
+
+            <button
+              type="button"
+              disabled={!isEditable}
+              onClick={() => onRemove(address.id)}
+              className="px-3 py-1 bg-red-50 text-red-600 rounded hover:bg-red-100"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={!isEditable}
-            onClick={() => onSetPrimary(address.id)}
-            className={`px-3 py-1 rounded ${address.isPrimary ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700"}`}
-          >
-            {address.isPrimary ? "Primary" : "Set Primary"}
-          </button>
 
-          <button
-            type="button"
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+          <input
+            className="p-2 border rounded"
+            placeholder="Street Name"
+            value={address.streetName || ""}
+            onChange={(e) => updateField({ streetName: e.target.value })}
             disabled={!isEditable}
-            onClick={() => onRemove(address.id)}
-            className="px-3 py-1 bg-red-50 text-red-600 rounded hover:bg-red-100"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          />
+          <input
+            className="p-2 border rounded"
+            placeholder="House Number"
+            value={address.houseNumber || ""}
+            onChange={(e) => updateField({ houseNumber: e.target.value })}
+            disabled={!isEditable}
+          />
+          <input
+            className="p-2 border rounded"
+            placeholder="City"
+            value={address.city || ""}
+            onChange={(e) => updateField({ city: e.target.value })}
+            disabled={!isEditable}
+          />
+          {/* <input
+            className="p-2 border rounded"
+            placeholder="Region / District"
+            value={address.region || ""}
+            onChange={(e) => updateField({ region: e.target.value })}
+            disabled={!isEditable}
+          /> */}
+          <input
+            className="p-2 border rounded"
+            placeholder="Country"
+            value={address.country || ""}
+            onChange={(e) => updateField({ country: e.target.value })}
+            disabled={!isEditable}
+          />
+          <input
+            className="p-2 border rounded"
+            placeholder="Postal Code"
+            value={address.postalCode || ""}
+            onChange={(e) => updateField({ postalCode: e.target.value })}
+            disabled={!isEditable}
+          />
+
+
+          <input
+            className="w-full p-2 border rounded-md"
+            placeholder="GST Number"
+            value={address.gstNumber || ""}
+            onChange={(e) => updateField({ gstNumber: e.target.value })}
+            disabled={!isEditable}
+          />
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-        <input
-          className="p-2 border rounded"
-          placeholder="Street Name"
-          value={address.streetName || ""}
-          onChange={(e) => updateField({ streetName: e.target.value })}
-          disabled={!isEditable}
-        />
-        <input
-          className="p-2 border rounded"
-          placeholder="House Number"
-          value={address.houseNumber || ""}
-          onChange={(e) => updateField({ houseNumber: e.target.value })}
-          disabled={!isEditable}
-        />
-        <input
-          className="p-2 border rounded"
-          placeholder="City"
-          value={address.city || ""}
-          onChange={(e) => updateField({ city: e.target.value })}
-          disabled={!isEditable}
-        />
-        <input
-          className="p-2 border rounded"
-          placeholder="Region / District"
-          value={address.region || ""}
-          onChange={(e) => updateField({ region: e.target.value })}
-          disabled={!isEditable}
-        />
-        <input
-          className="p-2 border rounded"
-          placeholder="Country"
-          value={address.country || ""}
-          onChange={(e) => updateField({ country: e.target.value })}
-          disabled={!isEditable}
-        />
-        <input
-          className="p-2 border rounded"
-          placeholder="Postal Code"
-          value={address.postalCode || ""}
-          onChange={(e) => updateField({ postalCode: e.target.value })}
-          disabled={!isEditable}
-        />
-      </div>
+        <div className="mt-3 flex flex-row">
 
-      <div className="mt-3">
-        <label className="block text-sm font-medium text-gray-700 mb-2">GST Number</label>
-        <input
-          className="w-full p-2 border rounded-md"
-          placeholder="GST Number"
-          value={address.gstNumber || ""}
-          onChange={(e) => updateField({ gstNumber: e.target.value })}
-          disabled={!isEditable}
-        />
-      </div>
 
-      <TaxSection address={address} onUpdate={onUpdate} disabled={!isEditable} />
 
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <FileUploadField
-          label="Upload GST Certificates"
-          fieldName={gstField}
-          addressId={address.id}
-          uploadedFilesMap={uploadedFilesMap}
-          onUpload={handleFileUpload}
-          onRemoveFromAddress={removeFileFromAddress}
-          onRemoveTemp={removeTempUpload}
-          disabled={!isEditable}
-        />
+          {isEditable && (
+            <TransportationZoneSearch
+              postalCode={address.postalCode || ""}
+              currentZone={address.transportationZone}
+              onZoneSelect={(zone) => updateField({ transportationZone: zone })}
+              disabled={!isEditable}
+            />
+          )}
+        </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Intransit Declaration Certificates</label>
+        <TaxSection address={address} onUpdate={onUpdate} disabled={!isEditable} />
 
-          <div className="space-y-3">
-            {intransitFieldNames.map((fName) => (
-              <div key={fName} className="border p-2 rounded">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm">{fName.split("_").pop()}</span>
-                  {isEditable && (
-                    <button
-                      type="button"
-                      onClick={() => removeIntransitField(fName)}
-                      className="text-xs text-red-500 hover:text-red-700"
-                    >
-                      Remove Field
-                    </button>
-                  )}
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FileUploadField
+            label="Upload GST Certificates"
+            fieldName={gstField}
+            addressId={address.id}
+            uploadedFilesMap={uploadedFilesMap}
+            onUpload={handleFileUpload}
+            onRemoveFromAddress={removeFileFromAddress}
+            onRemoveTemp={removeTempUpload}
+            disabled={!isEditable}
+          />
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Intransit Declaration Certificates</label>
+
+            <div className="space-y-3">
+              {intransitFieldNames.map((fName) => (
+                <div key={fName} className="border p-2 rounded">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-sm">{fName.split("_").pop()}</span>
+                    {isEditable && (
+                      <button
+                        type="button"
+                        onClick={() => removeIntransitField(fName)}
+                        className="text-xs text-red-500 hover:text-red-700"
+                      >
+                        Remove Field
+                      </button>
+                    )}
+                  </div>
+
+                  <FileUploadField
+                    label="Intransit Certificate"
+                    fieldName={fName}
+                    addressId={address.id}
+                    uploadedFilesMap={uploadedFilesMap}
+                    onUpload={handleFileUpload}
+                    onRemoveFromAddress={removeFileFromAddress}
+                    onRemoveTemp={removeTempUpload}
+                    disabled={!isEditable}
+                  />
                 </div>
+              ))}
 
-                <FileUploadField
-                  label="Intransit Certificate"
-                  fieldName={fName}
-                  addressId={address.id}
-                  uploadedFilesMap={uploadedFilesMap}
-                  onUpload={handleFileUpload}
-                  onRemoveFromAddress={removeFileFromAddress}
-                  onRemoveTemp={removeTempUpload}
-                  disabled={!isEditable}
-                />
-              </div>
-            ))}
+              {isEditable && (
+                <button
+                  type="button"
+                  onClick={addIntransitField}
+                  className="mt-2 inline-flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded"
+                >
+                  <Plus className="w-4 h-4" /> Add Intransit
+                </button>
+              )}
 
-            {isEditable && (
-              <button
-                type="button"
-                onClick={addIntransitField}
-                className="mt-2 inline-flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded"
-              >
-                <Plus className="w-4 h-4" /> Add Intransit
-              </button>
-            )}
+
+
+
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
 
 // --------------------------
 // Main exported AddressSection
@@ -509,6 +639,7 @@ const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = t
       gstNumber: "",
       gstCertificates: [],
       intransitCertificates: [],
+      transportationZone: ""
     };
     setAddresses((prev) => {
       const next = [...prev, newAddress];
@@ -597,13 +728,13 @@ const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = t
       console.log(`Upload results for ${fieldName}:`, fileUrls);
       const extractedDataArray: ExtractedGSTData[] = [];
       uploadResults.forEach((res: any, idx: number) => {
-       
+
         if (res.data?.extractedData && fieldName.includes("gstCertificates")) {
           const extracted: ExtractedGSTData = res.data.extractedData;
           extractedDataArray.push(extracted);
         }
       });
-      
+
       if (addressId && fileUrls.length > 0) {
         setAddresses((prev) => prev.map((a) => {
           if (a.id !== addressId) return a;
@@ -624,7 +755,7 @@ const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = t
       setUploadedFilesMap((prev) => {
         const copy = { ...prev };
         copy[fieldName] = (copy[fieldName] || []).filter(f => !arr.some(uploadedFile => uploadedFile.name === f.name));
-        
+
         copy[fieldName] = [
           ...(copy[fieldName] || []),
           ...uploadResults.map((res: any, i: number) => ({
@@ -670,7 +801,7 @@ const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = t
         updated.streetName = updated.streetName || street;
         updated.houseNumber = updated.houseNumber || houseNo;
         updated.city = updated.city || extracted.city;
-        updated.region = updated.region || extracted.gstin.slice(0,2) || "";
+        updated.region = updated.region || extracted.gstin.slice(0, 2) || "";
         updated.country = updated.country || extracted.country;
         updated.postalCode = updated.postalCode || extracted.pinCode;
         updated.gstNumber = updated.gstNumber || extracted.gstin;
@@ -711,7 +842,7 @@ const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = t
             <h4 className="font-semibold">Billing Addresses</h4>
             {isEditable && (
               <button
-                onClick={(e) => {e.stopPropagation(); e.preventDefault(); addAddress("billing")}}
+                onClick={(e) => { e.stopPropagation(); e.preventDefault(); addAddress("billing") }}
                 className="px-3 py-2 bg-blue-600 text-white rounded inline-flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" /> Add Billing

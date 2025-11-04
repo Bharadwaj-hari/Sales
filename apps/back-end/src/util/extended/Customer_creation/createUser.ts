@@ -569,7 +569,7 @@ async function createBusinessPartner(payload: any): Promise<{ response: any; bp:
         HouseNumber: payload.houseNumber,
         Language: payload.language,
         POBox: payload.postalCode || payload.poBox,
-        TransportZone: payload.transportZone,
+        TransportZone: payload.transportationZone || payload.transportZone || DEFAULT_VALUES.defaultTransportZone,
         to_PhoneNumber: { results: payload.contactNo ? [{ PhoneNumber: payload.contactNo, IsDefaultPhoneNumber: true }] : [] },
         to_EmailAddress: { results: payload.email ? [{ EmailAddress: payload.email, IsDefaultEmailAddress: true }] : [] }
       }]
@@ -696,7 +696,7 @@ export async function authGetCSRFToken(): Promise<{ csrfToken: string, etag:stri
   };
 
   try {
-    let url=process.env.SAP_API+"/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder"
+    let url=process.env.SAP_API+"/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner?$top=1"
     console.log(url)
     const response = await fetch(url, requestOptions);
 

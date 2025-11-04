@@ -106,7 +106,32 @@
                     "/solar-application",
                     "/solar-application/:id"
                 ]
+            },
+
+            {
+                "frontEndRoute": "/Customers",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+
+            {
+                "frontEndRoute": "/Customers/create",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+
+            {
+                "frontEndRoute": "/approvals/customer/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
             }
+
             
         ]
     },

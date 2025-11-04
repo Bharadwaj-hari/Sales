@@ -17,6 +17,9 @@ const SoldToPartySection: React.FC<Props> = ({ isEditable, metadata, setMetadata
 
   return (
     <section className="bg-gray-50 p-6 rounded-xl">
+
+      {/* Sold To Party Input Fields */}
+      
       <SectionHeader icon={<Building className="w-5 h-5" />} title="Sold To Party" />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {fields.map((field, i) => (

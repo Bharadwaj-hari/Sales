@@ -99,7 +99,7 @@ export class ApprovalService {
     private actionsSercice: ActionsService,
     private customerService: CustomersService
   ) { }
- 
+
 
 
   async getMaterialPrices() {
@@ -321,8 +321,14 @@ export class ApprovalService {
     const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
     console.log('Normalized requestType:', requestType);
 
+            if ( requestType === "CUSTOMER_CREATE") {
+
+              let customer = await this.customerService.findOne(approval.details.id)
+              await this.customerService.save({ ...customer, metadata: { ...customer.metadata,comment: payloadFromClient.comments}, status: "declined" })
+            }
+
     try {
-      if (status === 'APPROVED' || requestType === 'EXCEPTION' || status === 'PARTIAL_APPROVED') {
+      if (status === 'APPROVED' || requestType === 'EXCEPTION' || requestType==="CUSTOMER_CREATE") {
         // Map of handlers by requestType
         const handlers: Record<string, () => Promise<void>> = {
           PAYMENT: async () => {
@@ -586,16 +592,23 @@ export class ApprovalService {
             console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
           },
 
-          CUSTOMER_CREATE:async()=>{
-              console.log("backend approving",approval.details)
+          CUSTOMER_CREATE: async () => {
+            console.log("backend approving", approval.details)
+            if (status === "REJECTED" && requestType === "CUSTOMER_CREATE") {
 
-              let data=await CreateUserDto(approval.details)
-              await this.approvalRepo.save({...approval,id:approval.requestId,
-                details:{...approval.details,...data},
-                status:"APPROVED"})
-             let customer=await this.customerService.findOne(approval.details.id)
-                await this.customerService.save({...customer,metadata:{...customer.metadata,...data},status:"approved"})
-              
+              let customer = await this.customerService.findOne(approval.details.id)
+              //await this.customerService.save({ ...customer, metadata: { ...customer.metadata, comments: approval.details.comment }, status: "declined" })
+            } else {
+              let data = await CreateUserDto(approval.details)
+              await this.approvalRepo.save({
+                ...approval, id: approval.requestId,
+                details: { ...approval.details, ...data },
+                status: "APPROVED"
+              })
+              let customer = await this.customerService.findOne(approval.details.id)
+              await this.customerService.save({ ...customer, metadata: { ...customer.metadata, ...data }, status: "approved" })
+            }
+
           }
 
 

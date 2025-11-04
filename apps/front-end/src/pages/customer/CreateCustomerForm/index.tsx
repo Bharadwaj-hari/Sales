@@ -138,7 +138,7 @@ const CreateCustomerForm: React.FC = () => {
 
               {metadata.soldToParty && (
   <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
-    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party</h3>
+    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party (SAP)</h3>
     <table className="min-w-full text-sm text-gray-700 border">
       <thead className="bg-gray-100 text-left">
         <tr>
@@ -188,7 +188,7 @@ const CreateCustomerForm: React.FC = () => {
 {/* ---- SHIP TO PARTIES ---- */}
 {metadata.shipToParties && metadata.shipToParties.length > 0 && (
   <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white mt-5">
-    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties</h3>
+    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties (SAP)</h3>
     <table className="min-w-full text-sm text-gray-700 border">
       <thead className="bg-gray-100 text-left">
         <tr>
@@ -232,7 +232,7 @@ const CreateCustomerForm: React.FC = () => {
     </table>
   </div>
 )}
-             
+             {isEditable && metadata.comment && <p className="text-sm text-red-600">{metadata.comment}</p>}
             <SalesDataSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
             <SoldToPartySection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
             <ContactSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />

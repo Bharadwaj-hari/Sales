@@ -163,6 +163,8 @@ const SalesDataSection: React.FC<Props> = ({
 
   return (
     <section className="bg-gray-50 p-6 rounded-xl">
+
+      
       <SectionHeader icon={<FileText className="w-5 h-5" />} title="Sales Data" />
 
       {/* Cascading Sales Org → Office → Group */}
