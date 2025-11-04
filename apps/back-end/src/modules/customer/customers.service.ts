@@ -2,7 +2,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike } from 'typeorm';
-import { Customer, CustomerStatus } from '../customer/entity/customer.entity';
+import { Customer, CustomerStatus } from './entity/customer.entity';
 import { CreateCustomerDto } from './dto/create.customer';
 // import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CustomerQueryDto } from './dto/customer-query.dto';
