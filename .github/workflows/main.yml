@@ -3,8 +3,8 @@ name: SalesPortal UAT Deployment
 on:
   push:
     branches: ["sales-portal-uat"]
-  pull_request:
-    branches: ["sales-portal-uat"]
+  # pull_request:
+  #   branches: ["sales-portal-uat"]
  
 jobs:
   build-and-deploy:
