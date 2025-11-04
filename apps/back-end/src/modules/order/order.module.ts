@@ -14,11 +14,13 @@ import { PaymentDetails } from './entity/paymentDetails.entity';
 import { ApprovalController } from './controllers/approval.controller';
 import { EmailConfigModule } from '../emailconfig.module';
 import { MailModule } from 'src/util/mail/mail.module';
+import { CustomersModule } from '../customer/customer.module';
 import { ProformaInvoice } from '../order/entity/performa-invoice.entity';
 import { ProformaInvoiceService } from '../order/services/performa-invoice.service';
 import { ProformaInvoiceController } from '../order/controllers/performa-invoice.controller';
 import { FileUploadModule } from 'src/util/file-upload/file-upload.module';
 import { DispatchOrder } from '../order/entity/dispatch-order.entity';
+import { StorageService } from 'src/util/file-upload/cloud-storage.service';
 
 
 
@@ -37,9 +39,10 @@ import { DispatchOrder } from '../order/entity/dispatch-order.entity';
   ]),
    EmailConfigModule,
    MailModule,
-  FileUploadModule
+   CustomersModule
+  
 ],
-  providers: [SalesService,OrderSplitService,ApprovalService,ProformaInvoiceService],
+  providers: [SalesService,OrderSplitService,ApprovalService,ProformaInvoiceService,StorageService],
   controllers: [SalesController,ApprovalController, ProformaInvoiceController],
   exports: [ApprovalService,ProformaInvoiceService],
 })

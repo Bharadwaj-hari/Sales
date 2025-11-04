@@ -23,9 +23,11 @@ import { CustomersModule } from './modules/customer/customer.module';
 import { RolesGuard } from './auth/role.guard';
 import { ActionsModule } from '../src/modules/action.module';
 import { EmailConfigModule } from './modules/emailconfig.module';
+//import { Customer } from './modules/customer/entity/customer.entity';
 
 @Module({
   imports: [
+    CustomersModule,
     userModule,
     OrderModule,
     AuthModule,
@@ -67,7 +69,7 @@ import { EmailConfigModule } from './modules/emailconfig.module';
       }),
       inject: [ConfigService],
     }),
-  CustomersModule,
+ 
 
 
   ],

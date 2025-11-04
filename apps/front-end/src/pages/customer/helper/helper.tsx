@@ -17,10 +17,7 @@ export const handlePageChange = (newPage: number) => {
     setQuery(prev => ({ ...prev, status: status || undefined }));
   };
 
-    export const handleRowClick = (row: Customer) => {
-    // Navigate to customer detail page or open modal
-    console.log('Row clicked:', row);
-  };
+
 
   export const  getTotalCustomers = () => {
     return Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
@@ -36,3 +33,6 @@ export const handlePageChange = (newPage: number) => {
     };
     return labels[status] || status;
   };
+
+
+  

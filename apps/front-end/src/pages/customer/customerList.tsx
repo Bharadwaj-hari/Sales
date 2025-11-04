@@ -5,12 +5,13 @@ import { useDebounce } from './hooks/debounce.hook';
 
 import { Customer, CustomerStatus, CustomerQuery, ApiResponse } from './types/customer';
 import { ServerTable } from '../../components/common/Table/ServerTable';
-import { handlePageChange, handlePageSizeChange, handleRowClick, handleSearchChange, handleStatusFilterChange } from './helper/helper';
+import { handlePageChange, handlePageSizeChange, handleSearchChange, handleStatusFilterChange } from './helper/helper';
 import { useCustomers } from './hooks/useCoustmer';
+import { useNavigate } from 'react-router-dom';
 
 const CustomersPage: React.FC = () => {
 
-  
+
   const [query, setQuery] = useState<CustomerQuery>({
     page: 0,
     pageSize: 10,
@@ -19,7 +20,7 @@ const CustomersPage: React.FC = () => {
     sortOrder: 'DESC',
   });
 
-   const {
+  const {
     customers,
     loading,
     error,
@@ -35,7 +36,7 @@ const CustomersPage: React.FC = () => {
   const columns = [
     {
       id: 'customerId',
-      label: 'Customer ID',
+      label: 'Request Id',
       align: 'left' as const,
       width: '120px',
       sortable: true,
@@ -66,7 +67,16 @@ const CustomersPage: React.FC = () => {
       sortable: true,
     },
   ];
+  const navigate = useNavigate()
 
+
+  const handleRowClick = (row: Customer) => {
+    // Navigate to customer detail page or open modal
+    navigate(`/Customers/create`, { state: row });
+  };
+  const handleAddCustomer = () => {
+    navigate('/Customers/create')
+  }
   // Fetch customers when query changes
   useEffect(() => {
     fetchCustomers(query);
@@ -77,7 +87,7 @@ const CustomersPage: React.FC = () => {
     fetchStatusCounts();
   }, [fetchStatusCounts]);
 
-  
+
 
   return (
     <div className=" bg-gray-50 py-8">
@@ -85,9 +95,9 @@ const CustomersPage: React.FC = () => {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-6 p-4">Customer</h1>
-          
+
           {/* Status Summary */}
-          
+
 
           {/* Filters and Actions */}
           <div className="flex flex-col sm:flex-row gap-4 mb-6 items-start sm:items-center">
@@ -103,7 +113,7 @@ const CustomersPage: React.FC = () => {
                 className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
-            
+
             <select
               value={query.status || ''}
               onChange={handleStatusFilterChange}
@@ -119,7 +129,7 @@ const CustomersPage: React.FC = () => {
 
             <button
               className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ml-auto"
-              // onClick={handleAddCustomer}
+              onClick={handleAddCustomer}
             >
               <Plus className="h-4 w-4 mr-2" />
               Add Customer
