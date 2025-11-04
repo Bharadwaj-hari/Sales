@@ -17,17 +17,20 @@ import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create.customer';
 // import { UpdateCustomerDto } from './dto/update.customer';
 import { CustomerQueryDto } from './dto/customer-query.dto';
-import { Customer } from './Entity/customer.entity';
+import { Customer } from './entity/customer.entity';
 import { Public } from 'metadata.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AiDocumentExtractorService } from 'src/util/extended/AI/document.extract.invoice';
 // import { CustomerMetadata } from './entity/customer.entity';
 @Public()
 @Controller('customers')
 export class CustomersController {
-  constructor(private readonly customersService: CustomersService) {}
+  constructor(private readonly customersService: CustomersService,
+    private readonly aiService: AiDocumentExtractorService
+  ) {}
 
   @Post()
-  async create(@Body() createCustomerDto: CreateCustomerDto) {
+  async create(@Body() createCustomerDto: Partial<any>) {
     const customer = await this.customersService.create(createCustomerDto);
     return {
       statusCode: HttpStatus.CREATED,
@@ -35,6 +38,13 @@ export class CustomersController {
       data: customer,
     };
   }
+
+
+  @Post('/signed_url')
+  async getSighnedURL(@Body() path:string){
+        return await this.customersService.getSignedUrl(path);
+  }
+
 
   @Get()
   async findAll(@Query() query: CustomerQueryDto) {
@@ -169,6 +179,7 @@ export class CustomersController {
 
     try {
       const result = await this.customersService.uploadFile(file);
+      const extraction=await this.aiService.extractStructuredData(file)
       return {
         success: true,
         data: {
@@ -176,6 +187,7 @@ export class CustomersController {
           key: result,
           fileName: file.originalname,
           size: file.size,
+          extractedData:extraction
         },
       };
     } catch (error) {
