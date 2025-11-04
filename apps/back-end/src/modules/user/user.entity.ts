@@ -1,6 +1,7 @@
 
-import { BeforeInsert, Column, CreateDateColumn, Entity, ManyToOne, PrimaryColumn, UpdateDateColumn } from 'typeorm';
-//its base class for both ops and distributor
+import { BeforeInsert, Column, CreateDateColumn, Entity, ManyToMany, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import { Level } from '../order/entity/level.entity';
+
 @Entity('UserEntity')
 export class UserEntity {
   constructor() {
@@ -41,6 +42,9 @@ firstName?: string;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   role: string;
+
+    @ManyToMany(() => Level, (level) => level.users)
+  levels: Level[];
 
   @BeforeInsert()
   setId() {

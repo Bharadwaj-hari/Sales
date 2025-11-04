@@ -15,6 +15,7 @@ export class MailService {
     template,
     dynamicData,
     text,
+    attachments = [], 
   }: {
     to: string;
     cc?: string[];
@@ -22,6 +23,7 @@ export class MailService {
     template?: Template | string;
     dynamicData?: Record<string, any>;
     text?: string;
+      attachments?: any[]; 
   }): Promise<void> {
     this.logger.debug('📧 Starting sendMail');
     this.logger.debug(`➡️ to: ${to}`);
@@ -47,7 +49,12 @@ if (template) {
       mailOptions.context = {}; 
     }
 
-    this.logger.debug(`📦 Final mailOptions: ${JSON.stringify(mailOptions, null, 2)}`);
+    if (attachments && attachments.length > 0) {
+      mailOptions.attachments = attachments;
+   //   this.logger.debug(`📎 Added ${attachments.length} attachment(s)`);
+    }
+
+  //  this.logger.debug(`📦 Final mailOptions: ${JSON.stringify(mailOptions, null, 2)}`);
 
     try {
       await this.mailerService.sendMail(mailOptions);

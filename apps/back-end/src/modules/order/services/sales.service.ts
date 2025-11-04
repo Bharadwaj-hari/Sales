@@ -18,9 +18,10 @@ import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 import { Approval } from '../entity/approval.entity';
 import { In } from 'typeorm';
 import { OrderSplit } from '../entity/sub.order.entity';
-import { MailService } from '../../../util/mail/mail.service'; // Add this import
+import { MailService } from '../../../util/mail/mail.service';
 import { emailConfig } from '../../../config/email.config'; 
 import { DispatchOrder } from '../entity/dispatch-order.entity';
+import { EmailConfigService } from './emailconfig.service';
 
 
 
@@ -41,6 +42,7 @@ export class SalesService {
      private readonly mailService: MailService,
      @InjectRepository(DispatchOrder)
 private dispatchOrderRepository: Repository<DispatchOrder>,
+  private readonly emailConfigService: EmailConfigService,
   ) {}
 
   async createSalesData(createSalesDataDto: CreateSalesDataDto) {
@@ -121,55 +123,48 @@ private dispatchOrderRepository: Repository<DispatchOrder>,
   }
 
 
-private async sendOrderCreationEmail(orderData: {
-  orderNo: string;
-  customerName: string;
-  orderDate: string;
-  capacity: string;
-  products: string;
-  quantity: string;
-  wpBinning: string;
-  deliveryLocation: string;
-  requestedDeliveryDate: string;
-  totalOrderValue: string;
-}): Promise<void> {
-  try {
-    // SCM team
-    for (const scmEmail of emailConfig.scmTeam) {
-      await this.mailService.sendMail({
-        to: scmEmail,
-        subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
-        template: 'order-created',
-        dynamicData: {
-          ...orderData,
-          actionRequiredLabel: 'Action Required (SCM)', // ✅ Add dynamic label
-          recipientType: 'SCM Team'
-        },
-      });
-      console.log(`📩 Sent order creation email to SCM: ${scmEmail}`);
-    }
+ private async sendOrderCreationEmail(orderData: {
+    orderNo: string;
+    customerName: string;
+    orderDate: string;
+    capacity: string;
+    products: string;
+    quantity: string;
+    wpBinning: string;
+    deliveryLocation: string;
+    requestedDeliveryDate: string;
+    totalOrderValue: string;
+  }): Promise<void> {
+    try {
+      // Get dynamic email configuration for "Order Creation"
+      const orderCreationEmails = await this.emailConfigService.getEmailsForAction('Order Creation');
+      
+      if (orderCreationEmails.length === 0) {
+        console.warn('⚠️ No email configuration found for Order Creation action');
+        return;
+      }
 
-    // PPC team
-    for (const ppcEmail of emailConfig.ppcTeam) {
-      await this.mailService.sendMail({
-        to: ppcEmail,
-        subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
-        template: 'order-created',
-        dynamicData: {
-          ...orderData,
-          actionRequiredLabel: 'Action Required (PPC)', // ✅ Different label for PPC
-          recipientType: 'PPC Team'
-        },
-      });
-      console.log(`📩 Sent order creation email to PPC: ${ppcEmail}`);
-    }
+      // Send emails to all configured recipients
+      for (const email of orderCreationEmails) {
+        await this.mailService.sendMail({
+          to: email,
+          subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
+          template: 'order-created',
+          dynamicData: {
+            ...orderData,
+            actionRequiredLabel: 'New Order Notification',
+            recipientType: 'Team Member'
+          },
+        });
+        console.log(`📩 Sent order creation email to: ${email}`);
+      }
 
-    console.log(`✅ Order creation emails sent successfully for order ${orderData.orderNo}`);
-  } catch (error) {
-    console.error('❌ Failed to send order creation emails:', error);
+      console.log(`✅ Order creation emails sent successfully for order ${orderData.orderNo} to ${orderCreationEmails.length} recipients`);
+    } catch (error) {
+      console.error('❌ Failed to send order creation emails:', error);
+      // Don't throw error to avoid breaking the order creation flow
+    }
   }
-}
-
 
 
 private extractCapacity(opportunityName: string): string {
@@ -651,81 +646,216 @@ async getDataOfUserFromSap(opportunityId: string) {
     return await editShipToPartySAP(dto)
   }
 
- async createDoNumber(soNumber: string, shippmentRoute: string) {
+// In your createDoNumber method, update the DO creation calls:
+
+async createDoNumber(soNumber: string, shipmentRoute: string, dispatchPayload?: any) {
   try {
     const foundSalesOrder = await getSoDetails(soNumber);
-    let DeliveryQty = '';
-    let SalesItem = '';
     const SalesOrder = soNumber;
     const ShippingPoint = '1015';
 
-    await updateSoDetailsR2R3(SalesOrder, ' ');
+    // Try to update SO details, but continue even if it fails
+    try {
+      await updateSoDetailsR2R3(SalesOrder, ' ');
+      console.log('✅ SO Release completed');
+    } catch (releaseError) {
+      console.warn('⚠️ SO Release failed, but continuing with DO creation:', releaseError.message);
+      // Continue with DO creation even if release fails
+    }
 
-    foundSalesOrder.d.to_Item.results.forEach((item) => {
-      if (item.RequestedQuantity) {
-        DeliveryQty += item.RequestedQuantity + ',';
+    if (dispatchPayload && dispatchPayload.type === 'MULTIPLE') {
+      // Handle multiple line items dispatch
+      const { lineItems, totalQuantity } = dispatchPayload.dispatchPayload;
+      
+      console.log('🔄 Creating multiple dispatch orders for:', lineItems);
+      console.log('📦 Total dispatch quantity:', totalQuantity);
+
+      // Build SalesItem and DeliveryQty strings for specific line items
+      let DeliveryQty = '';
+      let SalesItem = '';
+      let SalesUnit = '';
+
+      // Create a map of sales order items to quantities from the payload
+      const dispatchQuantities = new Map();
+      lineItems.forEach(item => {
+        const key = item.salesOrderItem || "000010";
+        dispatchQuantities.set(key, item.quantity);
+      });
+
+      // Match with the actual sales order items
+      foundSalesOrder.d.to_Item.results.forEach((item) => {
+        const salesItemKey = item.SalesOrderItem;
+        const dispatchQuantity = dispatchQuantities.get(salesItemKey);
+
+        if (dispatchQuantity !== undefined) {
+          SalesItem += salesItemKey + ',';
+          DeliveryQty += dispatchQuantity + ',';
+          SalesUnit += 'EA,';
+        }
+      });
+
+      // Remove trailing commas
+      SalesItem = SalesItem.replace(/,$/, '');
+      DeliveryQty = DeliveryQty.replace(/,$/, '');
+      SalesUnit = SalesUnit.replace(/,$/, '');
+
+      // Validate that we found matching items
+      if (SalesItem === '' || DeliveryQty === '') {
+        throw new Error('No matching sales order items found for the selected line items');
       }
-      if (item.SalesOrderItem) {
-        SalesItem += item.SalesOrderItem + ',';
+
+      const data = {
+        d: {
+          SalesOrder,
+          SalesItem,
+          ShippingPoint,
+          DeliveryQty,
+          SalesUnit,
+          ShipmentRoute: shipmentRoute,
+        },
+      };
+
+      console.log('📤 Multiple Dispatch SAP Payload:', data);
+
+      // ✅ Create DO in SAP for multiple items
+      const response = await createDoFromSAP(data);
+      console.log('✅ SAP Multiple DO Creation Response:', response);
+
+      const dispatchNumber = response?.d?.DeliveryDocument || null;
+
+      // ✅ Mark split order as DO created
+      await this.dataSource
+        .getRepository(OrderSplit)
+        .update({ soNumber }, { isDoCreated: true });
+
+      // ✅ Save dispatch order in DB with details about the multiple items
+      if (dispatchNumber) {
+        const splitOrder = await this.dataSource
+          .getRepository(OrderSplit)
+          .findOne({ where: { soNumber } });
+
+        const dispatchEntity = this.dispatchOrderRepository.create({
+          dispatchOrderNo: dispatchNumber,
+          quantity: totalQuantity,
+          details: [
+            {
+              type: 'MULTIPLE_ITEMS',
+              lineItems: lineItems.map(item => ({
+                materialCode: item.materialCode,
+                salesOrderItem: item.salesOrderItem,
+                quantity: item.quantity,
+                originalQuantity: item.originalQuantity
+              })),
+              totalQuantity: totalQuantity,
+              shipmentRoute: shipmentRoute,
+              createdAt: new Date().toISOString()
+            }
+          ],
+          orderSplit: splitOrder,
+        });
+
+        await this.dispatchOrderRepository.save(dispatchEntity);
+        console.log(`🚚 Multiple Item Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}`);
       }
-    });
 
-    const data = {
-      d: {
-        SalesOrder,
-        SalesItem,
-        ShippingPoint,
-        DeliveryQty,
-        SalesUnit: 'EA,',
-        ShipmentRoute: shippmentRoute,
-      },
-    };
+      return {
+        success: true,
+        dispatchNumber,
+        message: dispatchNumber
+          ? `Dispatch Order ${dispatchNumber} created successfully for ${lineItems.length} line items`
+          : 'Multiple item dispatch created, but no number returned from SAP',
+        dispatchedItems: lineItems.length,
+        totalDispatchedQuantity: totalQuantity
+      };
 
-    // ✅ Create DO in SAP
-    const response = await createDoFromSAP(data);
-    console.log('✅ SAP DO Creation Response:', response);
+    } else {
+      // Existing single dispatch order logic (full order dispatch)
+      let DeliveryQty = '';
+      let SalesItem = '';
+      let SalesUnit = '';
 
-    // Example SAP response structure:
-    // { d: { DeliveryDocument: '80012345', ... } }
+      foundSalesOrder.d.to_Item.results.forEach((item) => {
+        if (item.RequestedQuantity) {
+          DeliveryQty += item.RequestedQuantity + ',';
+        }
+        if (item.SalesOrderItem) {
+          SalesItem += item.SalesOrderItem + ',';
+        }
+        SalesUnit += 'EA,';
+      });
 
-    const dispatchNumber = response?.d?.DeliveryDocument || null;
+      // Remove trailing commas
+      DeliveryQty = DeliveryQty.replace(/,$/, '');
+      SalesItem = SalesItem.replace(/,$/, '');
+      SalesUnit = SalesUnit.replace(/,$/, '');
 
-    // ✅ Mark split order as DO created
-    await this.dataSource
-      .getRepository(OrderSplit)
-      .update({ soNumber }, { isDoCreated: true });
+      const data = {
+        d: {
+          SalesOrder,
+          SalesItem,
+          ShippingPoint,
+          DeliveryQty,
+          SalesUnit,
+          ShipmentRoute: shipmentRoute,
+        },
+      };
 
- // ✅ Save dispatch order in DB
-if (dispatchNumber) {
-  const splitOrder = await this.dataSource
-    .getRepository(OrderSplit)
-    .findOne({ where: { soNumber } });
+      console.log('📤 Single Dispatch SAP Payload:', data);
 
-  const dispatchEntity = this.dispatchOrderRepository.create({
-    dispatchOrderNo: dispatchNumber,
-    quantity: null, // or your actual quantity if available
-    details: [],    // optional metadata if any
-    orderSplit: splitOrder,
-  });
+      // ✅ Create DO in SAP for full order
+      const response = await createDoFromSAP(data);
+      console.log('✅ SAP Single DO Creation Response:', response);
 
-  await this.dispatchOrderRepository.save(dispatchEntity);
-  console.log(`🚚 Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}`);
-}
+      const dispatchNumber = response?.d?.DeliveryDocument || null;
 
-    return {
-      success: true,
-      dispatchNumber,
-      message: dispatchNumber
-        ? `Dispatch Order ${dispatchNumber} created successfully`
-        : 'Dispatch created, but no number returned from SAP',
-    };
+      // ✅ Mark split order as DO created
+      await this.dataSource
+        .getRepository(OrderSplit)
+        .update({ soNumber }, { isDoCreated: true });
+
+      // ✅ Save dispatch order in DB
+      if (dispatchNumber) {
+        const splitOrder = await this.dataSource
+          .getRepository(OrderSplit)
+          .findOne({ where: { soNumber } });
+
+        // Calculate total quantity for single dispatch
+        const totalQuantity = foundSalesOrder.d.to_Item.results.reduce((sum, item) => {
+          return sum + (item.RequestedQuantity || 0);
+        }, 0);
+
+        const dispatchEntity = this.dispatchOrderRepository.create({
+          dispatchOrderNo: dispatchNumber,
+          quantity: totalQuantity,
+          details: [
+            {
+              type: 'FULL_ORDER',
+              totalQuantity: totalQuantity,
+              shipmentRoute: shipmentRoute,
+              createdAt: new Date().toISOString()
+            }
+          ],
+          orderSplit: splitOrder,
+        });
+
+        await this.dispatchOrderRepository.save(dispatchEntity);
+        console.log(`🚚 Full Order Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}`);
+      }
+
+      return {
+        success: true,
+        dispatchNumber,
+        message: dispatchNumber
+          ? `Dispatch Order ${dispatchNumber} created successfully for full order`
+          : 'Full order dispatch created, but no number returned from SAP',
+      };
+    }
+
   } catch (error) {
     console.error('❌ Error creating Dispatch Order:', error);
     throw error;
   }
 }
-
-
   // In sales.service.ts - add this method
 // In sales.service.ts - fix the syncApprovalStatusToQuote method
 async syncApprovalStatusToQuote(approvalId: number): Promise<void> {
@@ -775,7 +905,7 @@ async getDispatchOrdersBySplitOrderId(splitOrderId: string | number) {
       order: { createdAt: 'DESC' },
     });
 console.log('splitOrderId',splitOrderId);
-  
+  console.log('dispatchOrders',dispatchOrders);
 
     return dispatchOrders;
   } catch (error) {

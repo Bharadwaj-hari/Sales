@@ -21,5 +21,6 @@ export const ACTIONS: ActionItem[] = [
   { id: "Line Item", name: "Line Item Approval" },
   { id: "Price Change", name: "Price Change Approval" },
   { id: "Delivery Edit", name: "Delivery Edit Approval" },
+  { id: "Order Creation",name: "Order Creation"}
   // Add more actions here as needed
 ];

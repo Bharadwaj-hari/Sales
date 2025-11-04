@@ -15,7 +15,7 @@ export const ProformaInvoiceConfig = {
       country: "India",
       fax: "",
       phone: "6380006942",
-      email: "",
+      email: "haribalbharadwaj@gmail.com",
       web: "www.vikramsolar.com",
       cnNo: "U18101WB2009PTC106448",
       gstnPanNo: "AABCV158BD"
