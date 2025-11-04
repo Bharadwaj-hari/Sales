@@ -489,7 +489,6 @@ const handleGenerateProformaInvoice = async () => {
     const response = await createInvoice(payload);
 
     if (response) {
-      alert("✅ Proforma Invoice created successfully");
       console.log("Created Invoice:", response);
       navigate(`/performa-invoice/${response.id}`);
     }

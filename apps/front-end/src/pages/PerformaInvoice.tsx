@@ -1,4 +1,4 @@
-import React, { useRef ,useEffect,useState} from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import Vikram from '../assets/Vikram.png.png'
@@ -64,20 +64,28 @@ interface InvoiceData {
 
 const ProFormaInvoice: React.FC = () => {
   const { invoiceId } = useParams<{ invoiceId: string }>();
-   const { invoice, loading, fetchInvoiceById } = useProformaInvoiceStore();
- 
+  const { invoice, loading, fetchInvoiceById, sendInvoiceMail } = useProformaInvoiceStore();
+
   const invoiceRef = useRef<HTMLDivElement>(null);
+  const [email, setEmail] = useState("");
 
 
- useEffect(() => {
+  useEffect(() => {
     if (invoiceId) {
       fetchInvoiceById(invoiceId); // fetch via store and service
     }
   }, [invoiceId, fetchInvoiceById]);
 
-    const invoiceData = invoice?.invoiceData;
-    console.log('invoiceData',invoice);
- 
+  const invoiceData = invoice?.invoiceData;
+  console.log('invoiceData', invoice);
+
+  useEffect(() => {
+    if (invoiceData?.company?.email) {
+      setEmail(invoiceData.company.email);
+    }
+  }, [invoiceData]);
+
+
 
   const formatCurrency = (amount: number): string => {
     return new Intl.NumberFormat('en-IN', {
@@ -162,6 +170,21 @@ const ProFormaInvoice: React.FC = () => {
       alert('Error generating PDF. Please try again.');
     }
   };
+
+  const handleSendMail = async () => {
+    if (!invoiceId || !email) {
+      alert("Please provide a valid email address.");
+      return;
+    }
+    try {
+      const result = await sendInvoiceMail(invoiceId, email);
+      console.log("Email response:", result);
+    } catch (error) {
+      alert("Failed to send Performa Invoice. Please try again.");
+    }
+  };
+
+
   return (
     <div>
       <div className="min-h-screen flex justify-center">
@@ -461,7 +484,7 @@ const ProFormaInvoice: React.FC = () => {
         </button>
 
         <button
-          onClick={downloadPDF}
+          onClick={handleSendMail}
           className="bg-[#0080F7] hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"
         >
           Send Performa Invoice

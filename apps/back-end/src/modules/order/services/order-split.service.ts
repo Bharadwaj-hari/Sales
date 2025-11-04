@@ -117,7 +117,7 @@ export class OrderSplitService {
     
     // "CustomerComment": comments || ""
   };
-
+console.log('SO payload',payload);
   return await createSaleSOrder(payload);
 }
   /**

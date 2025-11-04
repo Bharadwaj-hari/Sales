@@ -73,5 +73,11 @@ async downloadProformaInvoice(@Param('id') id: string, @Res() res: Response) {
   res.send(buffer);
 }
 
+@Post('send-mail')
+async sendInvoiceMail(@Body() body: { invoiceId: string; toEmail: string;}) {
+  return this.service.sendProformaInvoiceEmail(body);
+}
+
+
 
 }

@@ -111,21 +111,73 @@ export class StorageService {
     //     }
     // }
 
-    async getFile(path: string) {
-        if (!path) return;
-        const command = new GetObjectCommand({
-            Bucket: this.bucketName,
-            Key: path,
-        });
+// In your StorageService, update the getFile method
+async getFile(path: string): Promise<Buffer> {
+  // 🔹 Add detailed logging
+  console.log('🔍 getFile called with path:', path);
+  console.log('🔍 Path type:', typeof path);
+  console.log('🔍 Path length:', path?.length);
+  
+  if (!path) {
+    console.error('❌ Path is null or undefined');
+    throw new Error('Path is required');
+  }
+  
+  if (typeof path !== 'string') {
+    console.error('❌ Path is not a string:', typeof path);
+    throw new Error('Path must be a string');
+  }
+  
+  const trimmedPath = path.trim();
+  if (trimmedPath === '') {
+    console.error('❌ Path is empty string');
+    throw new Error('Path cannot be empty');
+  }
 
-        try {
-            const response = await this.s3Client.send(command);
-            return response.Body;
-        } catch (error) {
-            console.error('AWS S3 Get File Error:', error);
-            throw new Error('Failed to get file from S3');
-        }
+  console.log('🔍 Using trimmed path:', trimmedPath);
+
+  const command = new GetObjectCommand({
+    Bucket: this.bucketName,
+    Key: trimmedPath,
+  });
+
+  try {
+    console.log('🔍 S3 GetObjectCommand:', {
+      Bucket: this.bucketName,
+      Key: trimmedPath
+    });
+
+    const response = await this.s3Client.send(command);
+    
+    if (!response.Body) {
+      console.error('❌ No file found in S3 response');
+      throw new Error('No file found in S3');
     }
+
+    console.log('🔍 S3 response received, converting to buffer...');
+
+    // Convert the AWS SDK v3 stream to Buffer
+    const chunks: Uint8Array[] = [];
+    
+    // @ts-ignore - AWS SDK v3 Body is a ReadableStream
+    for await (const chunk of response.Body) {
+      chunks.push(chunk);
+    }
+    
+    const buffer = Buffer.concat(chunks);
+    console.log(`✅ Buffer created successfully, size: ${buffer.length} bytes`);
+    
+    return buffer;
+  } catch (error) {
+    console.error('❌ AWS S3 Get File Error:', error);
+    console.error('❌ Error details:', {
+      name: error.name,
+      message: error.message,
+      code: error.code
+    });
+    throw new Error(`Failed to get file from S3: ${error.message}`);
+  }
+}
 
     async deleteFile(fileName: string): Promise<void> {
         if (!fileName) return;

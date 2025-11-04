@@ -9,6 +9,10 @@ import * as puppeteer from 'puppeteer';
 import * as handlebars from 'handlebars';
 import { ProformaInvoiceConfig } from '../../../config/performa.config';
 import { ProformaInvoiceTemplate } from '../../../config/proforma-invoice-template.config';
+import * as nodemailer from 'nodemailer';
+import { Readable } from 'stream';
+import { MailService } from '../../../util/mail/mail.service';
+
 
 @Injectable()
 export class ProformaInvoiceService {
@@ -19,6 +23,7 @@ export class ProformaInvoiceService {
     @InjectRepository(OrderSplit)
     private readonly splitRepo: Repository<OrderSplit>,
     private readonly storageService: StorageService,
+     private readonly mailService: MailService,
   ) {}
 
       private getHardcodedInvoiceData() {
@@ -327,40 +332,163 @@ private generateInvoiceHTML(invoiceData: any): string {
   }
 
   // Replace the downloadProformaInvoice method with this corrected version
+// In your ProformaInvoiceService, remove the streamToBuffer method and update downloadProformaInvoice
+
 async downloadProformaInvoice(id: string): Promise<{ buffer: Buffer; filename: string }> {
   const numericId = Number(id);
   if (isNaN(numericId)) {
     throw new BadRequestException(`Invalid ID: ${id} is not a number`);
   }
 
+  this.logger.debug(`🔍 Looking for invoice with ID: ${numericId}`);
+
   const invoice = await this.invoiceRepo.findOne({ where: { id: numericId } });
   if (!invoice) {
     throw new NotFoundException(`Proforma Invoice with id ${id} not found`);
   }
 
+  // 🔹 Enhanced validation for pdfPath
+  this.logger.debug(`🔍 Invoice found, pdfPath: ${invoice.pdfPath}`);
+  this.logger.debug(`🔍 pdfPath type: ${typeof invoice.pdfPath}`);
+  this.logger.debug(`🔍 pdfPath length: ${invoice.pdfPath?.length}`);
+
   if (!invoice.pdfPath) {
-    throw new NotFoundException(`PDF not found for invoice ${id}`);
+    this.logger.error(`❌ PDF path is null/undefined for invoice ${id}`);
+    throw new BadRequestException(`PDF path is missing for invoice ${id}`);
   }
 
-  try {
-    // Get the file from S3
-    const fileStream = await this.storageService.getFile(invoice.pdfPath);
-    
-    if (!fileStream) {
-      throw new NotFoundException(`PDF file not found in storage`);
-    }
+  if (typeof invoice.pdfPath !== 'string') {
+    this.logger.error(`❌ PDF path is not a string for invoice ${id}: ${typeof invoice.pdfPath}`);
+    throw new BadRequestException(`PDF path is invalid type for invoice ${id}`);
+  }
 
-    // Convert the stream to buffer using a different approach
-    const buffer = await this.streamToBuffer(fileStream);
+  if (invoice.pdfPath.trim() === '') {
+    this.logger.error(`❌ PDF path is empty string for invoice ${id}`);
+    throw new BadRequestException(`PDF path is empty for invoice ${id}`);
+  }
+
+  const cleanPath = invoice.pdfPath.trim();
+  this.logger.debug(`🔍 Cleaned pdfPath: "${cleanPath}"`);
+
+  try {
+    this.logger.debug(`📥 Calling storageService.getFile with path: "${cleanPath}"`);
+    
+    // 🔹 Direct call to storage service with explicit logging
+    const buffer = await this.storageService.getFile(cleanPath);
+    
+    this.logger.debug(`✅ Storage service returned buffer, size: ${buffer?.length} bytes`);
+
+    if (!buffer || buffer.length === 0) {
+      this.logger.error(`❌ PDF buffer is empty for invoice ${id}`);
+      throw new NotFoundException(`PDF file is empty or not found in storage`);
+    }
 
     // Generate filename
     const filename = `Proforma_Invoice_${invoice.id}_v${invoice.version}.pdf`;
+    this.logger.debug(`📄 Generated filename: ${filename}`);
 
     return { buffer, filename };
 
   } catch (error) {
-    this.logger.error(`Error downloading invoice ${id}:`, error);
-    throw new InternalServerErrorException('Failed to download proforma invoice');
+    this.logger.error(`❌ Error downloading invoice ${id}:`, error);
+    this.logger.error(`❌ Error details:`, {
+      name: error.name,
+      message: error.message,
+      stack: error.stack
+    });
+    
+    if (error instanceof NotFoundException) {
+      throw error;
+    }
+    throw new InternalServerErrorException(`Failed to download proforma invoice: ${error.message}`);
+  }
+}
+
+async sendProformaInvoiceEmail({
+  invoiceId,
+  toEmail,
+}: {
+  invoiceId: string;
+  toEmail: string;
+}) {
+  try {
+    this.logger.debug(`📧 Starting email send process for invoice ${invoiceId} to ${toEmail}`);
+
+    // 🔹 Fetch the invoice with proper error handling
+    const invoice = await this.invoiceRepo.findOne({ 
+      where: { id: Number(invoiceId) } 
+    });
+    
+    if (!invoice) {
+      throw new NotFoundException(`Proforma Invoice with id ${invoiceId} not found`);
+    }
+
+    // 🔹 Validate pdfPath exists
+    if (!invoice.pdfPath) {
+      this.logger.error(`❌ PDF path is undefined for invoice ${invoiceId}`);
+      throw new BadRequestException(`PDF not available for invoice ${invoiceId}`);
+    }
+
+    this.logger.debug(`📄 Invoice found with pdfPath: ${invoice.pdfPath}`);
+
+    // 🔹 Download PDF from S3 as buffer
+    const { buffer, filename } = await this.downloadProformaInvoice(invoiceId);
+
+    // 🔹 Validate buffer
+    if (!buffer || buffer.length === 0) {
+      throw new InternalServerErrorException('PDF buffer is empty');
+    }
+
+    this.logger.debug(`✅ PDF buffer ready, size: ${buffer.length} bytes`);
+
+    // 🔹 Extract client name (before @)
+    const clientName = toEmail.split('@')[0];
+
+    // 🔹 Compose email subject and body
+    const invoiceNo = invoice.id || 'N/A';
+    const subject = `Proforma Invoice – ${invoiceNo}`;
+
+    const textBody = `
+Hi ${clientName},
+
+Hope you are doing well.
+
+Please find attached the Proforma Invoice. Kindly review the details, including quantities, pricing, and payment terms.
+
+Best Regards,
+Sales Portal – Auto Notification
+Vikram Solar
+    `;
+
+    // 🔹 FIX: Use the MailService properly without template
+    await this.mailService.sendMail({
+      to: toEmail,
+      subject,
+      text: textBody,
+      // No template parameter - this will trigger the plain text path
+      attachments: [  // Add attachments to the MailService call
+        {
+          filename,
+          content: buffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    });
+
+   // this.logger.log(`✅ Proforma Invoice email sent to ${toEmail} for invoice ${invoiceId}`);
+    return { success: true, message: `Email sent to ${toEmail}` };
+  } catch (error) {
+    this.logger.error(`❌ Failed to send Proforma Invoice email:`, error);
+    this.logger.error(`❌ Error details:`, {
+      name: error.name,
+      message: error.message,
+      stack: error.stack
+    });
+    
+    if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      throw error;
+    }
+    throw new InternalServerErrorException(`Failed to send Proforma Invoice email: ${error.message}`);
   }
 }
 

@@ -21,6 +21,15 @@ export interface SalesResponse {
   hasPrevPage: boolean;
 }
 
+export interface DispatchOrder {
+  id: string;
+  dispatchOrderNo: string;
+  quantity: number;
+  details: any[];
+  createdAt: string;
+  orderSplit: any;
+}
+
 export interface SalesQueryParams {
   page?: number;
   limit?: number;
@@ -62,12 +71,34 @@ export async function getOrderDetails(orderNo: string) {
   };
 
 
-  export const createDo=async(soNumber: string,data:any) => {
-    return await api.post(`${SALES_API.CREATE_DO}${soNumber}`,{shipmentRoute:data});
-  };
+// In your frontend service file
+export const createDo = async (soNumber: string, shipmentRoute: string, dispatchPayload?: any) => {
+  if (dispatchPayload) {
+    // For multiple dispatch orders with specific line items
+    return await api.post(`${SALES_API.CREATE_DO}${soNumber}`, {
+      type: 'MULTIPLE',
+      shipmentRoute,
+      dispatchPayload
+    });
+  } else {
+    // For single dispatch order (existing functionality)
+    return await api.post(`${SALES_API.CREATE_DO}${soNumber}`, { shipmentRoute });
+  }
+};
 
   export const getSoDetails = async (soNumber: string) => {
   const response = await api.get(`${SALES_API.GET_SO_DETAILS}${soNumber}`);
   console.log("SO Details response:", response);
   return response;
+};
+
+export const getDispatchOrdersBySplitOrderId = async (splitOrderId: string | number): Promise<DispatchOrder[]> => {
+  try {
+    const response = await api.get(`${SALES_API.GET_DISPATCH_ORDERS}${splitOrderId}`);
+    console.log('dispatch response',response);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching dispatch orders:', error);
+    throw error;
+  }
 };

@@ -101,6 +101,25 @@ interface LatestApprovedValues {
   approvalType: string;
 }
 
+interface DispatchOrderLineItem {
+  code: string;
+  name: string;
+  wattPeak: string;
+  quantity: number;
+  pricePerWp: number;
+  totalValue: number;
+  salesOrderItem?: string;
+  materialDescription: string;
+  isSelected: boolean;
+  editableQuantity: number;
+  originalQuantity: number;
+}
+
+interface DispatchOrderPopupState {
+  isOpen: boolean;
+  lineItems: DispatchOrderLineItem[];
+  selectedItems: DispatchOrderLineItem[];
+}
 
 // UPDATED: Function to get latest approved values for a product - strict salesOrderItem matching
 const getLatestApprovedValues = (
@@ -186,6 +205,373 @@ const hasPendingApprovalsForProduct = (
 // NEW: Function to check if product has pending approvals
 
 
+const DispatchOrderPopup = ({
+  dispatchOrderPopup,
+  setDispatchOrderPopup,
+  subOrderData,
+  selected,
+  setSelected,
+  isCreating,
+  setIsCreating,
+  setCurrentStep,
+  setDispatchOrderCreated,
+  addActivityComment,
+  createDo,
+  getProductDisplayValues,
+  approvalGroups,
+  editedApprovalQuantities
+}: {
+  dispatchOrderPopup: DispatchOrderPopupState;
+  setDispatchOrderPopup: React.Dispatch<React.SetStateAction<DispatchOrderPopupState>>;
+  subOrderData: SubOrderData | null;
+  selected: string;
+  setSelected: React.Dispatch<React.SetStateAction<string>>;
+  isCreating: boolean;
+  setIsCreating: React.Dispatch<React.SetStateAction<boolean>>;
+  setCurrentStep: React.Dispatch<React.SetStateAction<number>>;
+  setDispatchOrderCreated: React.Dispatch<React.SetStateAction<boolean>>;
+  addActivityComment: (activityName: string, comment: string) => Promise<void>;
+  createDo: (soNumber: string, shipmentRoute: string, dispatchPayload?: any) => Promise<any>;
+  getProductDisplayValues: (product: Product) => any;
+  approvalGroups: any[];
+  editedApprovalQuantities: { [key: string]: number };
+}) => {
+  const [selectedItems, setSelectedItems] = useState<DispatchOrderLineItem[]>([]);
+  const [quantities, setQuantities] = useState<{ [key: string]: number }>({});
+
+  // Initialize when popup opens - FIXED: Prevent duplicates
+  useEffect(() => {
+    if (dispatchOrderPopup.isOpen && subOrderData) {
+      const initialLineItems: DispatchOrderLineItem[] = [];
+      const processedProducts = new Set<string>();
+      
+      // Add main products
+      if (subOrderData.subOrder.products) {
+        subOrderData.subOrder.products.forEach(product => {
+          const displayValues = getProductDisplayValues(product);
+          const uniqueKey = `${product.code}-${product.salesOrderItem || '000010'}`;
+          
+          // Only add if not already processed
+          if (!processedProducts.has(uniqueKey)) {
+            initialLineItems.push({
+              code: product.code,
+              name: product.name,
+              wattPeak: product.wattPeak,
+              quantity: displayValues.quantity,
+              pricePerWp: displayValues.pricePerWp,
+              totalValue: displayValues.totalValue,
+              salesOrderItem: product.salesOrderItem,
+              materialDescription: product.materialDescription,
+              isSelected: false,
+              editableQuantity: displayValues.quantity,
+              originalQuantity: displayValues.quantity
+            });
+            processedProducts.add(uniqueKey);
+          }
+        });
+      }
+
+      // Add approval section products - only if they don't duplicate main products
+      approvalGroups.forEach((group, groupIndex) => {
+        group.products.forEach((product, productIndex) => {
+          const key = `${groupIndex}-${productIndex}`;
+          const editedQuantity = editedApprovalQuantities[key];
+          const displayQuantity = editedQuantity !== undefined ? editedQuantity : product.newQuantity;
+          const uniqueKey = `${product.materialCode}-${product.salesOrderItem || '000010'}`;
+          
+          // Only add if this product doesn't exist in main products
+          if (!processedProducts.has(uniqueKey)) {
+            initialLineItems.push({
+              code: product.materialCode,
+              name: product.materialDescription,
+              wattPeak: product.wattPeak,
+              quantity: displayQuantity,
+              pricePerWp: product.pricePerWp,
+              totalValue: product.total,
+              salesOrderItem: product.salesOrderItem,
+              materialDescription: product.materialDescription,
+              isSelected: false,
+              editableQuantity: displayQuantity,
+              originalQuantity: product.oldQuantity || product.newQuantity
+            });
+            processedProducts.add(uniqueKey);
+          }
+        });
+      });
+
+      setDispatchOrderPopup(prev => ({
+        ...prev,
+        lineItems: initialLineItems
+      }));
+    }
+  }, [dispatchOrderPopup.isOpen, subOrderData]);
+
+  const handleCheckboxChange = (item: DispatchOrderLineItem, index: number) => {
+    const updatedLineItems = [...dispatchOrderPopup.lineItems];
+    updatedLineItems[index].isSelected = !updatedLineItems[index].isSelected;
+    
+    setDispatchOrderPopup(prev => ({
+      ...prev,
+      lineItems: updatedLineItems
+    }));
+
+    if (updatedLineItems[index].isSelected) {
+      setSelectedItems(prev => [...prev, item]);
+      // Initialize quantity with current value
+      setQuantities(prev => ({
+        ...prev,
+        [item.code + (item.salesOrderItem || '')]: item.editableQuantity
+      }));
+    } else {
+      setSelectedItems(prev => prev.filter(selected => 
+        !(selected.code === item.code && selected.salesOrderItem === item.salesOrderItem)
+      ));
+      setQuantities(prev => {
+        const newQuantities = { ...prev };
+        delete newQuantities[item.code + (item.salesOrderItem || '')];
+        return newQuantities;
+      });
+    }
+  };
+
+  const handleQuantityChange = (item: DispatchOrderLineItem, newQuantity: number) => {
+    const key = item.code + (item.salesOrderItem || '');
+    setQuantities(prev => ({
+      ...prev,
+      [key]: newQuantity
+    }));
+
+    // Update the line items as well
+    const updatedLineItems = dispatchOrderPopup.lineItems.map(lineItem => {
+      if (lineItem.code === item.code && lineItem.salesOrderItem === item.salesOrderItem) {
+        return {
+          ...lineItem,
+          editableQuantity: newQuantity
+        };
+      }
+      return lineItem;
+    });
+
+    setDispatchOrderPopup(prev => ({
+      ...prev,
+      lineItems: updatedLineItems
+    }));
+  };
+
+  const calculateTotalQuantity = () => {
+    return selectedItems.reduce((total, item) => {
+      const key = item.code + (item.salesOrderItem || '');
+      return total + (quantities[key] || item.editableQuantity);
+    }, 0);
+  };
+
+  
+
+  const handleCreateDispatch = async () => {
+    if (selectedItems.length === 0) {
+      toast.error("Please select at least one line item");
+      return;
+    }
+
+    if (!selected) {
+      toast.error("Please select a shipment route");
+      return;
+    }
+
+    const totalDispatchQuantity = calculateTotalQuantity();
+    if (totalDispatchQuantity <= 0) {
+      toast.error("Total dispatch quantity must be greater than 0");
+      return;
+    }
+
+    try {
+      setIsCreating(true);
+      
+      // Create payload for multiple dispatch orders
+      const dispatchPayload = {
+        soNumber: subOrderData?.subOrder.id,
+        shipmentRoute: selected,
+        lineItems: selectedItems.map(item => ({
+          materialCode: item.code,
+          salesOrderItem: item.salesOrderItem || "000010",
+          quantity: quantities[item.code + (item.salesOrderItem || '')] || item.editableQuantity,
+          originalQuantity: item.originalQuantity
+        })),
+        totalQuantity: totalDispatchQuantity
+      };
+
+      console.log("Creating dispatch order with payload:", dispatchPayload);
+      
+      // Call your backend service
+      let d = await createDo(subOrderData?.subOrder.id || '', selected, dispatchPayload);
+
+
+      await addActivityComment(
+        "Dispatch Order Created",
+        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}. Total quantity: ${totalDispatchQuantity}`
+      );
+
+      setCurrentStep(4);
+      setDispatchOrderCreated(true);
+      
+      // Close popup
+      setDispatchOrderPopup({
+        isOpen: false,
+        lineItems: [],
+        selectedItems: []
+      });
+
+      toast.success(`Dispatch order created successfully for ${selectedItems.length} line items!`);
+      setIsCreating(false);
+
+    } catch (error) {
+      console.error("Error creating dispatch order:", error);
+      toast.error("Failed to create dispatch order");
+      setIsCreating(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setDispatchOrderPopup({
+      isOpen: false,
+      lineItems: [],
+      selectedItems: []
+    });
+    setSelectedItems([]);
+    setQuantities({});
+  };
+
+  if (!dispatchOrderPopup.isOpen) return null;
+
+  return (
+    <>
+      {/* Overlay Background */}
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.3)",
+          transition: "opacity 0.3s ease",
+          zIndex: 40,
+        }}
+      />
+      
+      {/* Popup Content - UPDATED: Appears from right side */}
+      <div className="fixed inset-0 z-50 flex justify-end">
+        <div 
+          className="bg-white rounded-l-lg p-6 w-11/12 max-w-4xl h-full overflow-y-auto transform transition-transform duration-300 ease-in-out"
+          style={{
+            boxShadow: "-4px 0 16px rgba(0, 0, 0, 0.1)"
+          }}
+        >
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-semibold">Create Dispatch Order</h2>
+            <button
+              onClick={handleCancel}
+              className="text-gray-500 hover:text-gray-700 text-2xl font-light"
+            >
+              ×
+            </button>
+          </div>
+          
+          <p className="text-sm text-gray-600 mb-4">
+            Select line items and specify quantities for dispatch order creation
+          </p>
+
+          {/* Shipment Route Dropdown */}
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Select Shipment Route *
+            </label>
+            <ShipmentDropdown selected={selected} setSelected={setSelected} />
+            {!selected && (
+              <p className="text-red-500 text-sm mt-1">Please select a shipment route</p>
+            )}
+          </div>
+
+          {/* Line Items Table */}
+          <div className="mb-6">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse border border-gray-300 min-w-[800px]">
+                <thead>
+                  <tr className="bg-gray-50">
+                    <th className="border border-gray-300 px-4 py-2 text-left">Select</th>
+                    <th className="border border-gray-300 px-4 py-2 text-left">Material Code</th>
+                    <th className="border border-gray-300 px-4 py-2 text-left">Description</th>
+                    <th className="border border-gray-300 px-4 py-2 text-left">Watt Peak</th>
+                    <th className="border border-gray-300 px-4 py-2 text-left">Available Qty</th>
+                    <th className="border border-gray-300 px-4 py-2 text-left">Dispatch Qty</th>
+                    <th className="border border-gray-300 px-4 py-2 text-left">Price/Wp</th>
+              
+                  </tr>
+                </thead>
+                <tbody>
+                  {dispatchOrderPopup.lineItems.map((item, index) => (
+                    <tr key={`${item.code}-${item.salesOrderItem}-${index}`} className="hover:bg-gray-50">
+                      <td className="border border-gray-300 px-4 py-2 text-center">
+                        <input
+                          type="checkbox"
+                          checked={item.isSelected}
+                          onChange={() => handleCheckboxChange(item, index)}
+                          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                        />
+                      </td>
+                      <td className="border border-gray-300 px-4 py-2">{item.code}</td>
+                      <td className="border border-gray-300 px-4 py-2">{item.materialDescription}</td>
+                      <td className="border border-gray-300 px-4 py-2">{item.wattPeak}</td>
+                      <td className="border border-gray-300 px-4 py-2">{item.quantity}</td>
+                      <td className="border border-gray-300 px-4 py-2">
+                        {item.isSelected ? (
+                          <input
+                            type="number"
+                            min="0"
+                            max={item.quantity}
+                            value={quantities[item.code + (item.salesOrderItem || '')] || item.editableQuantity}
+                            onChange={(e) => handleQuantityChange(item, Number(e.target.value))}
+                            className="w-20 border border-gray-300 rounded px-2 py-1 text-sm"
+                          />
+                        ) : (
+                          "-"
+                        )}
+                      </td>
+                      <td className="border border-gray-300 px-4 py-2">₹{item.pricePerWp}</td>
+                  
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Buttons */}
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+            <button
+              onClick={handleCancel}
+              className="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleCreateDispatch}
+              disabled={selectedItems.length === 0 || !selected || isCreating}
+              className={`px-4 py-2 rounded text-white ${
+                selectedItems.length === 0 || !selected || isCreating
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-700"
+              }`}
+            >
+              {isCreating ? "Creating..." : "Create Dispatch Order"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};
+
 export default function SubOrderFullDetails() {
   const [isPriceEditMode, setIsPriceEditMode] = useState(false);
   const { uploadFile, uploading, extractedData, updateExtractedData } = useDocumentStore();
@@ -262,6 +648,17 @@ export default function SubOrderFullDetails() {
   const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
   const [isSendingException, setIsSendingException] = useState(false);
   const { createInvoice } = useProformaInvoiceStore();
+
+  const [dispatchOrderPopup, setDispatchOrderPopup] = useState<DispatchOrderPopupState>({
+  isOpen: false,
+  lineItems: [],
+  selectedItems: []
+});
+
+const dispatchOrders = useSalesStore((state) => state.dispatchOrders);
+const loadingDispatchOrders = useSalesStore((state) => state.loadingDispatchOrders);
+const fetchDispatchOrders = useSalesStore((state) => state.fetchDispatchOrders);
+
 
 
 
@@ -382,6 +779,19 @@ export default function SubOrderFullDetails() {
     updateLatestApprovedValues();
   }, [approvals, subOrderData]);
 
+  useEffect(() => {
+  if (splitId) {
+    fetchDispatchOrders(splitId);
+  }
+}, [splitId, fetchDispatchOrders]);
+
+// Add this function to refresh dispatch orders after creating a new one
+const refreshDispatchOrders = () => {
+  if (splitId) {
+    fetchDispatchOrders(splitId);
+  }
+};
+
 
 
 
@@ -422,13 +832,11 @@ export default function SubOrderFullDetails() {
       const response = await createInvoice(payload);
 
       if (response) {
-        alert("✅ Proforma Invoice created successfully");
         console.log("Created Invoice:", response);
         navigate(`/performa-invoice/${response.id}`);
       }
     } catch (error) {
       console.error("❌ Failed to create Proforma Invoice:", error);
-      alert("Error creating Proforma Invoice. Check console for details.");
     }
   };
 
@@ -806,6 +1214,7 @@ export default function SubOrderFullDetails() {
       setCurrentStep(4);
       setDispatchOrderCreated(true);
 
+      await refreshDispatchOrders();
       toast.success("Dispatch order created successfully!");
       setIsCreating(false)
 
@@ -4278,6 +4687,100 @@ export default function SubOrderFullDetails() {
 
       </div>
 
+      {/* Dispatch Orders Section */}
+<div className="bg-white p-4 rounded-md shadow-sm">
+  <div className="flex justify-between items-center mb-4">
+    <h3 className="font-medium text-[#0080F7]">Dispatch Orders</h3>
+    <button 
+      onClick={refreshDispatchOrders}
+      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+      disabled={loadingDispatchOrders}
+    >
+      {loadingDispatchOrders ? 'Refreshing...' : 'Refresh'}
+    </button>
+  </div>
+
+  {loadingDispatchOrders ? (
+    <div className="text-center py-4">
+      <svg className="animate-spin h-6 w-6 text-blue-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <p className="text-sm text-gray-500 mt-2">Loading dispatch orders...</p>
+    </div>
+  ) : dispatchOrders?.length === 0 ? (
+    <div className="text-center py-6 text-gray-500">
+      No dispatch orders created yet
+    </div>
+  ) : (
+    <div className="space-y-4">
+      {dispatchOrders?.map((order) => (
+        <div key={order.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+            <div>
+              <div className="text-[#3D404A] font-normal">Dispatch Order No</div>
+              <div className="text-[#3D404A] font-medium">{order.dispatchOrderNo}</div>
+            </div>
+            
+            <div>
+              <div className="text-[#3D404A] font-normal">Quantity</div>
+              <div className="text-[#3D404A] font-medium">{order.quantity}</div>
+            </div>
+            
+            <div>
+              <div className="text-[#3D404A] font-normal">Created Date</div>
+              <div className="text-[#3D404A] font-medium">
+                {new Date(order.createdAt).toLocaleDateString('en-GB')}
+              </div>
+            </div>
+            
+            <div>
+              <div className="text-[#3D404A] font-normal">Status</div>
+              <div className="text-[#3D404A] font-medium text-green-600">Created</div>
+            </div>
+          </div>
+          
+          {/* Display dispatch details if available */}
+          {order.details && order.details.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-gray-200">
+              <div className="text-[#3D404A] font-normal mb-2">Dispatch Details:</div>
+              {order.details.map((detail, index) => (
+                <div key={index} className="text-xs text-gray-600 bg-gray-50 p-2 rounded mb-1">
+                  {detail.type === 'MULTIPLE_ITEMS' ? (
+                    <div>
+                      <strong>Multiple Items Dispatch</strong>
+                      <div>Total Quantity: {detail.totalQuantity}</div>
+                      <div>Shipment Route: {detail.shipmentRoute}</div>
+                      {detail.lineItems && (
+                        <div className="mt-1">
+                          Line Items:
+                          <ul className="list-disc list-inside ml-2">
+                            {detail.lineItems.map((item, itemIndex) => (
+                              <li key={itemIndex}>
+                                {item.materialCode} - {item.quantity} units
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <strong>Full Order Dispatch</strong>
+                      <div>Total Quantity: {detail.totalQuantity}</div>
+                      <div>Shipment Route: {detail.shipmentRoute}</div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-[#0080F7] mb-4">Payment Details</h3>
@@ -4622,46 +5125,14 @@ export default function SubOrderFullDetails() {
 
 
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
-        {hasApprovedPayment && !dispatchOrderCreated && !isEditing && !hasAnyPendingApprovals() && (
-          <>
-            <ShipmentDropdown selected={selected} setSelected={setSelected}></ShipmentDropdown>
-
-            <button
-              onClick={handleCreateDispatchOrder}
-              disabled={isCreating}
-              className={`px-4 py-2 text-sm rounded flex items-center justify-center ${isCreating
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-[#0080F7] text-white hover:bg-blue-700"
-                }`}
-            >
-              {isCreating ? (
-                <svg
-                  className="animate-spin h-5 w-5 text-white"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></circle>
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                  ></path>
-                </svg>
-              ) : (
-                "Create Dispatch Order"
-              )}
-            </button>
-          </>
-        )}
-
+{hasApprovedPayment  && !isEditing && !hasAnyPendingApprovals() && (
+  <button
+    onClick={() => setDispatchOrderPopup(prev => ({ ...prev, isOpen: true }))}
+    className="px-4 py-2 text-sm rounded bg-[#0080F7] text-white hover:bg-blue-700"
+  >
+    Create Dispatch Order
+  </button>
+)}
         {(!dispatchOrderCreated) && (
           <div className="flex flex-col gap-2">
             <button
@@ -4740,6 +5211,24 @@ export default function SubOrderFullDetails() {
           </div>
         )}
       </div>
+
+      {/* Dispatch Order Popup */}
+   <DispatchOrderPopup
+        dispatchOrderPopup={dispatchOrderPopup}
+        setDispatchOrderPopup={setDispatchOrderPopup}
+        subOrderData={subOrderData}
+        selected={selected}
+        setSelected={setSelected}
+        isCreating={isCreating}
+        setIsCreating={setIsCreating}
+        setCurrentStep={setCurrentStep}
+        setDispatchOrderCreated={setDispatchOrderCreated}
+        addActivityComment={addActivityComment}
+        createDo={createDo}
+        getProductDisplayValues={getProductDisplayValues}
+        approvalGroups={approvalGroups}
+        editedApprovalQuantities={editedApprovalQuantities}
+      />
     </div>
   );
 }

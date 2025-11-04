@@ -63,7 +63,8 @@ export const  SALES_API={
       GET_ACCOUNT_INFORMATION:SALES_BASE_URL+'/order/account/',
       GET_PAYMENT_TERMS:SALES_BASE_URL+'/order/getPaymentTerms/',
       CREATE_DO:SALES_BASE_URL+'/createDo/',
-      GET_SO_DETAILS: SALES_BASE_URL + '/soDetails/'
+      GET_SO_DETAILS: SALES_BASE_URL + '/soDetails/',
+      GET_DISPATCH_ORDERS: '/sales/dispatch-orders/',
 
 }
 
