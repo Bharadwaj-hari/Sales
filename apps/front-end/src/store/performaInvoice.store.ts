@@ -3,11 +3,12 @@ import ProformaInvoiceService, { ProformaInvoice } from "../Service/performaInvo
 
 interface ProformaInvoiceStore {
   invoice: ProformaInvoice | null;
-  invoices: ProformaInvoice[]; // <-- add list
+  invoices: ProformaInvoice[];
   loading: boolean;
   fetchInvoiceById: (id: string) => Promise<void>;
-  fetchInvoicesBySplitOrder: (splitOrderId: string) => Promise<void>; // <-- new
+  fetchInvoicesBySplitOrder: (splitOrderId: string) => Promise<void>; 
   createInvoice: (payload: any) => Promise<ProformaInvoice | null>;
+  sendInvoiceMail: (invoiceId: string, toEmail: string) => Promise<any>;
   setInvoice: (invoice: ProformaInvoice) => void;
   setInvoices: (invoices: ProformaInvoice[]) => void;
 }
@@ -51,6 +52,18 @@ export const useProformaInvoiceStore = create<ProformaInvoiceStore>((set) => ({
       return null;
     }
   },
+
+  sendInvoiceMail: async (invoiceId: string, toEmail: string) => {
+  try {
+    const result = await ProformaInvoiceService.sendMail(invoiceId, toEmail);
+    console.log("Mail sent successfully:", result);
+    return result;
+  } catch (error) {
+    console.error("Failed to send invoice email:", error);
+    throw error;
+  }
+},
+
 
   setInvoice: (invoice: ProformaInvoice) => set({ invoice }),
   setInvoices: (invoices: ProformaInvoice[]) => set({ invoices }),

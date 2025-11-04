@@ -5,11 +5,21 @@ import {
   getSalesData,
   SalesQueryParams,
   SalesResponse,
+   getDispatchOrdersBySplitOrderId
 } from "../Service/sales.service";
 import LZString from "lz-string";
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+
+interface DispatchOrder {
+  id: string;
+  dispatchOrderNo: string;
+  quantity: number;
+  details: any[];
+  createdAt: string;
+  orderSplit: any;
+}
 
 interface SalesState {
   data: SalesResponse | null;
@@ -18,6 +28,12 @@ interface SalesState {
   filters: SalesQueryParams;
   statusOptions: string[];
   orderSelected: any | null;
+
+  dispatchOrders: DispatchOrder[];
+  loadingDispatchOrders: boolean;
+
+  fetchDispatchOrders: (splitOrderId: string | number) => Promise<void>;
+  clearDispatchOrders: () => void;
 
   // Actions
   fetchSalesData: (params?: Partial<SalesQueryParams>) => Promise<void>;
@@ -48,6 +64,8 @@ export const useSalesStore = create<SalesState>()(
       filters: initialFilters,
       statusOptions: [],
       orderSelected: null,
+       dispatchOrders: [],
+  loadingDispatchOrders: false,
 
       fetchSalesData: async (params = {}) => {
         try {
@@ -73,6 +91,23 @@ export const useSalesStore = create<SalesState>()(
         }
       },
 
+  fetchDispatchOrders: async (splitOrderId: string | number) => {
+        set({ loadingDispatchOrders: true });
+        try {
+          const dispatchOrders = await getDispatchOrdersBySplitOrderId(splitOrderId);
+          set({ dispatchOrders });
+        } catch (error) {
+          console.error('Error fetching dispatch orders:', error);
+          toast.error('Failed to fetch dispatch orders');
+          // Optionally set empty array on error
+          set({ dispatchOrders: [] });
+        } finally {
+          set({ loadingDispatchOrders: false });
+        }
+      },
+    clearDispatchOrders: () => {
+    set({ dispatchOrders: [] });
+  },
       fetchStatusOptions: async () => {
         try {
           const options = ["Success", "Failed", "Pending"];

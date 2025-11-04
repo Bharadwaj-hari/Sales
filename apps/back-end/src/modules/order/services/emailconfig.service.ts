@@ -29,10 +29,10 @@ async createOrUpdateConfig(dto: CreateEmailConfigDto) {
 
   if (!config) {
     config = this.emailConfigRepo.create({ action: dto.action });
-    config = await this.emailConfigRepo.save(config); // save parent first
+    config = await this.emailConfigRepo.save(config);
   }
 
-  // Remove old levels first (if any)
+  // Remove old levels
   if (config.levels?.length) {
     await this.levelRepo.remove(config.levels);
   }
@@ -46,20 +46,36 @@ async createOrUpdateConfig(dto: CreateEmailConfigDto) {
 
       return this.levelRepo.create({
         name: levelDto.name,
-        users,
         emailConfiguration: config,
+        users, // attach users temporarily
       });
     }),
   );
 
-  // Save all new levels
-  await this.levelRepo.save(newLevels);
+  // Save new levels first
+  const savedLevels = await this.levelRepo.save(newLevels);
 
-  // Reload config with levels
-  return this.emailConfigRepo.findOne({
+  // Explicitly add users to join table
+  for (const [i, levelDto] of dto.levels.entries()) {
+    const level = savedLevels[i];
+    if (levelDto.users?.length) {
+      await this.levelRepo
+        .createQueryBuilder()
+        .relation(Level, "users")
+        .of(level.id)
+        .add(levelDto.users);
+    }
+  }
+
+  // Reload config with users
+  const updatedConfig = await this.emailConfigRepo.findOne({
     where: { id: config.id },
     relations: ['levels', 'levels.users'],
   });
+
+  console.log('✅ Saved Email Configuration:', JSON.stringify(updatedConfig, null, 2));
+
+  return updatedConfig;
 }
 
 
@@ -91,6 +107,25 @@ async getConfig(action: string) {
     levels: levelsWithEmails,
   };
 }
+
+ async getEmailsForAction(action: string): Promise<string[]> {
+    const config = await this.emailConfigRepo.findOne({
+      where: { action },
+      relations: ['levels', 'levels.users'],
+    });
+
+    if (!config || !config.levels || config.levels.length === 0) {
+      return []; // Return empty array if no configuration found
+    }
+
+    // Extract all unique email addresses from all levels
+    const emails = config.levels.flatMap(level => 
+      level.users.map(user => user.email)
+    );
+
+    return [...new Set(emails)]; // Remove duplicates
+  }
+
 
 
    async findByAction(action: string) {
