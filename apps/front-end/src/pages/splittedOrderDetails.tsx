@@ -20,7 +20,10 @@ import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import Upload from '../assets/icons/UploadIcon.png'
 import { useProformaInvoiceStore } from "../store/performaInvoice.store";
-import Redirect from '../assets/Redirect.png'
+import Redirect from '../assets/Redirect.png';
+import MultiLineSelect from '../components/common/Accordion/MultilineSelect/MultiLineSelect';
+import Dropdown from "../components/common/Accordion/MultilineSelect/Dropdown";
+
 
 
 interface Product {
@@ -659,10 +662,32 @@ const dispatchOrders = useSalesStore((state) => state.dispatchOrders);
 const loadingDispatchOrders = useSalesStore((state) => state.loadingDispatchOrders);
 const fetchDispatchOrders = useSalesStore((state) => state.fetchDispatchOrders);
 
+const INCOTERMS_OPTIONS = [
+  { value: 'EXW', label: 'EXW - Ex Works' },
+  { value: 'FOB', label: 'FOB - Free On Board' },
+  { value: 'CIF', label: 'CIF - Cost, Insurance & Freight' },
+  { value: 'DDP', label: 'DDP - Delivered Duty Paid' },
+  { value: 'DAP', label: 'DAP - Delivered At Place' },
+  { value: 'DAT', label: 'DAT - Delivered At Terminal' },
+  { value: 'CPT', label: 'CPT - Carriage Paid To' },
+  { value: 'CIP', label: 'CIP - Carriage and Insurance Paid To' },
+  { value: 'FCA', label: 'FCA - Free Carrier' },
+  { value: 'FAS', label: 'FAS - Free Alongside Ship' },
+  { value: 'CFR', label: 'CFR - Cost and Freight' }
+];
 
+const SHIP_FROM_OPTIONS = [
+  { value: '1001', label: '1001 - Falta Manufacturing Unit' },
+  { value: '1015', label: '1015 - TamilNadu Manufacturing Unit' },
+  { value: '1017', label: '1017 - TamilNadu Manufacturing Unit' },
+  { value: '1025', label: '1025 - FALTA ODM 6 UNIT' },
+  { value: '1026', label: '1026 - CHENNAI ODM 7 UNIT' },
+  { value: '1027', label: '1027 - FALTA ODM 8 UNIT' }
+];
+const [shipToOptions, setShipToOptions] = useState<any[]>([]);
+const [loadingShipTo, setLoadingShipTo] = useState(false);
+const [currentSubOrder, setCurrentSubOrder] = useState<any>(null);
 
-
-  // Add this state to track if delivery has been modified
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
 
   // NEW: State to track latest approved values for display
@@ -774,7 +799,66 @@ const fetchDispatchOrders = useSalesStore((state) => state.fetchDispatchOrders);
     setMasterOrderTotalvalue(subOrderData.masterOrder.totalValue.toLocaleString("en-IN"));
     setLatestApprovedValuesMap(newMap);
   };
-  // NEW: Effect to update latest approved values when approvals or subOrderData changes
+ 
+  useEffect(() => {
+  const fetchShipToOptions = async () => {
+    if (!subOrderData?.delivery?.shipTo) return;
+    
+    const isLocalEnv = process.env.NODE_ENV === 'development';
+    
+    if (isLocalEnv) {
+      // Use dummy data for local development
+      setShipToOptions([
+        {
+          value: subOrderData.delivery.shipTo,
+          label: subOrderData.delivery.shipTo,
+          fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
+        }
+      ]);
+      return;
+    }
+
+    try {
+      setLoadingShipTo(true);
+      // Fetch account information for shipTo parties
+      const accountInfo = await getAccountInformation(subOrderData.delivery.shipTo);
+      
+      if (accountInfo?.data) {
+        const options = accountInfo.data.shipToParties?.map((party: any) => ({
+          value: party.value,
+          label: party.label,
+          fullAddress: party.fullAddress,
+          street: party.street,
+          city: party.city,
+          country: party.country,
+          postalCode: party.postalCode,
+          telephone: party.telephone,
+          email: party.email,
+          salesGroup: party.salesGroup,
+          salesOffice: party.salesOffice
+        })) || [];
+        
+        setShipToOptions(options);
+      }
+    } catch (error) {
+      console.error('Failed to fetch shipTo options:', error);
+      // Fallback to current value
+      setShipToOptions([
+        {
+          value: subOrderData.delivery.shipTo,
+          label: subOrderData.delivery.shipTo,
+          fullAddress: "Address not available"
+        }
+      ]);
+    } finally {
+      setLoadingShipTo(false);
+    }
+  };
+
+  if (subOrderData) {
+    fetchShipToOptions();
+  }
+}, [subOrderData, currentSubOrder]);
   useEffect(() => {
     updateLatestApprovedValues();
   }, [approvals, subOrderData]);
@@ -3160,9 +3244,6 @@ const refreshDispatchOrders = () => {
     });
   };
 
-  // Add this state near your other state declarations
-  const [currentSubOrder, setCurrentSubOrder] = useState<any>(null);
-
   // Update your useEffect that sets subOrderData
   useEffect(() => {
     if (selectedOrder && splitId) {
@@ -4612,80 +4693,128 @@ const refreshDispatchOrders = () => {
 
 
       {/* Delivery Details */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-sm">
-          <div>
-            <div className="text-[#3D404A] font-normal">Incoterm</div>
-            <div>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
-                  onChange={(e) => handleDeliveryInputChange('incoterm', e.target.value)}
-                  className={`border rounded p-1 w-full ${deliveryValidationErrors.incoterm ? 'border-red-500' : ''}`}
-                  disabled={hasPendingDeliveryApproval()}
-                  placeholder="Enter incoterm"
-                />
-              ) : (
-                <div>{getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}</div>
-              )}
-              {deliveryValidationErrors.incoterm && (
-                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-[#3D404A] font-normal">Ship From</div>
-            <div>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
-                  onChange={(e) => handleDeliveryInputChange('shipFrom', e.target.value)}
-                  className={`border rounded p-1 w-full ${deliveryValidationErrors.shipFrom ? 'border-red-500' : ''}`}
-                  disabled={hasPendingDeliveryApproval()}
-                  placeholder="Enter ship from location"
-                />
-              ) : (
-                <div>{getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}</div>
-              )}
-              {deliveryValidationErrors.shipFrom && (
-                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-[#3D404A] font-normal">Ship To</div>
-            <div>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
-                  onChange={(e) => handleDeliveryInputChange('shipTo', e.target.value)}
-                  className={`border rounded p-1 w-full ${deliveryValidationErrors.shipTo ? 'border-red-500' : ''}`}
-                  disabled={hasPendingDeliveryApproval()}
-                  placeholder="Enter ship to location"
-                />
-              ) : (
-              <div>
-                  <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
-                 <div>{currentSubOrder.accountInfo?.shipToFullAddress}</div>
-              </div>
-              )}
-              {deliveryValidationErrors.shipTo && (
-                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
-              )}
-            </div>
-          </div>
-        </div>
-
+  <div className="bg-white p-4 rounded-md shadow-sm">
+  <div className="flex justify-between items-center mb-4">
+    <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
+    {isEditing && (
+      <div className="flex gap-2">
+        {isDeliveryModified ? (
+          <>
+            <button
+              onClick={handleDeliverySave}
+              className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
+            >
+              Save Delivery
+            </button>
+            <button
+              onClick={handleDeliveryCancel}
+              className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={handleDeliveryEdit}
+            className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
+            disabled={hasPendingDeliveryApproval()}
+          >
+            {hasPendingDeliveryApproval() ? 'Pending Approval' : 'Edit Delivery'}
+          </button>
+        )}
       </div>
+    )}
+  </div>
+
+  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+    {/* Incoterm Dropdown */}
+    <div>
+      <div className="text-[#3D404A] font-normal mb-2">Incoterm</div>
+      <div>
+        {isEditing ? (
+          <Dropdown
+            options={INCOTERMS_OPTIONS}
+            value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
+            onChange={(value) => handleDeliveryInputChange('incoterm', value)}
+            placeholder="Select Incoterm"
+            disabled={hasPendingDeliveryApproval()}
+            searchable={true}
+          />
+        ) : (
+          <div className="p-2 border border-transparent">
+            {getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}
+          </div>
+        )}
+        {deliveryValidationErrors.incoterm && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
+        )}
+      </div>
+    </div>
+
+    {/* Ship From Dropdown */}
+    <div>
+      <div className="text-[#3D404A] font-normal mb-2">Ship From</div>
+      <div>
+        {isEditing ? (
+          <Dropdown
+            options={SHIP_FROM_OPTIONS}
+            value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
+            onChange={(value) => handleDeliveryInputChange('shipFrom', value)}
+            placeholder="Select Ship From"
+            disabled={hasPendingDeliveryApproval()}
+            searchable={true}
+          />
+        ) : (
+          <div className="p-2 border border-transparent">
+            {SHIP_FROM_OPTIONS.find(opt => opt.value === (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom))?.label || 
+             getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}
+          </div>
+        )}
+        {deliveryValidationErrors.shipFrom && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
+        )}
+      </div>
+    </div>
+
+    {/* Ship To Dropdown */}
+    <div>
+      <div className="text-[#3D404A] font-normal mb-2">Ship To</div>
+      <div>
+        {isEditing ? (
+          <MultiLineSelect
+            options={shipToOptions}
+            value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
+            onChange={(value) => handleDeliveryInputChange('shipTo', value)}
+            placeholder={loadingShipTo ? "Loading..." : "Select Ship To"}
+            disabled={hasPendingDeliveryApproval() || loadingShipTo}
+          />
+        ) : (
+          <div className="p-2 border border-transparent">
+            <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
+            <div className="text-xs text-gray-600 mt-1">
+              {currentSubOrder?.accountInfo?.shipToFullAddress}
+            </div>
+          </div>
+        )}
+        {deliveryValidationErrors.shipTo && (
+          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
+        )}
+      </div>
+    </div>
+  </div>
+
+  {/* Delivery Approval Status */}
+  {hasPendingDeliveryApproval() && (
+    <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
+      <div className="flex items-center text-yellow-800">
+        <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+        </svg>
+        <span className="text-sm font-medium">Delivery changes pending approval</span>
+      </div>
+    </div>
+  )}
+</div>
 
       {/* Dispatch Orders Section */}
 <div className="bg-white p-4 rounded-md shadow-sm">
