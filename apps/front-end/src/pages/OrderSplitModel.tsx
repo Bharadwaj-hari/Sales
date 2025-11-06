@@ -5,6 +5,7 @@ import { getAccountInformation, getPaymentTerms } from '../Service/sales.service
 import { useNavigate } from 'react-router-dom';
 import { debounce } from 'lodash';
 import { useActivityStore } from "../store/activity.store";
+import MultiLineSelect from '../components/common/Accordion/MultilineSelect/MultiLineSelect';
 
 interface OrderSplitModalProps {
   isOpen: boolean;
@@ -506,34 +507,13 @@ const requestData = {
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Ship To
               </label>
-              <select
-                name="shipTo"
-                value={formData.shipTo}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm break-words max-w-full"
-                required
-                disabled={isLoading}
-                style={{
-                  wordWrap: 'break-word',
-                  overflowWrap: 'break-word'
-                }}
-              >
-                <option value="">- Select -</option>
-                {shipToParties.map((party) => (
-                  <option
-                    key={party.value}
-                    value={party.value}
-                    className="break-words whitespace-normal text-sm"
-                    style={{
-                      wordWrap: 'break-word',
-                      overflowWrap: 'break-word',
-                      maxWidth: '100%'
-                    }}
-                  >
-                    {party.label} — {party.fullAddress}
-                  </option>
-                ))}
-              </select>
+            <MultiLineSelect
+  options={shipToParties}
+  value={formData.shipTo}
+  onChange={(val) => setFormData(prev => ({ ...prev, shipTo: val }))}
+  disabled={isLoading}
+/>
+
               {isLocalEnv && !hasShipToData && (
                 <p className="text-xs text-gray-500 mt-1">Using local dummy data</p>
               )}
@@ -546,34 +526,12 @@ const requestData = {
               <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Bill To
               </label>
-              <select
-                name="billTo"
-                value={formData.billTo}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm break-words max-w-full"
-                required
-                disabled={isLoading}
-                style={{
-                  wordWrap: 'break-word',
-                  overflowWrap: 'break-word'
-                }}
-              >
-                <option value="">- Select -</option>
-                {billToParties.map((party) => (
-                  <option
-                    key={party.value}
-                    value={party.value}
-                    className="break-words whitespace-normal text-sm"
-                    style={{
-                      wordWrap: 'break-word',
-                      overflowWrap: 'break-word',
-                      maxWidth: '100%'
-                    }}
-                  >
-                    {party.label} — {party.fullAddress}
-                  </option>
-                ))}
-              </select>
+              <MultiLineSelect
+  options={billToParties}
+  value={formData.billTo}
+  onChange={(val) => setFormData(prev => ({ ...prev, billTo: val }))}
+  disabled={isLoading}
+/>
               {isLocalEnv && !hasBillToData && (
                 <p className="text-xs text-gray-500 mt-1">Using local dummy data</p>
               )}
