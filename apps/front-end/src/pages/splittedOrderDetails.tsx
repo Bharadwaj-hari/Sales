@@ -687,6 +687,8 @@ const SHIP_FROM_OPTIONS = [
 const [shipToOptions, setShipToOptions] = useState<any[]>([]);
 const [loadingShipTo, setLoadingShipTo] = useState(false);
 const [currentSubOrder, setCurrentSubOrder] = useState<any>(null);
+const [accountInfo, setAccountInfo] = useState<any>(null);
+const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
 
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
 
@@ -698,6 +700,91 @@ const [currentSubOrder, setCurrentSubOrder] = useState<any>(null);
     navigate('/bom/' + material_id);
   };
 
+  useEffect(() => {
+  const fetchAccountInformation = async () => {
+    if (!selectedOrder?.opportunity?.opportunity_id) return;
+    
+    const isLocalEnv = process.env.NODE_ENV === 'development';
+    
+    if (isLocalEnv) {
+      // Use dummy data for local development
+      setAccountInfo({
+        salesOffices: [{ value: 'AA2', label: 'AA2 - Local Office' }],
+        salesGroups: [{ value: 'AA1', label: 'AA1 - Local Group' }],
+        soldToParties: [],
+        billToParties: [
+          {
+            value: subOrderData?.delivery.shipTo || '1003738',
+            label: subOrderData?.delivery.shipTo || '1003738',
+            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
+          }
+        ],
+        shipToParties: [
+          {
+            value: subOrderData?.delivery.shipTo || '1003738',
+            label: subOrderData?.delivery.shipTo || '1003738',
+            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development",
+            street: "New Dhan Mandi Road, Near Syndicate",
+            city: "SREE GANGA NAGAR",
+            country: "IN",
+            postalCode: "335001",
+            telephone: "000-000-0000",
+            email: "dummy@example.com",
+            salesGroup: "AA1",
+            salesOffice: "AA2"
+          }
+        ],
+        paymentTerms: [],
+        salesPerson: selectedOrder?.opportunity?.opportunity_owner || ""
+      });
+      return;
+    }
+
+    try {
+      setLoadingAccountInfo(true);
+      // Fetch account information using opportunity ID (same as OrderDetails)
+      const response = await getAccountInformation(selectedOrder.opportunity.opportunity_id);
+      
+      if (response?.data) {
+        setAccountInfo(response.data);
+        
+        // Also update shipToOptions from the account info
+        if (response.data.shipToParties) {
+          const options = response.data.shipToParties.map((party: any) => ({
+            value: party.value,
+            label: party.label,
+            fullAddress: party.fullAddress,
+            street: party.street,
+            city: party.city,
+            country: party.country,
+            postalCode: party.postalCode,
+            telephone: party.telephone,
+            email: party.email,
+            salesGroup: party.salesGroup,
+            salesOffice: party.salesOffice
+          }));
+          setShipToOptions(options);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch account information:', error);
+      // Fallback to current values
+      setShipToOptions([
+        {
+          value: subOrderData?.delivery.shipTo || '1003738',
+          label: subOrderData?.delivery.shipTo || '1003738',
+          fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Address not available"
+        }
+      ]);
+    } finally {
+      setLoadingAccountInfo(false);
+    }
+  };
+
+  if (selectedOrder?.opportunity?.opportunity_id) {
+    fetchAccountInformation();
+  }
+}, [selectedOrder?.opportunity?.opportunity_id, subOrderData, currentSubOrder]);
 
   function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData {
     const materials = sub.materials || master.lineItems || [];
@@ -4776,7 +4863,7 @@ const refreshDispatchOrders = () => {
       </div>
     </div>
 
-    {/* Ship To Dropdown */}
+    {/* Ship To Dropdow */}
     <div>
       <div className="text-[#3D404A] font-normal mb-2">Ship To</div>
       <div>
