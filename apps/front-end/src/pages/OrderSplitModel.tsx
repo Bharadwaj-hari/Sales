@@ -122,13 +122,19 @@ const PlantCode = [
 // Dummy data for local development
 const dummyShipToParties = [
   {
-    fullAddress: "Local Local Local Local Local Local Local GANGA NAGAR, IN - 335001"
+    fullAddress: "1003738 New Dhan Mandi Road, Near Syndicate, SREE GANGA NAGAR, IN - 335001"
+  },
+  {
+    customer :"1003738"
   }
 ];
 
 const dummyBillToParties = [
   {
-    fullAddress: "Local Local Local Local Local Local Local GANGA NAGAR, IN - 335001"
+    fullAddress: "1003738 New Dhan Mandi Road, Near Syndicate, SREE GANGA NAGAR, IN - 335001"
+  },
+  {
+    customer :"1003738"
   }
 ];
 
@@ -384,18 +390,35 @@ const OrderSplitModal: React.FC<OrderSplitModalProps> = ({
     setError(null);
 
     try {
-      const shipToParty = shipToParties.find(p => p.value === formData.shipTo);
-      const requestData = {
-        ...formData,
-        orderDate,
-        materials: materialItems,
-        additionalDetails: additionalDetails,
-        accountInfo: {
-          ...accountInfo,
-          shipToFullAddress: shipToParty?.fullAddress || ''
-        }
-      };
+        const finalPaymentTerm = formData.paymentTerm || paymentTermSearch;
+        const isLocalEnv = process.env.NODE_ENV === 'development';
 
+let shipToValue = formData.shipTo;
+let billToValue = formData.billTo;
+
+// In local mode, ensure only customer number (not fullAddress) is sent
+if (isLocalEnv) {
+  const localShip = dummyShipToParties.find(p => p.customer);
+  const localBill = dummyBillToParties.find(p => p.customer);
+
+  shipToValue = localShip?.customer || formData.shipTo;
+  billToValue = localBill?.customer || formData.billTo;
+}
+
+const requestData = {
+  ...formData,
+  shipTo: shipToValue,
+  billTo: billToValue,
+  paymentTerm: finalPaymentTerm,
+  orderDate,
+  materials: materialItems,
+  additionalDetails,
+  accountInfo,
+};
+
+    
+
+        console.log('Final payload:', requestData);
       const newSplitOrder = await splitOrder(requestData);
 
       if (onSuborderCreated && newSplitOrder.data.soNumber) {
