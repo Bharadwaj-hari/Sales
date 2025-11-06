@@ -106,7 +106,7 @@ const Login = () => {
   };
 
   return (
-    <div className="flex h-screen overflow-y-auto overflow-x-hidden flex-col md:flex-row bg-primary">
+    <div className="flex h-screen overflow-y-auto overflow-x-hidden flex-col md:flex-row bg-[#FFFFFF]">
       <div
         className="w-full md:w-3/5 h-full bg-cover bg-center flex justify-center items-center"
         style={{ backgroundImage: `url(${BackGround})` }}

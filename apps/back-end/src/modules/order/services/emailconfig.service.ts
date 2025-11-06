@@ -6,6 +6,7 @@ import { EmailConfiguration } from '../entity/emailconfiguration.entity';
 import { Level } from '../entity/level.entity';
 import { UserEntity } from '../../user/user.entity';
 import { CreateEmailConfigDto } from '../dto/emailconfig.dto';
+import { TeamEmail } from '../entity/team-email.entity';
 
 @Injectable()
 export class EmailConfigService {
@@ -18,13 +19,15 @@ export class EmailConfigService {
 
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
+
+     @InjectRepository(TeamEmail)
+    private readonly teamEmailRepo: Repository<TeamEmail>,
   ) {}
 
-  // ✅ Create or Update Config
 async createOrUpdateConfig(dto: CreateEmailConfigDto) {
   let config = await this.emailConfigRepo.findOne({
     where: { action: dto.action },
-    relations: ['levels', 'levels.users'],
+    relations: ['levels', 'levels.users', 'teamEmails'],
   });
 
   if (!config) {
@@ -32,100 +35,101 @@ async createOrUpdateConfig(dto: CreateEmailConfigDto) {
     config = await this.emailConfigRepo.save(config);
   }
 
-  // Remove old levels
-  if (config.levels?.length) {
-    await this.levelRepo.remove(config.levels);
+  // Remove old levels and teams
+  if (config.levels?.length) await this.levelRepo.remove(config.levels);
+  if (config.teamEmails?.length) await this.teamEmailRepo.remove(config.teamEmails);
+
+  // Handle Levels (for regular actions)
+  if (dto.levels && dto.levels.length > 0) {
+    const newLevels = await Promise.all(
+      dto.levels.map(async (levelDto) => {
+        const users = levelDto.users?.length
+          ? await this.userRepo.find({ where: { id: In(levelDto.users) } })
+          : [];
+
+        return this.levelRepo.create({
+          name: levelDto.name,
+          users,
+          emailConfiguration: config,
+        });
+      }),
+    );
+    await this.levelRepo.save(newLevels);
   }
 
-  // Create new levels
-  const newLevels = await Promise.all(
-    dto.levels.map(async (levelDto) => {
-      const users = levelDto.users?.length
-        ? await this.userRepo.find({ where: { id: In(levelDto.users) } })
-        : [];
-
-      return this.levelRepo.create({
-        name: levelDto.name,
+  // Handle Teams (for Order Creation)
+  if (dto.teams && dto.teams.length > 0) {
+    const newTeams = dto.teams.map((t) =>
+      this.teamEmailRepo.create({
+        teamName: t.name,
+        emails: t.users.map((u) => u.email),
         emailConfiguration: config,
-        users, // attach users temporarily
-      });
-    }),
-  );
-
-  // Save new levels first
-  const savedLevels = await this.levelRepo.save(newLevels);
-
-  // Explicitly add users to join table
-  for (const [i, levelDto] of dto.levels.entries()) {
-    const level = savedLevels[i];
-    if (levelDto.users?.length) {
-      await this.levelRepo
-        .createQueryBuilder()
-        .relation(Level, "users")
-        .of(level.id)
-        .add(levelDto.users);
-    }
+      }),
+    );
+    await this.teamEmailRepo.save(newTeams);
   }
 
-  // Reload config with users
-  const updatedConfig = await this.emailConfigRepo.findOne({
+  return this.emailConfigRepo.findOne({
     where: { id: config.id },
-    relations: ['levels', 'levels.users'],
+    relations: ['levels', 'levels.users', 'teamEmails'],
   });
-
-  console.log('✅ Saved Email Configuration:', JSON.stringify(updatedConfig, null, 2));
-
-  return updatedConfig;
 }
 
-
-  // ✅ Get config by action
- // emailconfig.service.ts
-async getConfig(action: string) {
+ async getConfig(action: string) {
   const config = await this.emailConfigRepo.findOne({
     where: { action },
-    relations: ['levels', 'levels.users'],
+    relations: ['levels', 'levels.users', 'teamEmails'],
   });
 
-  if (!config) {
-    throw new NotFoundException(`Email configuration not found for action: ${action}`);
+  if (!config) throw new NotFoundException(`No config found for ${action}`);
+
+  // ✅ Conditional branching:
+  if (action === 'Order Creation') {
+    // Only teams should exist for Order Creation
+    return {
+      id: config.id,
+      action: config.action,
+      levels: [], // no levels
+      teamEmails: config.teamEmails?.map((t) => ({
+        id: t.id,
+        teamName: t.teamName,
+        emails: t.emails,
+      })) || [],
+    };
+  } else {
+    // For all other actions, only levels should exist
+    return {
+      id: config.id,
+      action: config.action,
+      levels: config.levels?.map((l) => ({
+        id: l.id,
+        name: l.name,
+        users: l.users.map((u) => ({
+          id: u.id,
+          email: u.email,
+        })),
+      })) || [],
+      teamEmails: [], // no teams
+    };
   }
-
-  // Map levels to include only user emails
-  const levelsWithEmails = config.levels.map(level => ({
-    id: level.id,
-    name: level.name,
-    users: level.users.map(user => ({
-      id: user.id,
-      email: user.email, // Only include email
-    })),
-  }));
-
-  return {
-    id: config.id,
-    action: config.action,
-    levels: levelsWithEmails,
-  };
 }
 
- async getEmailsForAction(action: string): Promise<string[]> {
+
+
+  // ✅ Helper to get all emails for a given action
+  async getEmailsForAction(action: string): Promise<string[]> {
     const config = await this.emailConfigRepo.findOne({
       where: { action },
-      relations: ['levels', 'levels.users'],
+      relations: ['levels', 'levels.users', 'teamEmails'],
     });
 
-    if (!config || !config.levels || config.levels.length === 0) {
-      return []; // Return empty array if no configuration found
-    }
+    if (!config) return [];
 
-    // Extract all unique email addresses from all levels
-    const emails = config.levels.flatMap(level => 
-      level.users.map(user => user.email)
-    );
+    const levelEmails = config.levels?.flatMap((l) => l.users.map((u) => u.email)) || [];
+    const teamEmails = config.teamEmails?.flatMap((t) => t.emails) || [];
 
-    return [...new Set(emails)]; // Remove duplicates
+    return [...new Set([...levelEmails, ...teamEmails])];
   }
-
 
 
    async findByAction(action: string) {
