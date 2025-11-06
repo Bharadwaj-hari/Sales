@@ -116,21 +116,35 @@ class ActionService {
     }
   }
 
-  // Save bulk assignments
-  async saveBulkAssignments(assignments: any[]): Promise<void> {
-    try {
-      const savePromises = assignments.map(assignment =>
-        this.saveActionAssignment({
-          action: assignment.action.id,
-          levels: assignment.levels
-        })
-      );
-      await Promise.all(savePromises);
-    } catch (error) {
-      console.error('Failed to save bulk assignments:', error);
-      throw error;
-    }
+
+// In your ActionService - update saveBulkAssignments method
+async saveBulkAssignments(assignments: any[]): Promise<void> {
+  try {
+    const savePromises = assignments.map(assignment => {
+      // Handle both 'teams' (for Order Creation) and 'levels' (for other actions)
+      const payload: any = { action: assignment.action };
+      
+      if (assignment.teams) {
+        payload.teams = assignment.teams.map((team: any) => ({
+          name: team.name,
+          users: team.users
+        }));
+      } else if (assignment.levels) {
+        payload.levels = assignment.levels.map((level: any) => ({
+          name: level.name,
+          users: level.users
+        }));
+      }
+      
+      return api.post("/email-config", payload);
+    });
+    
+    await Promise.all(savePromises);
+  } catch (error) {
+    console.error('Failed to save bulk assignments:', error);
+    throw error;
   }
+}
 }
 
 export const actionService = new ActionService();

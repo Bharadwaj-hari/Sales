@@ -16,6 +16,7 @@ export class ActionsService {
           id: config.action,
           name: action.name, // friendly name
           levels: config.levels, // already includes user emails
+          teamEmails :config.teamEmails
         });
       } catch (err) {
         actionsWithLevels.push({

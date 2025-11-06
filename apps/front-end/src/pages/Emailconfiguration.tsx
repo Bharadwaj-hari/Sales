@@ -1,18 +1,18 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, act } from "react";
 import { Plus, Edit2, Trash2, Save, X, Search, Users, Loader2, ChevronDown } from "lucide-react";
 import { User } from "../store/store.interface";
 import { useUsers, useUserActions } from "../store/user.store";
 import { useActionStore } from "../store/action.store";
 import { ActionItem, ActionFormData } from "../Service/action.service";
 import { toast } from "react-toastify";
-import {FaCheckCircle} from "react-icons/fa";
+import { FaCheckCircle } from "react-icons/fa";
 
 interface ActionManagementProps { }
 
 interface ActionLevel {
   id: string;
   name: string;
-  users: User[];
+  users: (User | string)[];
 }
 
 interface ActionAssignment {
@@ -70,7 +70,7 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
   ]);
   const [showActionsDropdown, setShowActionsDropdown] = useState(false);
   const [pendingAssignments, setPendingAssignments] = useState<PendingAssignment[]>([]);
-  
+
   // New state for team emails (for Order Creation)
   const [teamEmails, setTeamEmails] = useState<TeamEmails>({
     scm: "",
@@ -92,6 +92,12 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     initializeData();
   }, [getAllUsers, loadActions, loadAssignedActions]);
 
+  // Simple email validation
+  const validateEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
+
   const getFilteredUsersForLevel = (levelId: string): User[] => {
     const searchQuery = levelSearchQueries[levelId] || '';
     if (!searchQuery.trim()) return [];
@@ -111,7 +117,7 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
   // Parse comma-separated emails into user objects
   const parseEmails = (emailString: string): User[] => {
     if (!emailString.trim()) return [];
-    
+
     return emailString.split(',')
       .map(email => email.trim())
       .filter(email => email.length > 0 && validateEmail(email))
@@ -123,39 +129,172 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
       }));
   };
 
-  // Parse team emails into user objects for payload
-  const parseTeamEmails = (emails: TeamEmails): User[] => {
+
+
+  const parseTeamEmails = (emails: TeamEmails): string[] => {
     const allEmails: string[] = [];
-    
+
     // Add SCM emails if provided
     if (emails.scm.trim()) {
-      emails.scm.split(',')
+      const scmEmails = emails.scm.split(',')
         .map(email => email.trim())
-        .filter(email => email.length > 0 && validateEmail(email))
-        .forEach(email => allEmails.push(email));
+        .filter(email => {
+          const isValid = email.length > 0 && validateEmail(email);
+          if (!isValid && email.length > 0) {
+            console.warn(`Invalid SCM email: ${email}`);
+          }
+          return isValid;
+        });
+      allEmails.push(...scmEmails);
     }
-    
+
     // Add PPC emails if provided
     if (emails.ppc.trim()) {
-      emails.ppc.split(',')
+      const ppcEmails = emails.ppc.split(',')
         .map(email => email.trim())
-        .filter(email => email.length > 0 && validateEmail(email))
-        .forEach(email => allEmails.push(email));
+        .filter(email => {
+          const isValid = email.length > 0 && validateEmail(email);
+          if (!isValid && email.length > 0) {
+            console.warn(`Invalid PPC email: ${email}`);
+          }
+          return isValid;
+        });
+      allEmails.push(...ppcEmails);
     }
-    
-    return allEmails.map((email, index) => ({
-      id: `team-email-${Date.now()}-${index}`,
+
+
+    return allEmails;
+  };
+
+
+
+  const saveActionAssignmentToState = () => {
+    if (!selectedActionForAssignment) return;
+
+    let levelsToSave: ActionLevel[];
+
+    if (isOrderCreationAction) {
+      // Parse SCM and PPC emails separately
+      const scmEmails = teamEmails.scm.split(',')
+        .map(email => email.trim())
+        .filter(email => email.length > 0 && validateEmail(email));
+
+      const ppcEmails = teamEmails.ppc.split(',')
+        .map(email => email.trim())
+        .filter(email => email.length > 0 && validateEmail(email));
+
+      // Don't require both teams to have emails - allow one team to be empty
+      if (scmEmails.length === 0 && ppcEmails.length === 0) {
+        toast.error("Please enter at least one valid email address for SCM or PPC team");
+        return;
+      }
+
+      // Create user objects with correct team roles
+      const scmUsers = scmEmails.map(email => ({
+        id: `email-${email}-${Date.now()}`,
+        email: email,
+        name: email.split('@')[0],
+        role: 'scm_team'
+      }));
+
+      const ppcUsers = ppcEmails.map(email => ({
+        id: `email-${email}-${Date.now()}`,
+        email: email,
+        name: email.split('@')[0],
+        role: 'ppc_team'
+      }));
+
+      // Combine all users - preserve both teams even if one is empty
+      const allUsers = [...scmUsers, ...ppcUsers];
+
+      // For frontend display, we'll still use levels but with proper team identification
+      levelsToSave = [{
+        id: `order-creation-level-${Date.now()}`,
+        name: "Order Creation Teams",
+        users: allUsers
+      }];
+
+
+    } else {
+      // For other actions, use the existing logic
+      const invalidLevels = assignmentLevels.filter(level => level.users.length === 0);
+      if (invalidLevels.length > 0) {
+        toast.error("Each level must have at least one user");
+        return;
+      }
+      levelsToSave = assignmentLevels;
+    }
+
+
+
+
+    // Save to pending assignments state
+    const newPendingAssignment: PendingAssignment = {
+      action: selectedActionForAssignment,
+      levels: levelsToSave,
+    };
+
+    setPendingAssignments(prev => {
+      const filtered = prev.filter(pa => pa.action.id !== selectedActionForAssignment.id);
+      return [...filtered, newPendingAssignment];
+    });
+
+    toast.success(`Assignment saved for ${selectedActionForAssignment.label || selectedActionForAssignment.name}`);
+
+    // Reset for next action assignment
+    setShowActionsDropdown(false);
+    setSelectedActionForAssignment(null);
+    setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
+    setTeamEmails({ scm: "", ppc: "" });
+    setLevelSearchQueries({});
+
+  };
+  // Update the preview display to handle both User objects and email strings
+  const teamEmailsPreview = useMemo(() => {
+    const emails = parseTeamEmails(teamEmails);
+    return emails.map((email, index) => ({
+      id: `preview-${index}`,
       email: email,
       name: email.split('@')[0],
       role: email.includes('scm') ? 'scm_team' : email.includes('ppc') ? 'ppc_team' : 'team_member'
     }));
-  };
+  }, [teamEmails]);
 
-  // Simple email validation
-  const validateEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
+  // Update the display logic in your JSX to handle both User objects and strings
+  {
+    teamEmailsPreview.length > 0 && (
+      <div className="mt-4 p-3 bg-gray-50 rounded border">
+        <p className="text-xs font-medium text-gray-700 mb-2">Emails to be added:</p>
+        <div className="space-y-2">
+          {teamEmails.scm.trim() && (
+            <div>
+              <p className="text-xs font-medium text-gray-600">SCM Team:</p>
+              <div className="flex flex-wrap gap-1 mt-1">
+                {parseEmails(teamEmails.scm).map((user, index) => (
+                  <span key={user.id} className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                    {user.email}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {teamEmails.ppc.trim() && (
+            <div>
+              <p className="text-xs font-medium text-gray-600">PPC Team:</p>
+              <div className="flex flex-wrap gap-1 mt-1">
+                {parseEmails(teamEmails.ppc).map((user, index) => (
+                  <span key={user.id} className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded">
+                    {user.email}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
 
   // Handle team email input change
   const handleTeamEmailChange = (team: keyof TeamEmails, value: string) => {
@@ -180,7 +319,7 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
   };
 
   const handleEditAssignment = (action: ActionItem) => {
-    console.log("🟦 handleEditAssignment triggered for:", action);
+
 
     setSelectedActionForAssignment(action);
     setShowActionPopup(true);
@@ -189,9 +328,9 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     // Check if this action has pending assignments first
     const existingPendingAssignment = pendingAssignments.find(pa => pa.action.id === action.id);
     if (existingPendingAssignment) {
-      console.log("🟩 Found pending assignment:", existingPendingAssignment);
+
       setAssignmentLevels(existingPendingAssignment.levels);
-      // For Order Creation, extract team emails from levels
+      // For Order Creation, populate team emails from levels
       if (action.id === "Order Creation" && existingPendingAssignment.levels[0]?.users) {
         const users = existingPendingAssignment.levels[0].users;
         const scmEmails = users.filter(user => user.role === 'scm_team').map(user => user.email).join(', ');
@@ -201,12 +340,56 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
       return;
     }
 
-    // Check if it has existing assignments from store
+    // Check if the action has teamEmails data (converted from backend storage)
+    if (action.teamEmails && action.teamEmails.length > 0) {
+
+
+      // For Order Creation, populate team emails directly from teamEmails
+      if (action.id === "Order Creation") {
+        const scmTeam = action.teamEmails.find(team => team.teamName === "SCM Team");
+        const ppcTeam = action.teamEmails.find(team => team.teamName === "PPC Team");
+
+        setTeamEmails({
+          scm: scmTeam ? scmTeam.emails.join(', ') : "",
+          ppc: ppcTeam ? ppcTeam.emails.join(', ') : ""
+        });
+
+      }
+
+      // Convert teamEmails back to levels format for UI (for consistency)
+      const levelsFromTeamEmails = action.teamEmails.map(team => {
+        const users = team.emails.map(email => {
+          const existingUser = users.find(u => u.email === email);
+          if (existingUser) {
+            return existingUser;
+          } else {
+            return {
+              id: `email-${email}`,
+              email: email,
+              name: email.split('@')[0],
+              role: team.teamName === "SCM Team" ? 'scm_team' : 'ppc_team'
+            };
+          }
+        });
+
+        return {
+          id: `level-${team.id || Date.now()}`,
+          name: team.teamName,
+          users: users
+        };
+      });
+
+
+      setAssignmentLevels(levelsFromTeamEmails);
+      return;
+    }
+
+    // Check if it has existing assignments from store (fallback for old data)
     const existingAssignment = getAssignedAction(action.id);
-    console.log("🟨 Existing backend assignment for action:", existingAssignment);
+
 
     if (existingAssignment) {
-      // ✅ Map backend user IDs to full user objects
+      // Map backend user IDs to full user objects
       const resolvedLevels = existingAssignment.levels.map(level => ({
         ...level,
         users: level.users.map(userOrId =>
@@ -216,9 +399,9 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
         ),
       }));
 
-      console.log("🟩 Resolved levels (mapped with user details):", resolvedLevels);
+
       setAssignmentLevels(resolvedLevels);
-      
+
       // For Order Creation, extract team emails from levels
       if (action.id === "Order Creation" && resolvedLevels[0]?.users) {
         const users = resolvedLevels[0].users;
@@ -227,9 +410,9 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
         setTeamEmails({ scm: scmEmails, ppc: ppcEmails });
       }
     } else {
-      console.log("🟥 No existing assignment found, initializing empty level");
+
       setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
-      setTeamEmails({ scm: "", ppc: "" }); // Reset team emails for new Order Creation assignment
+      setTeamEmails({ scm: "", ppc: "" }); // Reset team emails
     }
   };
 
@@ -268,10 +451,9 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
       setTeamEmails({ scm: "", ppc: "" }); // Reset team emails for new assignment
     }
   };
-
   const handleAddLevel = () => {
     if (isOrderCreationAction) return; // Don't allow adding levels for Order Creation
-    
+
     const newLevel: ActionLevel = {
       id: `level-${Date.now()}`,
       name: `Level ${assignmentLevels.length + 1}`,
@@ -318,51 +500,6 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     );
   };
 
-  const saveActionAssignmentToState = () => {
-    if (!selectedActionForAssignment) return;
-
-    let levelsToSave: ActionLevel[];
-
-    if (isOrderCreationAction) {
-      // For Order Creation, create a single level with parsed team emails
-      const teamUsers = parseTeamEmails(teamEmails);
-      if (teamUsers.length === 0) {
-        toast.error("Please enter at least one valid email address for SCM or PPC team");
-        return;
-      }
-      levelsToSave = [{
-        id: `order-creation-level-${Date.now()}`,
-        name: "Order Creation Teams",
-        users: teamUsers
-      }];
-    } else {
-      // For other actions, use the existing level validation
-      const invalidLevels = assignmentLevels.filter(level => level.users.length === 0);
-      if (invalidLevels.length > 0) {
-        toast.error("Each level must have at least one user");
-        return;
-      }
-      levelsToSave = assignmentLevels;
-    }
-
-    // Save to pending assignments state
-    const newPendingAssignment: PendingAssignment = {
-      action: selectedActionForAssignment,
-      levels: levelsToSave,
-    };
-
-    setPendingAssignments(prev => {
-      const filtered = prev.filter(pa => pa.action.id !== selectedActionForAssignment.id);
-      return [...filtered, newPendingAssignment];
-    });
-
-    // Reset for next action assignment but keep popup open and show dropdown
-    setSelectedActionForAssignment(null);
-    setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
-    setTeamEmails({ scm: "", ppc: "" }); // Reset team emails
-    setLevelSearchQueries({});
-    setShowActionsDropdown(true);
-  };
 
   const closeActionPopup = () => {
     setShowActionPopup(false);
@@ -378,20 +515,88 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
     setTeamEmails({ scm: "", ppc: "" }); // Reset team emails
     setLevelSearchQueries({});
-    setShowActionsDropdown(true);
+    setShowActionsDropdown(false);
   };
 
   const saveAllAssignments = async () => {
     if (pendingAssignments.length === 0) return;
 
     try {
-      await saveAssignments(pendingAssignments);
+      // Transform actions according to backend expectations
+      const transformedAssignments = pendingAssignments.map(assignment => {
+        if (assignment.action.id === "Order Creation") {
+          // For Order Creation, use teams structure
+          const allUsers = assignment.levels.flatMap(level => level.users);
+
+          const scmEmails = allUsers
+            .filter(user => typeof user !== 'string' && user.role === 'scm_team')
+            .map(user => typeof user === 'string' ? user : user.email);
+
+          const ppcEmails = allUsers
+            .filter(user => typeof user !== 'string' && user.role === 'ppc_team')
+            .map(user => typeof user === 'string' ? user : user.email);
+
+
+          const teams = [
+            {
+              name: "SCM Team",
+              users: scmEmails.map(email => ({ email: email }))
+            },
+            {
+              name: "PPC Team",
+              users: ppcEmails.map(email => ({ email: email }))
+            }
+          ];
+
+          return {
+            action: assignment.action.id,
+            teams: teams
+          };
+        } else {
+          // For REGULAR actions, use levels structure
+
+
+          const levels = assignment.levels.map((level, index) => {
+            // Extract user IDs for levels (backend expects user IDs for levels)
+            const userIds = level.users.map(user => {
+              if (typeof user === 'string') {
+                // If it's already a string (user ID), use it directly
+                return user;
+              } else {
+                // If it's a User object, use the ID
+                return user.id;
+              }
+            });
+
+
+
+            return {
+              name: level.name,
+              users: userIds  // Backend expects user IDs for levels
+            };
+          });
+
+
+
+          return {
+            action: assignment.action.id,
+            levels: levels  // Use levels for regular actions
+          };
+        }
+      });
+      // Call the store action with transformed data
+      await saveAssignments(transformedAssignments);
+
+      // Reset UI
       setPendingAssignments([]);
       await loadActions();
       await loadAssignedActions();
       closeActionPopup();
+
+      toast.success("Assignments saved successfully!");
     } catch (error) {
       console.error("Failed to save action assignments:", error);
+      toast.error("Failed to save assignments. Check console for details.");
     }
   };
 
@@ -467,17 +672,31 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     }
   };
 
+  // Add this function to handle removing individual emails from the preview
+  const handleRemoveEmailFromPreview = (emailToRemove: string, team: keyof TeamEmails) => {
+    setTeamEmails(prev => {
+      const currentEmails = prev[team].split(',')
+        .map(email => email.trim())
+        .filter(email => email.length > 0);
+
+      const updatedEmails = currentEmails.filter(email => email !== emailToRemove);
+
+      return {
+        ...prev,
+        [team]: updatedEmails.join(', ')
+      };
+    });
+  };
+
   // Get preview of parsed actions
   const parsedActionsPreview = useMemo(() => parseBulkActions(bulkActionsInput), [bulkActionsInput]);
 
-  // Show preview of team emails
-  const teamEmailsPreview = useMemo(() => parseTeamEmails(teamEmails), [teamEmails]);
 
-  // Show ALL actions, not just assigned ones
+  // Show ALL actions, including those with levels OR teamEmails
   const actionsToShow = actions.filter(action =>
-    action.levels && action.levels.some(level => level.users && level.users.length > 0)
+    (action.levels && action.levels.some(level => level.users && level.users.length > 0)) ||
+    (action.teamEmails && action.teamEmails.length > 0)
   );
-
   if (loading && actions.length === 0) {
     return (
       <div className="p-6 bg-white rounded-2xl shadow flex items-center justify-center min-h-64">
@@ -567,12 +786,12 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
             <div className="font-semibold text-gray-700">Levels & Users</div>
             <div></div>
           </div>
-
           {actionsToShow.map((action) => {
             const assignedAction = getAssignedAction(action.id);
             const isEditing = editingId === action.id;
             const hasAssignment = !!assignedAction;
             const isPending = pendingAssignments.some(pa => pa.action.id === action.id);
+            const isOrderCreation = action.id === "Order Creation";
 
             return (
               <div key={action.id} className="p-1 border border-gray-200 hover:border-blue-300 transition-colors">
@@ -590,31 +809,63 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                     </div>
 
                     <div>
-                      {assignedAction && assignedAction.levels && assignedAction.levels.length > 0 ? (
+                      {/* Show levels for regular actions */}
+                      {!isOrderCreation && action.levels && action.levels.length > 0 ? (
                         <div className="flex flex-col gap-3">
-                          {assignedAction.levels.map((level) => (
-                            <div key={level.id} className="flex flex-row items-start gap-4 p-2">
-                              <div className="min-w-[120px] text-gray-700">{level.name}</div>
-                              <div className="flex flex-row flex-wrap gap-2 items-center">
-                                {level.users.length > 0 ? (
-                                  level.users.map((user) => (
-                                    <span key={user.id} className="text-xs text-gray-800 bg-blue-50 px-2 py-0.5 rounded-full">
-                                      {user.email}
-                                      {user.role && user.role !== 'email' && (
-                                        <span className="ml-1 text-gray-500">({user.role})</span>
-                                      )}
-                                    </span>
-                                  ))
-                                ) : (
-                                  <span className="text-gray-400 text-xs italic">No users</span>
-                                )}
+                          {/* Sort levels by name to ensure Level 1 comes first */}
+                          {action.levels
+                            .slice() // Create a copy to avoid mutating the original array
+                            .sort((a, b) => {
+                              // Extract numbers from level names for proper numerical sorting
+                              const getLevelNumber = (name) => {
+                                const match = name.match(/Level\s+(\d+)/);
+                                return match ? parseInt(match[1]) : 0;
+                              };
+                              return getLevelNumber(a.name) - getLevelNumber(b.name);
+                            })
+                            .map((level) => (
+                              <div key={level.id} className="flex flex-row items-start gap-4 p-2">
+                                <div className="min-w-[120px] text-gray-700">{level.name}</div>
+                                <div className="flex flex-row flex-wrap gap-2 items-center">
+                                  {level.users.length > 0 ? (
+                                    level.users.map((user) => (
+                                      <span key={user.id} className="text-xs text-gray-800 bg-blue-50 px-2 py-0.5 rounded-full">
+                                        {user.email}
+                                        {user.role && user.role !== 'email' && (
+                                          <span className="ml-1 text-gray-500">({user.role})</span>
+                                        )}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="text-gray-400 text-xs italic">No users</span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            ))}
                         </div>
-                      ) : (
-                        <p className="text-gray-500 text-sm italic">No levels assigned</p>
-                      )}
+                      ) : /* Show team emails for Order Creation */
+                        isOrderCreation && action.teamEmails && action.teamEmails.length > 0 ? (
+                          <div className="flex flex-col gap-3">
+                            {action.teamEmails.map((team) => (
+                              <div key={team.id} className="flex flex-row items-start gap-4 p-2">
+                                <div className="min-w-[120px] text-gray-700">{team.teamName}</div>
+                                <div className="flex flex-row flex-wrap gap-2 items-center">
+                                  {team.emails.length > 0 ? (
+                                    team.emails.map((email, index) => (
+                                      <span key={`${team.id}-${index}`} className="text-xs text-gray-800 bg-blue-50 px-2 py-0.5 rounded-full">
+                                        {email}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="text-gray-400 text-xs italic">No emails</span>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-gray-500 text-sm italic">No assignments</p>
+                        )}
                     </div>
 
                     <div className="flex justify-end gap-2">
@@ -789,7 +1040,7 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                         <div className="space-y-4">
                           <div className="border border-gray-200 rounded-lg p-4">
                             <h5 className="font-medium text-gray-800 mb-3">Team Email Configuration</h5>
-                            
+
                             {/* SCM Team Input */}
                             <div className="mb-4">
                               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -798,7 +1049,7 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                               <textarea
                                 value={teamEmails.scm}
                                 onChange={(e) => handleTeamEmailChange('scm', e.target.value)}
-                                placeholder="e.g., scm-team@company.com, scm-manager@company.com"
+                                placeholder="scmteam@company.com"
                                 className="w-full h-20 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors resize-none"
                                 disabled={loading}
                               />
@@ -834,9 +1085,17 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                                       <p className="text-xs font-medium text-gray-600">SCM Team:</p>
                                       <div className="flex flex-wrap gap-1 mt-1">
                                         {parseEmails(teamEmails.scm).map((user, index) => (
-                                          <span key={user.id} className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
-                                            {user.email}
-                                          </span>
+                                          <div key={user.id} className="flex items-center gap-1 bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">
+                                            <span>{user.email}</span>
+                                            <button
+                                              onClick={() => handleRemoveEmailFromPreview(user.email, 'scm')}
+                                              className="hover:text-blue-600 transition-colors ml-1"
+                                              disabled={loading}
+                                              type="button"
+                                            >
+                                              <X className="w-3 h-3" />
+                                            </button>
+                                          </div>
                                         ))}
                                       </div>
                                     </div>
@@ -846,9 +1105,17 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                                       <p className="text-xs font-medium text-gray-600">PPC Team:</p>
                                       <div className="flex flex-wrap gap-1 mt-1">
                                         {parseEmails(teamEmails.ppc).map((user, index) => (
-                                          <span key={user.id} className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded">
-                                            {user.email}
-                                          </span>
+                                          <div key={user.id} className="flex items-center gap-1 bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">
+                                            <span>{user.email}</span>
+                                            <button
+                                              onClick={() => handleRemoveEmailFromPreview(user.email, 'ppc')}
+                                              className="hover:text-blue-600 transition-colors ml-1"
+                                              disabled={loading}
+                                              type="button"
+                                            >
+                                              <X className="w-3 h-3" />
+                                            </button>
+                                          </div>
                                         ))}
                                       </div>
                                     </div>
@@ -938,10 +1205,10 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                               </div>
                             </div>
                           ))}
-                          
+
                           {/* Add Level Button - Only show for non-Order Creation actions */}
                           {!isOrderCreationAction && (
-                            <div className="flex justify-center">
+                            <div className="flex justify-center gap-2">
                               <button
                                 onClick={handleAddLevel}
                                 className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors border border-dashed border-gray-300 rounded-lg hover:border-blue-300 px-4 py-2"
@@ -950,22 +1217,18 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                                 <Plus className="w-4 h-4" />
                                 Add Level
                               </button>
+
+                              <button
+                                onClick={saveActionAssignmentToState}
+                                disabled={loading || (isOrderCreationAction ? parseTeamEmails(teamEmails).length === 0 : assignmentLevels.some(level => level.users.length === 0))}
+                                className="bg-[#0080F7] text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                              >
+                                <FaCheckCircle />
+                              </button>
                             </div>
                           )}
                         </div>
                       )}
-
-                      <div className="flex items-center justify-center gap-4 mt-4">
-                        {/* Save to State Button */}
-                        <button
-                          onClick={saveActionAssignmentToState}
-                          disabled={loading || (isOrderCreationAction ? teamEmailsPreview.length === 0 : assignmentLevels.some(level => level.users.length === 0))}
-                          className="bg-[#0080F7] text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-                        >
-                          <FaCheckCircle />
-                          {isOrderCreationAction ? "Save Team Emails" : "Save Assignment"}
-                        </button>
-                      </div>
                     </div>
                   )}
                 </div>
