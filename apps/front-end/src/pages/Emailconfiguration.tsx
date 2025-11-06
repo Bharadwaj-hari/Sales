@@ -6,6 +6,7 @@ import { useActionStore } from "../store/action.store";
 import { ActionItem, ActionFormData } from "../Service/action.service";
 import { toast } from "react-toastify";
 import { FaCheckCircle } from "react-icons/fa";
+import { FaTimes } from "react-icons/fa";     
 
 interface ActionManagementProps { }
 
@@ -104,12 +105,12 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     return users.filter(user => user.email.toLowerCase().includes(searchQuery.toLowerCase()));
   };
 
-  // Auto show dropdown when popup opens and no action is selected
-  useEffect(() => {
-    if (showActionPopup && !selectedActionForAssignment) {
-      setShowActionsDropdown(true);
-    }
-  }, [showActionPopup, selectedActionForAssignment]);
+  // Auto show dropdown when popup opens and no action is selected, but only if not explicitly closed
+useEffect(() => {
+  if (showActionPopup && !selectedActionForAssignment && showActionsDropdown) {
+    setShowActionsDropdown(true);
+  }
+}, [showActionPopup, selectedActionForAssignment, showActionsDropdown]);
 
   // Check if selected action is "Order Creation"
   const isOrderCreationAction = selectedActionForAssignment?.id === "Order Creation";
@@ -183,11 +184,6 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
         .map(email => email.trim())
         .filter(email => email.length > 0 && validateEmail(email));
 
-      // Don't require both teams to have emails - allow one team to be empty
-      if (scmEmails.length === 0 && ppcEmails.length === 0) {
-        toast.error("Please enter at least one valid email address for SCM or PPC team");
-        return;
-      }
 
       // Create user objects with correct team roles
       const scmUsers = scmEmails.map(email => ({
@@ -217,11 +213,11 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
 
     } else {
       // For other actions, use the existing logic
-      const invalidLevels = assignmentLevels.filter(level => level.users.length === 0);
+     /* const invalidLevels = assignmentLevels.filter(level => level.users.length === 0);
       if (invalidLevels.length > 0) {
         toast.error("Each level must have at least one user");
         return;
-      }
+      }*/
       levelsToSave = assignmentLevels;
     }
 
@@ -242,11 +238,12 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
     toast.success(`Assignment saved for ${selectedActionForAssignment.label || selectedActionForAssignment.name}`);
 
     // Reset for next action assignment
-    setShowActionsDropdown(false);
+  
     setSelectedActionForAssignment(null);
     setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
     setTeamEmails({ scm: "", ppc: "" });
     setLevelSearchQueries({});
+    setShowActionsDropdown(false);
 
   };
   // Update the preview display to handle both User objects and email strings
@@ -313,7 +310,7 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
   const handleAddActions = () => {
     setShowActionPopup(true);
     setSelectedActionForAssignment(null);
-    setShowActionsDropdown(true);
+    setShowActionsDropdown(false);
     setAssignmentLevels([{ id: `level-${Date.now()}`, name: "Level 1", users: [] }]);
     setTeamEmails({ scm: "", ppc: "" }); // Reset team emails
   };
@@ -1035,200 +1032,223 @@ const ActionManagement: React.FC<ActionManagementProps> = () => {
                         <p className="text-sm text-gray-600">{selectedActionForAssignment.description}</p>
                       </div>
 
-                      {isOrderCreationAction ? (
-                        // TEAM EMAIL INPUTS FOR ORDER CREATION
-                        <div className="space-y-4">
-                          <div className="border border-gray-200 rounded-lg p-4">
-                            <h5 className="font-medium text-gray-800 mb-3">Team Email Configuration</h5>
+                 {isOrderCreationAction ? (
+  // TEAM EMAIL INPUTS FOR ORDER CREATION
+  <div className="space-y-4">
+    <div className="border border-gray-200 rounded-lg p-4">
+      <h5 className="font-medium text-gray-800 mb-3">Team Email Configuration</h5>
 
-                            {/* SCM Team Input */}
-                            <div className="mb-4">
-                              <label className="block text-sm font-medium text-gray-700 mb-2">
-                                SCM Team Emails
-                              </label>
-                              <textarea
-                                value={teamEmails.scm}
-                                onChange={(e) => handleTeamEmailChange('scm', e.target.value)}
-                                placeholder="scmteam@company.com"
-                                className="w-full h-20 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors resize-none"
-                                disabled={loading}
-                              />
-                              <p className="text-xs text-gray-500 mt-1">
-                                Enter SCM team email addresses separated by commas
-                              </p>
-                            </div>
+      {/* SCM Team Input */}
+      <div className="mb-4">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          SCM Team Emails
+        </label>
+        <textarea
+          value={teamEmails.scm}
+          onChange={(e) => handleTeamEmailChange('scm', e.target.value)}
+          placeholder="scmteam@company.com"
+          className="w-full h-20 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors resize-none"
+          disabled={loading}
+        />
+        <p className="text-xs text-gray-500 mt-1">
+          Enter SCM team email addresses separated by commas
+        </p>
+      </div>
 
-                            {/* PPC Team Input */}
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-2">
-                                PPC Team Emails
-                              </label>
-                              <textarea
-                                value={teamEmails.ppc}
-                                onChange={(e) => handleTeamEmailChange('ppc', e.target.value)}
-                                placeholder="e.g., ppc-team@company.com, ppc-manager@company.com"
-                                className="w-full h-20 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors resize-none"
-                                disabled={loading}
-                              />
-                              <p className="text-xs text-gray-500 mt-1">
-                                Enter PPC team email addresses separated by commas
-                              </p>
-                            </div>
+      {/* PPC Team Input */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          PPC Team Emails
+        </label>
+        <textarea
+          value={teamEmails.ppc}
+          onChange={(e) => handleTeamEmailChange('ppc', e.target.value)}
+          placeholder="e.g., ppc-team@company.com, ppc-manager@company.com"
+          className="w-full h-20 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors resize-none"
+          disabled={loading}
+        />
+        <p className="text-xs text-gray-500 mt-1">
+          Enter PPC team email addresses separated by commas
+        </p>
+      </div>
 
-                            {/* Show parsed email preview */}
-                            {teamEmailsPreview.length > 0 && (
-                              <div className="mt-4 p-3 bg-gray-50 rounded border">
-                                <p className="text-xs font-medium text-gray-700 mb-2">Emails to be added:</p>
-                                <div className="space-y-2">
-                                  {teamEmails.scm.trim() && (
-                                    <div>
-                                      <p className="text-xs font-medium text-gray-600">SCM Team:</p>
-                                      <div className="flex flex-wrap gap-1 mt-1">
-                                        {parseEmails(teamEmails.scm).map((user, index) => (
-                                          <div key={user.id} className="flex items-center gap-1 bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">
-                                            <span>{user.email}</span>
-                                            <button
-                                              onClick={() => handleRemoveEmailFromPreview(user.email, 'scm')}
-                                              className="hover:text-blue-600 transition-colors ml-1"
-                                              disabled={loading}
-                                              type="button"
-                                            >
-                                              <X className="w-3 h-3" />
-                                            </button>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  )}
-                                  {teamEmails.ppc.trim() && (
-                                    <div>
-                                      <p className="text-xs font-medium text-gray-600">PPC Team:</p>
-                                      <div className="flex flex-wrap gap-1 mt-1">
-                                        {parseEmails(teamEmails.ppc).map((user, index) => (
-                                          <div key={user.id} className="flex items-center gap-1 bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">
-                                            <span>{user.email}</span>
-                                            <button
-                                              onClick={() => handleRemoveEmailFromPreview(user.email, 'ppc')}
-                                              className="hover:text-blue-600 transition-colors ml-1"
-                                              disabled={loading}
-                                              type="button"
-                                            >
-                                              <X className="w-3 h-3" />
-                                            </button>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        // EXISTING LEVEL-BASED UI FOR OTHER ACTIONS
-                        <div className="space-y-4">
-                          {assignmentLevels.map((level, index) => (
-                            <div key={level.id} className="border border-gray-200 rounded-lg p-4">
-                              <div className="flex items-center justify-between mb-4">
-                                <h5 className="font-medium text-gray-800">{level.name}</h5>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm text-gray-500">
-                                    {level.users.length} user{level.users.length !== 1 ? 's' : ''}
-                                  </span>
-                                  {assignmentLevels.length > 1 && (
-                                    <button
-                                      onClick={() => handleRemoveLevel(level.id)}
-                                      className="p-1 text-red-600 hover:bg-red-50 rounded transition-colors"
-                                      disabled={loading}
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
+      {/* Show parsed email preview */}
+      {teamEmailsPreview.length > 0 && (
+        <div className="mt-4 p-3 bg-gray-50 rounded border">
+          <p className="text-xs font-medium text-gray-700 mb-2">Emails to be added:</p>
+          <div className="space-y-2">
+            {teamEmails.scm.trim() && (
+              <div>
+                <p className="text-xs font-medium text-gray-600">SCM Team:</p>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {parseEmails(teamEmails.scm).map((user, index) => (
+                    <div key={user.id} className="flex items-center gap-1 bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">
+                      <span>{user.email}</span>
+                      <button
+                        onClick={() => handleRemoveEmailFromPreview(user.email, 'scm')}
+                        className="hover:text-blue-600 transition-colors ml-1"
+                        disabled={loading}
+                        type="button"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {teamEmails.ppc.trim() && (
+              <div>
+                <p className="text-xs font-medium text-gray-600">PPC Team:</p>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {parseEmails(teamEmails.ppc).map((user, index) => (
+                    <div key={user.id} className="flex items-center gap-1 bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">
+                      <span>{user.email}</span>
+                      <button
+                        onClick={() => handleRemoveEmailFromPreview(user.email, 'ppc')}
+                        className="hover:text-blue-600 transition-colors ml-1"
+                        disabled={loading}
+                        type="button"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
 
-                              {level.users.length > 0 && (
-                                <div className="mb-4">
-                                  <div className="flex flex-wrap gap-2">
-                                    {level.users.map(user => (
-                                      <div key={user.id} className="flex items-center gap-2 bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm">
-                                        <span>{user.email}</span>
-                                        <button
-                                          onClick={() => handleRemoveUser(user.id, level.id)}
-                                          className="hover:text-blue-600 transition-colors"
-                                          disabled={loading}
-                                        >
-                                          <X className="w-3 h-3" />
-                                        </button>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
+ {/* ADD THIS SAVE BUTTON FOR ORDER CREATION ACTIONS */}
+<div className="flex justify-center gap-3">
+  <button
+    onClick={goBackToActionSelection}
+    disabled={loading}
+    className="flex items-center justify-center w-10 h-10 border-2 border-gray-300 text-gray-500 rounded-full hover:border-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+    title="Cancel"
+  >
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  </button>
+  
+  <button
+    onClick={saveActionAssignmentToState}
+    className="flex items-center justify-center w-10 h-10 bg-[#0080F7] text-white rounded-full hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-all duration-200 shadow-sm hover:shadow-md"
+    title="Save Assignment"
+  >
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+    </svg>
+  </button>
+</div>
+  </div>
+) : (
+  // EXISTING LEVEL-BASED UI FOR OTHER ACTIONS
+  <div className="space-y-4">
+    {assignmentLevels.map((level, index) => (
+      <div key={level.id} className="border border-gray-200 rounded-lg p-4">
+        <div className="flex items-center justify-between mb-4">
+          <h5 className="font-medium text-gray-800">{level.name}</h5>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-500">
+              {level.users.length} user{level.users.length !== 1 ? 's' : ''}
+            </span>
+            {assignmentLevels.length > 1 && (
+              <button
+                onClick={() => handleRemoveLevel(level.id)}
+                className="p-1 text-red-600 hover:bg-red-50 rounded transition-colors"
+                disabled={loading}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
 
-                              <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Add Users</label>
-                                <div className="relative mb-2">
-                                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                  <input
-                                    type="text"
-                                    value={levelSearchQueries[level.id] || ""}
-                                    onChange={e => handleLevelSearchChange(level.id, e.target.value)}
-                                    placeholder="Search by email..."
-                                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
-                                    disabled={loading}
-                                  />
-                                </div>
+        {level.users.length > 0 && (
+          <div className="mb-4">
+            <div className="flex flex-wrap gap-2">
+              {level.users.map(user => (
+                <div key={user.id} className="flex items-center gap-2 bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm">
+                  <span>{user.email}</span>
+                  <button
+                    onClick={() => handleRemoveUser(user.id, level.id)}
+                    className="hover:text-blue-600 transition-colors"
+                    disabled={loading}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-                                {levelSearchQueries[level.id] && getFilteredUsersForLevel(level.id).length > 0 && (
-                                  <div className="border border-gray-200 rounded-lg bg-white shadow-lg max-h-40 overflow-y-auto">
-                                    {getFilteredUsersForLevel(level.id).map(user => (
-                                      <button
-                                        key={user.id}
-                                        onClick={() => handleUserSelect(user, level.id)}
-                                        className="w-full px-4 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors disabled:opacity-50"
-                                        disabled={loading || level.users.some(u => u.id === user.id)}
-                                      >
-                                        <div className="font-medium text-gray-800">{user.email}</div>
-                                        <div className="text-sm text-gray-500 capitalize">{user.role}</div>
-                                      </button>
-                                    ))}
-                                  </div>
-                                )}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Add Users</label>
+          <div className="relative mb-2">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              value={levelSearchQueries[level.id] || ""}
+              onChange={e => handleLevelSearchChange(level.id, e.target.value)}
+              placeholder="Search by email..."
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors"
+              disabled={loading}
+            />
+          </div>
 
-                                {levelSearchQueries[level.id] && getFilteredUsersForLevel(level.id).length === 0 && (
-                                  <div className="px-3 py-2 text-sm text-gray-500 text-center border border-gray-200 rounded-lg">
-                                    No users found
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+          {levelSearchQueries[level.id] && getFilteredUsersForLevel(level.id).length > 0 && (
+            <div className="border border-gray-200 rounded-lg bg-white shadow-lg max-h-40 overflow-y-auto">
+              {getFilteredUsersForLevel(level.id).map(user => (
+                <button
+                  key={user.id}
+                  onClick={() => handleUserSelect(user, level.id)}
+                  className="w-full px-4 py-3 text-left hover:bg-gray-50 border-b border-gray-100 last:border-b-0 transition-colors disabled:opacity-50"
+                  disabled={loading || level.users.some(u => u.id === user.id)}
+                >
+                  <div className="font-medium text-gray-800">{user.email}</div>
+                  <div className="text-sm text-gray-500 capitalize">{user.role}</div>
+                </button>
+              ))}
+            </div>
+          )}
 
-                          {/* Add Level Button - Only show for non-Order Creation actions */}
-                          {!isOrderCreationAction && (
-                            <div className="flex justify-center gap-2">
-                              <button
-                                onClick={handleAddLevel}
-                                className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors border border-dashed border-gray-300 rounded-lg hover:border-blue-300 px-4 py-2"
-                                disabled={loading}
-                              >
-                                <Plus className="w-4 h-4" />
-                                Add Level
-                              </button>
+          {levelSearchQueries[level.id] && getFilteredUsersForLevel(level.id).length === 0 && (
+            <div className="px-3 py-2 text-sm text-gray-500 text-center border border-gray-200 rounded-lg">
+              No users found
+            </div>
+          )}
+        </div>
+      </div>
+    ))}
 
-                              <button
-                                onClick={saveActionAssignmentToState}
-                                disabled={loading || (isOrderCreationAction ? parseTeamEmails(teamEmails).length === 0 : assignmentLevels.some(level => level.users.length === 0))}
-                                className="bg-[#0080F7] text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-                              >
-                                <FaCheckCircle />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
+    {/* Add Level Button - Only show for non-Order Creation actions */}
+    {!isOrderCreationAction && (
+      <div className="flex justify-center gap-2">
+        <button
+          onClick={handleAddLevel}
+          className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors border border-dashed border-gray-300 rounded-lg hover:border-blue-300 px-4 py-2"
+          disabled={loading}
+        >
+          <Plus className="w-4 h-4" />
+          Add Level
+        </button>
+
+        <button
+          onClick={saveActionAssignmentToState}
+          className="bg-[#0080F7] text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+        >
+          <FaCheckCircle />
+        </button>
+      </div>
+    )}
+  </div>
+)}
                     </div>
                   )}
                 </div>
