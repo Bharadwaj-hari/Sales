@@ -13,6 +13,12 @@ export interface ActionItem {
   id: string;
   name: string;
   levels?: LevelWithUsers[];
+  teamEmails?: {
+    id: string;
+    teamName: string;
+    emails: string[];
+  }[];
+  
 }
 
 export const ACTIONS: ActionItem[] = [

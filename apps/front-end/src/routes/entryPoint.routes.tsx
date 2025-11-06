@@ -11,7 +11,6 @@ const AppRoutes = () => {
   const accessInfo = userInfo?.accessInfo || [];
 
   const accessAbleRoutes = privateRoutes.filter(route => (accessInfo as any)?.frontEndRoutes?.includes(route.path));
-  console.log(accessAbleRoutes)
   // .filter(route => paths.includes(route.path));
 
   return (
