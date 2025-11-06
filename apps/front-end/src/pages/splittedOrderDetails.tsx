@@ -4675,7 +4675,7 @@ const refreshDispatchOrders = () => {
               ) : (
               <div>
                   <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
-                 <div>{currentSubOrder.accountInfo.shipToFullAddress}</div>
+                 <div>{currentSubOrder.accountInfo?.shipToFullAddress}</div>
               </div>
               )}
               {deliveryValidationErrors.shipTo && (
@@ -4792,7 +4792,7 @@ const refreshDispatchOrders = () => {
           <div>
             <div className="text-[#3D404A] font-normal">Billed To</div>
             <div>{subOrderData.payment.billedTo}</div>
-             <div>{currentSubOrder.accountInfo.shipToFullAddress}</div>
+             <div>{currentSubOrder.accountInfo?.shipToFullAddress}</div>
           </div>
 
           <div className="py-1">
