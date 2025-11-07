@@ -4,6 +4,8 @@ interface Props {
   metadata: Record<string, any>;
   setMetadata: (key: string, value: any) => void;
   disabled?: boolean;
+  validationErrors?: Record<string, string>;
+  clearValidationError?: (field: string) => void;
 }
 
 /* ---------- MAPPING (Sales Org → Offices → Groups) ---------- */
@@ -71,6 +73,8 @@ const SalesAreaAndGroupingSelector: React.FC<Props> = ({
   metadata,
   setMetadata,
   disabled = false,
+  validationErrors = {},
+  clearValidationError,
 }) => {
   /* ---------- Cascading state ---------- */
   const [salesOrg, setSalesOrg] = useState<string>(metadata.salesOrganization ?? "");
@@ -80,51 +84,108 @@ const SalesAreaAndGroupingSelector: React.FC<Props> = ({
   const [availableOffices, setAvailableOffices] = useState<{ value: string; label: string }[]>([]);
   const [availableGroups, setAvailableGroups] = useState<{ value: string; label: string }[]>([]);
 
-  /* ---------- Sync with metadata ---------- */
+
   useEffect(() => {
-    if (salesOrg && salesMapping[salesOrg]) {
-      setAvailableOffices(salesMapping[salesOrg].offices);
-      setSalesOffice("");
-      setSalesGroup("");
-      setAvailableGroups([]);
+  if (salesOrg && salesMapping[salesOrg]) {
+    setAvailableOffices(salesMapping[salesOrg].offices);
+    setSalesOffice("");
+    setSalesGroup("");
+    setAvailableGroups([]);
+
+    // ✅ Only update if metadata changed
+    if (metadata.salesOrganization !== salesOrg) {
       setMetadata("salesOrganization", salesOrg);
-    } else {
-      setAvailableOffices([]);
-      setAvailableGroups([]);
     }
-  }, [salesOrg, setMetadata]);
 
-  useEffect(() => {
-    if (salesOrg && salesOffice && salesMapping[salesOrg]?.groups[salesOffice]) {
-      setAvailableGroups(salesMapping[salesOrg].groups[salesOffice]);
-      setSalesGroup("");
+    if (clearValidationError && validationErrors.salesOrganization) {
+      clearValidationError("salesOrganization");
+    }
+  } else {
+    setAvailableOffices([]);
+    setAvailableGroups([]);
+  }
+  // 🚨 remove setMetadata, clearValidationError from deps to avoid retriggers
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [salesOrg]);
+
+
+useEffect(() => {
+  if (salesOrg && salesOffice && salesMapping[salesOrg]?.groups[salesOffice]) {
+    setAvailableGroups(salesMapping[salesOrg].groups[salesOffice]);
+    setSalesGroup("");
+
+    if (metadata.salesOffice !== salesOffice) {
       setMetadata("salesOffice", salesOffice);
-    } else {
-      setAvailableGroups([]);
     }
-  }, [salesOffice, salesOrg, setMetadata]);
 
-  useEffect(() => {
-    if (salesGroup) setMetadata("salesGroup", salesGroup);
-  }, [salesGroup, setMetadata]);
+    if (clearValidationError && validationErrors.salesOffice) {
+      clearValidationError("salesOffice");
+    }
+  } else {
+    setAvailableGroups([]);
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [salesOffice, salesOrg]);
+
+
+
+useEffect(() => {
+  if (salesGroup && metadata.salesGroup !== salesGroup) {
+    setMetadata("salesGroup", salesGroup);
+    if (clearValidationError && validationErrors.salesGroup) {
+      clearValidationError("salesGroup");
+    }
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [salesGroup]);
+
 
   /* ---------- Helper for generic changes ---------- */
-  const handleChange = (key: string, value: string) => setMetadata(key, value);
+  const handleChange = (key: string, value: string) => {
+    setMetadata(key, value);
+    if (clearValidationError && validationErrors[key]) {
+      clearValidationError(key);
+    }
+  };
+
+  const handleSalesOrgChange = (value: string) => {
+    setSalesOrg(value);
+    if (clearValidationError && validationErrors.salesOrganization) {
+      clearValidationError('salesOrganization');
+    }
+  };
+
+  const handleSalesOfficeChange = (value: string) => {
+    setSalesOffice(value);
+    if (clearValidationError && validationErrors.salesOffice) {
+      clearValidationError('salesOffice');
+    }
+  };
+
+  const handleSalesGroupChange = (value: string) => {
+    setSalesGroup(value);
+    if (clearValidationError && validationErrors.salesGroup) {
+      clearValidationError('salesGroup');
+    }
+  };
 
   return (
     <div className="space-y-6">
 
       {/* ---------- 1. Cascading Sales Org → Office → Group ---------- */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-4 bg-white rounded-lg border">
+        {/* Sales Organization */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Sales Organization
+            Sales Organization <span className="text-red-500">*</span>
           </label>
           <select
             value={salesOrg}
-            onChange={(e) => setSalesOrg(e.target.value)}
+            onChange={(e) => handleSalesOrgChange(e.target.value)}
             disabled={disabled}
-            className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+            className={`w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 ${
+              validationErrors.salesOrganization ? 'border-red-500' : 'border-gray-300'
+            }`}
           >
             <option value="">Select Sales Org</option>
             {Object.keys(salesMapping).map((org) => (
@@ -133,17 +194,23 @@ const SalesAreaAndGroupingSelector: React.FC<Props> = ({
               </option>
             ))}
           </select>
+          {validationErrors.salesOrganization && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.salesOrganization}</p>
+          )}
         </div>
 
+        {/* Sales Office */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Sales Office
+            Sales Office <span className="text-red-500">*</span>
           </label>
           <select
             value={salesOffice}
-            onChange={(e) => setSalesOffice(e.target.value)}
+            onChange={(e) => handleSalesOfficeChange(e.target.value)}
             disabled={!salesOrg || disabled}
-            className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+            className={`w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 ${
+              validationErrors.salesOffice ? 'border-red-500' : 'border-gray-300'
+            }`}
           >
             <option value="">Select Sales Office</option>
             {availableOffices.map((o) => (
@@ -152,17 +219,23 @@ const SalesAreaAndGroupingSelector: React.FC<Props> = ({
               </option>
             ))}
           </select>
+          {validationErrors.salesOffice && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.salesOffice}</p>
+          )}
         </div>
 
+        {/* Sales Group */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Sales Group
+            Sales Group <span className="text-red-500">*</span>
           </label>
           <select
             value={salesGroup}
-            onChange={(e) => setSalesGroup(e.target.value)}
+            onChange={(e) => handleSalesGroupChange(e.target.value)}
             disabled={!salesOffice || disabled}
-            className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+            className={`w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 ${
+              validationErrors.salesGroup ? 'border-red-500' : 'border-gray-300'
+            }`}
           >
             <option value="">Select Sales Group</option>
             {availableGroups.map((g) => (
@@ -171,6 +244,9 @@ const SalesAreaAndGroupingSelector: React.FC<Props> = ({
               </option>
             ))}
           </select>
+          {validationErrors.salesGroup && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.salesGroup}</p>
+          )}
         </div>
       </div>
 
@@ -180,27 +256,34 @@ const SalesAreaAndGroupingSelector: React.FC<Props> = ({
         {/* Sales District */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Sales District
+            Sales District <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             value={metadata.salesDistrict ?? ""}
             onChange={(e) => handleChange("salesDistrict", e.target.value)}
             disabled={disabled}
-            className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+            className={`w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 ${
+              validationErrors.salesDistrict ? 'border-red-500' : 'border-gray-300'
+            }`}
           />
+          {validationErrors.salesDistrict && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.salesDistrict}</p>
+          )}
         </div>
 
         {/* Credit Segment */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Credit Segment
+            Credit Segment <span className="text-red-500">*</span>
           </label>
           <select
             value={metadata.creditSegment ?? ""}
             onChange={(e) => handleChange("creditSegment", e.target.value)}
             disabled={disabled}
-            className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+            className={`w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 ${
+              validationErrors.creditSegment ? 'border-red-500' : 'border-gray-300'
+            }`}
           >
             <option value="">Select Credit Segment</option>
             {creditSegmentOptions.map((o) => (
@@ -209,31 +292,35 @@ const SalesAreaAndGroupingSelector: React.FC<Props> = ({
               </option>
             ))}
           </select>
+          {validationErrors.creditSegment && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.creditSegment}</p>
+          )}
         </div>
 
-        {/* Rule */}
+        {/* Credit Rule */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Credit Rule
+            Credit Rule <span className="text-red-500">*</span>
           </label>
           <select
-            value={metadata.rule ?? ""}
-            onChange={(e) => handleChange("rule", e.target.value)}
+            value={metadata.creditRule ?? ""}
+            onChange={(e) => handleChange("creditRule", e.target.value)}
             disabled={disabled}
-            className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+            className={`w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 ${
+              validationErrors.creditRule ? 'border-red-500' : 'border-gray-300'
+            }`}
           >
-            <option value="">Select Rule</option>
+            <option value="">Select Credit Rule</option>
             {ruleOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
+          {validationErrors.creditRule && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.creditRule}</p>
+          )}
         </div>
-
-       
-
-     
 
       </div>
     </div>
