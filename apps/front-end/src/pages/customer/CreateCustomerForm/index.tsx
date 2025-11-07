@@ -22,6 +22,15 @@ import { renderField } from "../../approvals/customerCreateApproval";
 // import AddressSection from "./Sections/AddressSection";
 // import { getStatusBadge } from "./helper/components";
 
+interface ValidationErrors {
+  salesData?: Record<string, string>;
+  soldToParty?: Record<string, string>;
+  contact?: Record<string, string>;
+  address?: Record<string, string>;
+  bankDetails?: Record<string, string>;
+  localInformation?: Record<string, string>;
+}
+
 const CreateCustomerForm: React.FC = () => {
     const {
         customerName,
@@ -36,6 +45,9 @@ const CreateCustomerForm: React.FC = () => {
 
     const location = useLocation();
     const rowData = location.state || null;
+       const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
+    const [hasSubmitted, setHasSubmitted] = useState(false);
+
 
    useEffect(() => {
        if (rowData) {
@@ -77,9 +89,215 @@ const CreateCustomerForm: React.FC = () => {
     const [isEditing, setIsEditing] = useState(false);
     const user=useUserInfo()
     const isEditable = !metadata.soldToParty &&!rowData || rowData.status === "draft" || rowData.status === "rejected" || isEditing;
-    
+   
+    const validateForm = (): boolean => {
+  const errors: ValidationErrors = {};
+  let isValid = true;
+
+  // Sales Data validation
+  const salesDataErrors: Record<string, string> = {};
+  if (!metadata.currency) {
+    salesDataErrors.currency = "Currency is required";
+    isValid = false;
+  }
+  if (!metadata.reconciliationAccount) {
+    salesDataErrors.reconciliationAccount = "Reconciliation Account is required";
+    isValid = false;
+  }
+  if (!metadata.salesOrganization) {
+    salesDataErrors.salesOrganization = "Sales Organization is required";
+    isValid = false;
+  }
+  if (!metadata.salesOffice) {
+    salesDataErrors.salesOffice = "Sales Office is required";
+    isValid = false;
+  }
+  if (!metadata.salesGroup) {
+    salesDataErrors.salesGroup = "Sales Group is required";
+    isValid = false;
+  }
+  if (!metadata.salesDistrict) {
+    salesDataErrors.salesDistrict = "Sales District is required";
+    isValid = false;
+  }
+  if (!metadata.creditSegment) {
+    salesDataErrors.creditSegment = "Credit Segment is required";
+    isValid = false;
+  }
+  if (!metadata.creditRule) {
+    salesDataErrors.creditRule = "Credit Rule is required";
+    isValid = false;
+  }
+  if (!metadata.deliveryPriority) {
+    salesDataErrors.deliveryPriority = "Delivery Priority is required";
+    isValid = false;
+  }
+  if (!metadata.paymentTerms) {
+    salesDataErrors.paymentTerms = "Payment Terms is required";
+    isValid = false;
+  }
+  if (!metadata.shippingCondition) {
+    salesDataErrors.shippingCondition = "Shipping Condition is required";
+    isValid = false;
+  }
+  if (!metadata.incoterms) {
+    salesDataErrors.incoterms = "Incoterms is required";
+    isValid = false;
+  }
+  if (!metadata.priceListType) {
+    salesDataErrors.priceListType = "Price List Type is required";
+    isValid = false;
+  }
+  if (!metadata.supplyingPlant) {
+    salesDataErrors.supplyingPlant = "Supplying Plant is required";
+    isValid = false;
+  }
+  if (Object.keys(salesDataErrors).length > 0) {
+    errors.salesData = salesDataErrors;
+  }
+
+  // Sold To Party validation
+  const soldToPartyErrors: Record<string, string> = {};
+  if (!metadata.customerName) {
+    soldToPartyErrors.customerName = "Customer Name is required";
+    isValid = false;
+  }
+   if (!metadata.searchTerm) {
+    soldToPartyErrors.searchTerm = "Search Term is required";
+    isValid = false;
+  }
+  if (Object.keys(soldToPartyErrors).length > 0) {
+    errors.soldToParty = soldToPartyErrors;
+  }
+
+  // Contact validation
+  const contactErrors: Record<string, string> = {};
+  if (!metadata.email) {
+    contactErrors.email = "Email is required";
+    isValid = false;
+  } else if (!/\S+@\S+\.\S+/.test(metadata.email)) {
+    contactErrors.email = "Email is invalid";
+    isValid = false;
+  }
+  if (!metadata.contactNo) {
+    contactErrors.contactNo = "Contact Number is required";
+    isValid = false;
+  }
+  if (Object.keys(contactErrors).length > 0) {
+    errors.contact = contactErrors;
+  }
+
+  // Address validation
+  const addressErrors: Record<string, string> = {};
+  if (!metadata.addresses || metadata.addresses.length === 0) {
+    addressErrors.general = "At least one address is required";
+    isValid = false;
+  } else {
+    metadata.addresses.forEach((address: any, index: number) => {
+      if (!address.streetName) {
+        addressErrors[`address_${index}_streetName`] = "Street Name is required";
+        isValid = false;
+      }
+      if (!address.city) {
+        addressErrors[`address_${index}_city`] = "City is required";
+        isValid = false;
+      }
+      if (!address.country) {
+        addressErrors[`address_${index}_country`] = "Country is required";
+        isValid = false;
+      }
+      if (!address.postalCode) {
+        addressErrors[`address_${index}_postalCode`] = "Postal Code is required";
+        isValid = false;
+      }
+    });
+  }
+  if (Object.keys(addressErrors).length > 0) {
+    errors.address = addressErrors;
+  }
+
+  // Bank Details validation
+  const bankDetailsErrors: Record<string, string> = {};
+  if (!metadata.accountHolderName) {
+    bankDetailsErrors.accountHolderName = "Account Holder Name is required";
+    isValid = false;
+  }
+  if (!metadata.bankName) {
+    bankDetailsErrors.bankName = "Bank Name is required";
+    isValid = false;
+  }
+   if (!metadata.branchName) {
+    bankDetailsErrors.branchName = "Branch Name is required";
+    isValid = false;
+  }
+  if (!metadata.accountNumber) {
+    bankDetailsErrors.accountNumber = "Account Number is required";
+    isValid = false;
+  }
+  if (!metadata.ifscCode) {
+    bankDetailsErrors.ifscCode = "IFSC Code is required";
+    isValid = false;
+  }
+  if (!metadata.preferredCommunication) {
+    bankDetailsErrors.preferredCommunication = "Preferred Mode of Communication is required";
+    isValid = false;
+  }
+  if (!metadata.bankProofDocument) {
+    bankDetailsErrors.bankProofDocument = "Bank Proof Document is required";
+    isValid = false;
+  }
+  if (Object.keys(bankDetailsErrors).length > 0) {
+    errors.bankDetails = bankDetailsErrors;
+  }
+
+  // Local Information validation
+  const localInformationErrors: Record<string, string> = {};
+  if (!metadata.localInformation?.panNo) {
+    localInformationErrors.panNo = "PAN No is required";
+    isValid = false;
+  }
+  if (!metadata.localInformation?.validDate) {
+    localInformationErrors.validDate = "Validity Date is required";
+    isValid = false;
+  }
+    if (!metadata.localInformation?.cin) {
+    localInformationErrors.cin = "CIN is required";
+    isValid = false;
+  }
+  // ADD IEC VALIDATION IF REQUIRED
+  if (!metadata.localInformation?.iecNo) {
+    localInformationErrors.iecNo = "IEC No is required";
+    isValid = false;
+  }
+ 
+  if (Object.keys(localInformationErrors).length > 0) {
+    errors.localInformation = localInformationErrors;
+  }
+
+  setValidationErrors(errors);
+  return isValid;
+};
+
+    const clearValidationError = (section: keyof ValidationErrors, field: string) => {
+      setValidationErrors(prev => ({
+        ...prev,
+        [section]: {
+          ...prev[section],
+          [field]: undefined
+        }
+      }));
+    };
+
+
     const handleSubmit = async (e: React.FormEvent, isDraft = false) => {
         e.preventDefault();
+
+           if (!isDraft) {
+          setHasSubmitted(true);
+          if (!validateForm()) {
+            return;
+          }
+        }
         setIsSubmitting(true);
         try {
             const payload = {
@@ -94,11 +312,13 @@ const CreateCustomerForm: React.FC = () => {
             } else {
                 await customerService.createCustomer(payload);
             }
-            alert(isDraft ? "Saved as draft" : "Submitted successfully!");
+          //  alert(isDraft ? "Saved as draft" : "Submitted successfully!");
             setIsEditing(false);
+              setHasSubmitted(false);
+            setValidationErrors({});
         } catch (err) {
             console.error("Error saving customer:", err);
-            alert("Error saving customer");
+           // alert("Error saving customer");
         } finally {
             setIsSubmitting(false);
         }
@@ -233,14 +453,26 @@ const CreateCustomerForm: React.FC = () => {
   </div>
 )}
              {isEditable && metadata.comment && <p className="text-sm text-red-600">{metadata.comment}</p>}
-            <SalesDataSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
-            <SoldToPartySection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
-            <ContactSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
+            <SalesDataSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}   validationErrors={validationErrors.salesData || {}}
+              clearValidationError={(field) => clearValidationError('salesData', field)}
+              hasSubmitted={hasSubmitted}/>
+            <SoldToPartySection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}  validationErrors={validationErrors.soldToParty || {}}
+              clearValidationError={(field) => clearValidationError('soldToParty', field)}
+              hasSubmitted={hasSubmitted}/>
+            <ContactSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}  validationErrors={validationErrors.contact || {}}
+              clearValidationError={(field) => clearValidationError('contact', field)}
+              hasSubmitted={hasSubmitted} />
 
 
-            <AddressSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
-            <BankDetailsSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
-             <LocalInformationSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata} />
+            <AddressSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}  validationErrors={validationErrors.address || {}}
+              clearValidationError={(field) => clearValidationError('address', field)}
+              hasSubmitted={hasSubmitted} />
+            <BankDetailsSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}validationErrors={validationErrors.bankDetails || {}}
+              clearValidationError={(field) => clearValidationError('bankDetails', field)}
+              hasSubmitted={hasSubmitted} />
+             <LocalInformationSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}  validationErrors={validationErrors.localInformation || {}}
+              clearValidationError={(field) => clearValidationError('localInformation', field)}
+              hasSubmitted={hasSubmitted}/>
 
 
 

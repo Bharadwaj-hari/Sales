@@ -5,12 +5,18 @@ interface Props {
   isEditable: boolean;
   metadata: Record<string, any>;
   setMetadata: (key: string, value: any) => void;
+   validationErrors: Record<string, string>;
+  clearValidationError: (field: string) => void;
+  hasSubmitted: boolean;
 }
 
 const LocalInformationSection: React.FC<Props> = ({
   isEditable,
   metadata,
   setMetadata,
+   validationErrors,
+  clearValidationError,
+  hasSubmitted,
 }) => {
   const localInfo = metadata.localInformation || {};
 
@@ -19,6 +25,9 @@ const LocalInformationSection: React.FC<Props> = ({
       ...localInfo,
       [field]: value,
     });
+    if (validationErrors[field]) {
+      clearValidationError(field);
+    }
   };
 
   return (
@@ -40,6 +49,9 @@ const LocalInformationSection: React.FC<Props> = ({
             disabled={!isEditable}
             required
           />
+            {validationErrors.panNo && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.panNo}</p>
+          )}
         </div>
 
         {/* CIN */}
@@ -54,7 +66,11 @@ const LocalInformationSection: React.FC<Props> = ({
             value={localInfo.cin || ""}
             onChange={(e) => handleChange("cin", e.target.value)}
             disabled={!isEditable}
+              required
           />
+           {validationErrors.cin && (
+    <p className="text-red-500 text-xs mt-1">{validationErrors.cin}</p>
+  )}
         </div>
 
 
@@ -71,6 +87,9 @@ const LocalInformationSection: React.FC<Props> = ({
             onChange={(e) => handleChange("validDate", e.target.value)}
             disabled={!isEditable}
           />
+           {validationErrors.validDate && (
+            <p className="text-red-500 text-xs mt-1">{validationErrors.validDate}</p>
+          )}
         </div>
 
         {/* IEC No */}
@@ -85,7 +104,11 @@ const LocalInformationSection: React.FC<Props> = ({
             value={localInfo.iecNo || ""}
             onChange={(e) => handleChange("iecNo", e.target.value)}
             disabled={!isEditable}
+             required
           />
+            {validationErrors.iecNo && (
+    <p className="text-red-500 text-xs mt-1">{validationErrors.iecNo}</p>
+  )}
         </div>
       </div>
 

@@ -45,6 +45,9 @@ interface Props {
   metadata: Record<string, any>;
   setMetadata: (key: string, value: any) => void;
   isEditable?: boolean;
+   validationErrors: Record<string, string>;
+  clearValidationError: (field: string) => void;
+  hasSubmitted: boolean;
 }
 
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024;
@@ -379,6 +382,8 @@ const AddressCard: React.FC<{
   uploadedFilesMap,
   handleFileUpload,
   removeUploadedFileFromMap,
+   validationErrors,
+  addressIndex,
 }) => {
     const gstField = `${address.type}_gstCertificates_${address.id}`;
     const intransitFieldNames = addressFileFields[address.id] || [];
@@ -387,6 +392,9 @@ const AddressCard: React.FC<{
       onUpdate({ ...address, ...patch });
     };
 
+      const getFieldError = (fieldName: string): string | undefined => {
+    return validationErrors[`address_${addressIndex}_${fieldName}`];
+  };
     const addIntransitField = () => {
       const newField = `${address.type}_intransitCertificate_${Date.now()}`;
       setAddressFileFields({ ...addressFileFields, [address.id]: [...(intransitFieldNames || []), newField] });
@@ -447,52 +455,70 @@ const AddressCard: React.FC<{
         </div>
 
 
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+<div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+        <div>
           <input
-            className="p-2 border rounded"
+            className={`p-2 border rounded w-full ${getFieldError('streetName') ? 'border-red-500' : ''}`}
             placeholder="Street Name"
             value={address.streetName || ""}
             onChange={(e) => updateField({ streetName: e.target.value })}
             disabled={!isEditable}
           />
+          {getFieldError('streetName') && (
+            <p className="text-red-500 text-xs mt-1">{getFieldError('streetName')}</p>
+          )}
+        </div>
+
+        <div>
           <input
-            className="p-2 border rounded"
+            className="p-2 border rounded w-full"
             placeholder="House Number"
             value={address.houseNumber || ""}
             onChange={(e) => updateField({ houseNumber: e.target.value })}
             disabled={!isEditable}
           />
+        </div>
+
+        <div>
           <input
-            className="p-2 border rounded"
+            className={`p-2 border rounded w-full ${getFieldError('city') ? 'border-red-500' : ''}`}
             placeholder="City"
             value={address.city || ""}
             onChange={(e) => updateField({ city: e.target.value })}
             disabled={!isEditable}
           />
-          {/* <input
-            className="p-2 border rounded"
-            placeholder="Region / District"
-            value={address.region || ""}
-            onChange={(e) => updateField({ region: e.target.value })}
-            disabled={!isEditable}
-          /> */}
+          {getFieldError('city') && (
+            <p className="text-red-500 text-xs mt-1">{getFieldError('city')}</p>
+          )}
+        </div>
+
+        <div>
           <input
-            className="p-2 border rounded"
+            className={`p-2 border rounded w-full ${getFieldError('country') ? 'border-red-500' : ''}`}
             placeholder="Country"
             value={address.country || ""}
             onChange={(e) => updateField({ country: e.target.value })}
             disabled={!isEditable}
           />
+          {getFieldError('country') && (
+            <p className="text-red-500 text-xs mt-1">{getFieldError('country')}</p>
+          )}
+        </div>
+
+        <div>
           <input
-            className="p-2 border rounded"
+            className={`p-2 border rounded w-full ${getFieldError('postalCode') ? 'border-red-500' : ''}`}
             placeholder="Postal Code"
             value={address.postalCode || ""}
             onChange={(e) => updateField({ postalCode: e.target.value })}
             disabled={!isEditable}
           />
+          {getFieldError('postalCode') && (
+            <p className="text-red-500 text-xs mt-1">{getFieldError('postalCode')}</p>
+          )}
+        </div>
 
-
+        <div>
           <input
             className="w-full p-2 border rounded-md"
             placeholder="GST Number"
@@ -501,6 +527,7 @@ const AddressCard: React.FC<{
             disabled={!isEditable}
           />
         </div>
+      </div>
 
         <div className="mt-3 flex flex-row">
 
@@ -585,7 +612,9 @@ const AddressCard: React.FC<{
 // --------------------------
 // Main exported AddressSection
 // --------------------------
-const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = true }) => {
+const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = true, validationErrors,
+  clearValidationError,
+  hasSubmitted  }) => {
   const [addresses, setAddresses] = useState<Address[]>(() => {
     const init = metadata?.addresses;
     if (Array.isArray(init)) {
@@ -836,84 +865,95 @@ const AddressSection: React.FC<Props> = ({ metadata, setMetadata, isEditable = t
         <h2 className="text-xl font-semibold text-gray-800">Addresses</h2>
       </div>
 
+         {validationErrors.general && (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
+          <p className="text-red-600 text-sm">{validationErrors.general}</p>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-6">
         <div>
-          <div className="flex justify-between items-center mb-3">
-            <h4 className="font-semibold">Billing Addresses</h4>
-            {isEditable && (
-              <button
-                onClick={(e) => { e.stopPropagation(); e.preventDefault(); addAddress("billing") }}
-                className="px-3 py-2 bg-blue-600 text-white rounded inline-flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" /> Add Billing
-              </button>
-            )}
-          </div>
+  <div className="flex justify-between items-center mb-3">
+    <h4 className="font-semibold">Billing Addresses</h4>
+    {isEditable && (
+      <button
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); addAddress("billing") }}
+        className="px-3 py-2 bg-blue-600 text-white rounded inline-flex items-center gap-2"
+      >
+        <Plus className="w-4 h-4" /> Add Billing
+      </button>
+    )}
+  </div>
 
-          {billing.length > 0 ? (
-            <div className="space-y-4">
-              {billing.map((addr) => (
-                <AddressCard
-                  key={addr.id}
-                  address={addr}
-                  isEditable={isEditable}
-                  onUpdate={(u) => updateAddress(addr.id, u)}
-                  onRemove={removeAddress}
-                  onSetPrimary={setPrimaryAddress}
-                  addressFileFields={addressFileFields}
-                  setAddressFileFields={setAddressFileFields}
-                  uploadedFilesMap={uploadedFilesMap}
-                  handleFileUpload={handleFileUpload}
-                  removeUploadedFileFromMap={(fieldName, idx) => {
-                    if (idx === -1) clearTempForField(fieldName);
-                    else removeTemp(fieldName, idx);
-                  }}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8 text-gray-500">No billing addresses added yet</div>
-          )}
-        </div>
+  {billing.length > 0 ? (
+    <div className="space-y-4">
+      {billing.map((addr, index) => (
+        <AddressCard
+          key={addr.id}
+          address={addr}
+          isEditable={isEditable}
+          onUpdate={(u) => updateAddress(addr.id, u)}
+          onRemove={removeAddress}
+          onSetPrimary={setPrimaryAddress}
+          addressFileFields={addressFileFields}
+          setAddressFileFields={setAddressFileFields}
+          uploadedFilesMap={uploadedFilesMap}
+          handleFileUpload={handleFileUpload}
+          removeUploadedFileFromMap={(fieldName, idx) => {
+            if (idx === -1) clearTempForField(fieldName);
+            else removeTemp(fieldName, idx);
+          }}
+          validationErrors={validationErrors}
+          addressIndex={index}
+        />
+      ))}
+    </div>
+  ) : (
+    <div className="text-center py-8 text-gray-500">No billing addresses added yet</div>
+  )}
+</div>
 
-        <div>
-          <div className="flex justify-between items-center mb-3">
-            <h4 className="font-semibold">Shipping Addresses</h4>
-            {isEditable && (
-              <button
-                onClick={() => addAddress("shipping")}
-                className="px-3 py-2 bg-blue-600 text-white rounded inline-flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" /> Add Shipping
-              </button>
-            )}
-          </div>
+       
+       <div>
+  <div className="flex justify-between items-center mb-3">
+    <h4 className="font-semibold">Shipping Addresses</h4>
+    {isEditable && (
+      <button
+        onClick={() => addAddress("shipping")}
+        className="px-3 py-2 bg-blue-600 text-white rounded inline-flex items-center gap-2"
+      >
+        <Plus className="w-4 h-4" /> Add Shipping
+      </button>
+    )}
+  </div>
 
-          {shipping.length > 0 ? (
-            <div className="space-y-4">
-              {shipping.map((addr) => (
-                <AddressCard
-                  key={addr.id}
-                  address={addr}
-                  isEditable={isEditable}
-                  onUpdate={(u) => updateAddress(addr.id, u)}
-                  onRemove={removeAddress}
-                  onSetPrimary={setPrimaryAddress}
-                  addressFileFields={addressFileFields}
-                  setAddressFileFields={setAddressFileFields}
-                  uploadedFilesMap={uploadedFilesMap}
-                  handleFileUpload={handleFileUpload}
-                  removeUploadedFileFromMap={(fieldName, idx) => {
-                    if (idx === -1) clearTempForField(fieldName);
-                    else removeTemp(fieldName, idx);
-                  }}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8 text-gray-500">No shipping addresses added yet</div>
-          )}
-        </div>
+  {shipping.length > 0 ? (
+    <div className="space-y-4">
+      {shipping.map((addr, index) => (
+        <AddressCard
+          key={addr.id}
+          address={addr}
+          isEditable={isEditable}
+          onUpdate={(u) => updateAddress(addr.id, u)}
+          onRemove={removeAddress}
+          onSetPrimary={setPrimaryAddress}
+          addressFileFields={addressFileFields}
+          setAddressFileFields={setAddressFileFields}
+          uploadedFilesMap={uploadedFilesMap}
+          handleFileUpload={handleFileUpload}
+          removeUploadedFileFromMap={(fieldName, idx) => {
+            if (idx === -1) clearTempForField(fieldName);
+            else removeTemp(fieldName, idx);
+          }}
+          validationErrors={validationErrors}
+          addressIndex={index}
+        />
+      ))}
+    </div>
+  ) : (
+    <div className="text-center py-8 text-gray-500">No shipping addresses added yet</div>
+  )}
+</div>
       </div>
     </section>
   );

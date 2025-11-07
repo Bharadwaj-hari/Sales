@@ -4783,34 +4783,6 @@ const refreshDispatchOrders = () => {
   <div className="bg-white p-4 rounded-md shadow-sm">
   <div className="flex justify-between items-center mb-4">
     <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
-    {isEditing && (
-      <div className="flex gap-2">
-        {isDeliveryModified ? (
-          <>
-            <button
-              onClick={handleDeliverySave}
-              className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
-            >
-              Save Delivery
-            </button>
-            <button
-              onClick={handleDeliveryCancel}
-              className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={handleDeliveryEdit}
-            className="px-3 py-1 text-sm border rounded text-blue-600 hover:bg-blue-50"
-            disabled={hasPendingDeliveryApproval()}
-          >
-            {hasPendingDeliveryApproval() ? 'Pending Approval' : 'Edit Delivery'}
-          </button>
-        )}
-      </div>
-    )}
   </div>
 
   <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
@@ -4890,17 +4862,6 @@ const refreshDispatchOrders = () => {
     </div>
   </div>
 
-  {/* Delivery Approval Status */}
-  {hasPendingDeliveryApproval() && (
-    <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
-      <div className="flex items-center text-yellow-800">
-        <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
-        </svg>
-        <span className="text-sm font-medium">Delivery changes pending approval</span>
-      </div>
-    </div>
-  )}
 </div>
 
       {/* Dispatch Orders Section */}
