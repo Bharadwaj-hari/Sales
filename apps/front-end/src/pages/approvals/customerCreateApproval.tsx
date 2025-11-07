@@ -5,38 +5,38 @@ import { useApprovalStore } from "../../store/approval.store";
 import { useAuthStore } from "../../store/auth.store";
 import { customerService } from "../customer/service/customer.service";
 import PDFViewerSidebar from "../../components/common/pdfFileView/pdfView";
- export const renderField = (label: string, value?: string | number | string[] | any) => {
-    // Handle array values (like GST numbers)
-    let displayValue = value;
-    if (Array.isArray(value)) {
-      displayValue = value.join(", ");
-    } else if (value === null || value === undefined || value === "") {
-      displayValue = "-";
-    } else if (typeof value === "object") {
-      displayValue = JSON.stringify(value);
-    } else if (typeof value === "boolean") {
-      displayValue = value ? "Yes" : "No";
-    }
-    
-    return (
-      <div key={label} className="flex flex-col p-2 w-1/4 min-w-[220px]">
-        <span className="text-gray-500 text-sm">{label}</span>
-        <span className="font-medium text-gray-800 break-words">{displayValue}</span>
-      </div>
-    );
-  };
+export const renderField = (label: string, value?: string | number | string[] | any) => {
+  // Handle array values (like GST numbers)
+  let displayValue = value;
+  if (Array.isArray(value)) {
+    displayValue = value.join(", ");
+  } else if (value === null || value === undefined || value === "") {
+    displayValue = "-";
+  } else if (typeof value === "object") {
+    displayValue = JSON.stringify(value);
+  } else if (typeof value === "boolean") {
+    displayValue = value ? "Yes" : "No";
+  }
+
+  return (
+    <div key={label} className="flex flex-col p-2 w-1/4 min-w-[220px]">
+      <span className="text-gray-500 text-sm">{label}</span>
+      <span className="font-medium text-gray-800 break-words">{displayValue}</span>
+    </div>
+  );
+};
 const CustomerApproval: React.FC = () => {
   const { id: approvalId } = useParams<{ id: string }>();
   const { selectedApproval, fetchApprovalById, updateStatus } = useApprovalStore();
   const user = useAuthStore((state) => state.user);
-  
+
   const [status, setStatus] = useState<"Pending" | "Approved" | "Rejected">("Pending");
   const [comment, setComment] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [pdfViewer, setPdfViewer] = useState<{ isOpen: boolean; url: string; fileName: string }>({ 
-    isOpen: false, 
-    url: '', 
-    fileName: '' 
+  const [pdfViewer, setPdfViewer] = useState<{ isOpen: boolean; url: string; fileName: string }>({
+    isOpen: false,
+    url: '',
+    fileName: ''
   });
   const [loadingPdf, setLoadingPdf] = useState<string | null>(null);
 
@@ -59,14 +59,14 @@ const CustomerApproval: React.FC = () => {
   const openPdfViewer = async (fileUrl: string, fileName: string) => {
     try {
       setLoadingPdf(fileUrl);
-      
+
       // Get signed URL for the PDF
       const signedUrl = await customerService.getSignedURL(fileUrl);
-      
-      setPdfViewer({ 
-        isOpen: true, 
-        url: signedUrl, 
-        fileName: fileName || "Document" 
+
+      setPdfViewer({
+        isOpen: true,
+        url: signedUrl,
+        fileName: fileName || "Document"
       });
     } catch (error) {
       console.error('Failed to get signed URL:', error);
@@ -90,16 +90,16 @@ const CustomerApproval: React.FC = () => {
     setIsProcessing(true);
     try {
       await updateStatus(
-        Number(approvalId), 
-        "APPROVED", 
+        Number(approvalId),
+        "APPROVED",
         undefined,
         selectedApproval?.orderId
       );
-      
+
       setStatus("Approved");
       await fetchApprovalById(Number(approvalId));
       alert("Customer approved successfully!");
-      
+
     } catch (err) {
       console.error("Approval failed:", err);
       alert("Approval failed. Please try again.");
@@ -122,16 +122,16 @@ const CustomerApproval: React.FC = () => {
     setIsProcessing(true);
     try {
       await updateStatus(
-        Number(approvalId), 
-        "REJECTED", 
-        {comments: comment},
+        Number(approvalId),
+        "REJECTED",
+        { comments: comment },
         selectedApproval?.orderId
       );
-      
+
       setStatus("Rejected");
       await fetchApprovalById(Number(approvalId));
       alert("Customer rejected successfully!");
-      
+
     } catch (err) {
       console.error("Rejection failed:", err);
       alert("Rejection failed. Please try again.");
@@ -140,12 +140,21 @@ const CustomerApproval: React.FC = () => {
     }
   };
 
- 
+  const formatDate = (dateString) => {
+    if (!dateString) return "-";
+    const date = new Date(dateString);
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
+  };
+
+
 
   // Render document link with PDF viewing capability
   const renderDocumentLink = (url: string, index: number, documentType: string) => {
     const fileName = `Document_${documentType}_${index + 1}.pdf`;
-    
+
     return (
       <div key={index} className="flex flex-col p-2 w-1/3 min-w-[200px]">
         <span className="text-gray-500 text-sm">{documentType} {index + 1}</span>
@@ -165,7 +174,7 @@ const CustomerApproval: React.FC = () => {
     // Get customer data from the nested structure
     const customerData = selectedApproval?.details || {};
     const metadata = customerData.metadata || {};
-    
+
     return (
       <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
         <h3 className="font-semibold text-blue-600 mb-3">{title}</h3>
@@ -182,7 +191,7 @@ const CustomerApproval: React.FC = () => {
               // Try both locations
               value = customerData[f.key] || metadata[f.key];
             }
-            
+
             return (
               <React.Fragment key={f.key}>
                 {renderField(f.label, value)}
@@ -201,7 +210,7 @@ const CustomerApproval: React.FC = () => {
   // Get documents for a specific address from the address array
   const getAddressDocuments = (address: any) => {
     const documents: { type: string; urls: string[] }[] = [];
-    
+
     // Check for GST certificates in the address object
     if (address.gstCertificates && Array.isArray(address.gstCertificates) && address.gstCertificates.length > 0) {
       documents.push({
@@ -226,7 +235,7 @@ const CustomerApproval: React.FC = () => {
     const metadata = customerData.metadata || {};
     const addresses = metadata.addresses || customerData.addresses || [];
     const filteredAddresses = addresses.filter((addr: any) => addr.type === type);
-    
+
     if (filteredAddresses.length === 0) {
       return (
         <div className="border rounded-xl border-gray-300 p-4 shadow-sm bg-white">
@@ -244,7 +253,7 @@ const CustomerApproval: React.FC = () => {
         <div className="space-y-4">
           {filteredAddresses.map((address: any, index: number) => {
             const addressDocuments = getAddressDocuments(address);
-            
+
             return (
               <div key={address.id || index} className="border rounded-lg p-4 bg-gray-50">
                 <div className="flex justify-between items-start mb-3">
@@ -257,7 +266,7 @@ const CustomerApproval: React.FC = () => {
                     )}
                   </h4>
                 </div>
-                
+
                 {/* Address Fields */}
                 <div className="flex flex-wrap">
                   {renderField("Street Name", address.streetName)}
@@ -269,7 +278,7 @@ const CustomerApproval: React.FC = () => {
                   {renderField("PO Box", address.poBox)}
                   {renderField("GST Number", address.gstNumber)}
                 </div>
-                
+
                 {/* Tax Information */}
                 {address.taxDetails && (
                   <div className="mt-4 pt-4 border-t">
@@ -278,7 +287,7 @@ const CustomerApproval: React.FC = () => {
                       {renderField("TCS Applicable", address.taxDetails.tcsApplicable ? "Yes" : "No")}
                       {renderField("TDS Applicable", address.taxDetails.tdsApplicable ? "Yes" : "No")}
                       {address.taxDetails.taxCategory && renderField("Tax Category", address.taxDetails.taxCategory)}
-                      
+
                       {/* Legacy tax categories for backward compatibility */}
                       {address.taxDetails.taxCategories && address.taxDetails.taxCategories.length > 0 && (
                         <>
@@ -305,7 +314,7 @@ const CustomerApproval: React.FC = () => {
                         <div key={docIndex}>
                           <h6 className="font-medium text-gray-600 text-sm mb-2">{docGroup.type}</h6>
                           <div className="flex flex-wrap">
-                            {docGroup.urls.map((url: string, urlIndex: number) => 
+                            {docGroup.urls.map((url: string, urlIndex: number) =>
                               renderDocumentLink(url, urlIndex, `${address.type.charAt(0).toUpperCase() + address.type.slice(1)} ${docGroup.type}`)
                             )}
                           </div>
@@ -337,12 +346,12 @@ const CustomerApproval: React.FC = () => {
     if (metadata.bankDocuments && Array.isArray(metadata.bankDocuments)) {
       return metadata.bankDocuments;
     }
-    
+
     return [];
   };
 
   const bankDocuments = getBankDocuments();
-  
+
   return (
     <div className="p-6 space-y-6">
       {/* PDF Viewer Modal */}
@@ -358,13 +367,12 @@ const CustomerApproval: React.FC = () => {
         <h2 className="text-lg font-semibold text-gray-800">Customer Approval</h2>
         <div className="flex items-center gap-4">
           <span
-            className={`px-4 py-1 rounded-full text-sm font-medium ${
-              status === "Approved" || status === "APPROVED"
+            className={`px-4 py-1 rounded-full text-sm font-medium ${status === "Approved" || status === "APPROVED"
                 ? "bg-green-100 text-green-700"
                 : status === "Rejected" || status === "REJECTED"
-                ? "bg-red-100 text-red-700"
-                : "bg-yellow-100 text-yellow-700"
-            }`}
+                  ? "bg-red-100 text-red-700"
+                  : "bg-yellow-100 text-yellow-700"
+              }`}
           >
             {status}
             {isProcessing && " (Processing...)"}
@@ -380,12 +388,10 @@ const CustomerApproval: React.FC = () => {
           {renderField("Request Type", selectedApproval?.requestType)}
           {renderField("Requested By", selectedApproval?.details?.requestedBy)}
           {renderField("Requested Date", selectedApproval?.requestedDate)}
-          {/* {renderField("Customer ID", customerData.id)}
-          {renderField("Order ID", selectedApproval?.orderId)} */}
-          {/* {renderField("Order Amount", selectedApproval?.orderAmount)} */}
-          {renderField("Created At", selectedApproval?.createdAt)}
-          {renderField("Updated At", selectedApproval?.updatedAt)}
+          {renderField("Created At", formatDate(selectedApproval?.createdAt))}
+          {renderField("Updated At", formatDate(selectedApproval?.updatedAt))}
         </div>
+
       </div>
 
       {/* Customer Basic Information */}
@@ -422,7 +428,7 @@ const CustomerApproval: React.FC = () => {
         { label: "Payment Terms", key: "paymentTerms", nestedKey: "metadata" },
         { label: "Sales Organization", key: "salesOrganization", nestedKey: "metadata" },
         { label: "Sales District", key: "salesDistrict", nestedKey: "metadata" },
-        
+
         { label: "Currency", key: "currency", nestedKey: "metadata" },
         //{ label: "Customer Pricing Procedure", key: "customerPricingProcedure", nestedKey: "metadata" },
         { label: "Delivery Priority", key: "deliveryPriority", nestedKey: "metadata" },
@@ -444,7 +450,7 @@ const CustomerApproval: React.FC = () => {
 
       {/* Billing Addresses */}
       {renderAddressSection('billing', "Billing Addresses")}
-       
+
       {/* Shipping Addresses */}
       {renderAddressSection('shipping', "Shipping Addresses")}
 
@@ -463,13 +469,13 @@ const CustomerApproval: React.FC = () => {
           {renderField("IFSC Code", metadata.ifscCode)}
           {renderField("Branch Name", metadata.branchName)}
         </div>
-        
+
         {/* Bank Documents */}
         {bankDocuments.length > 0 && (
           <div className="mt-4 pt-4 border-t">
             <h4 className="font-medium text-gray-700 mb-2">Bank Documents</h4>
             <div className="flex flex-wrap">
-              {bankDocuments.map((url: string, index: number) => 
+              {bankDocuments.map((url: string, index: number) =>
                 renderDocumentLink(url, index, "Bank Document")
               )}
             </div>
@@ -485,7 +491,7 @@ const CustomerApproval: React.FC = () => {
             {renderField("PAN Number", metadata.localInformation.panNo)}
             {renderField("Unregistered", metadata.localInformation.unregistered)}
             {renderField("Validation Date", metadata.localInformation.validDate)}
-             {renderField("CIN", metadata.localInformation.cin)}
+            {renderField("CIN", metadata.localInformation.cin)}
             {/* {renderField("Customer Account Group", metadata.customerAccountGroup)}
             {renderField("Grouping", metadata.grouping)} */}
           </div>
@@ -493,7 +499,7 @@ const CustomerApproval: React.FC = () => {
       )}
 
       {/* Payment Information */}
-      
+
 
       {/* Changed Products */}
       {customerData.changedProducts && customerData.changedProducts.length > 0 && (
@@ -516,116 +522,116 @@ const CustomerApproval: React.FC = () => {
 
 
       {customerData.soldToParty && (
-  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
-    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party (SAP)</h3>
-    <table className="min-w-full text-sm text-gray-700">
-      <tbody>
-        <tr className="border-b">
-          <td className="font-medium py-2 w-1/3">Sold To Party Number</td>
-          <td className="py-2">{customerData.soldToParty.BusinessPartner}</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-)}
+        <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
+          <h3 className="font-semibold text-blue-600 mb-3">Sold To Party (SAP)</h3>
+          <table className="min-w-full text-sm text-gray-700">
+            <tbody>
+              <tr className="border-b">
+                <td className="font-medium py-2 w-1/3">Sold To Party Number</td>
+                <td className="py-2">{customerData.soldToParty.BusinessPartner}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
 
-{/* ---- SOLD TO PARTY ---- */}
-{customerData.soldToParty && (
-  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
-    <h3 className="font-semibold text-blue-600 mb-3">Sold To Party(SAP)</h3>
-    <table className="min-w-full text-sm text-gray-700 border">
-      <thead className="bg-gray-100 text-left">
-        <tr>
-          <th className="px-4 py-2 w-1/5">Sold To Party</th>
-          <th className="px-4 py-2 w-2/5">Address</th>
-          <th className="px-4 py-2 w-1/5">City</th>
-          <th className="px-4 py-2 w-1/5">Country</th>
-          <th className="px-4 py-2 w-1/5">Phone</th>
-          <th className="px-4 py-2 w-1/5">Email</th>
-        </tr>
-      </thead>
-      <tbody>
-        {(() => {
-          const soldTo = customerData.soldToParty;
-          const address = soldTo?.to_BusinessPartnerAddress?.results?.[0] || {};
-          const phone =
-            address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
-          const email =
-            address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
-          const fullAddress = [
-            address?.StreetName,
-            address?.HouseNumber,
-            address?.PostalCode,
-            address?.Region,
-          ]
-            .filter(Boolean)
-            .join(", ");
+      {/* ---- SOLD TO PARTY ---- */}
+      {customerData.soldToParty && (
+        <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white">
+          <h3 className="font-semibold text-blue-600 mb-3">Sold To Party(SAP)</h3>
+          <table className="min-w-full text-sm text-gray-700 border">
+            <thead className="bg-gray-100 text-left">
+              <tr>
+                <th className="px-4 py-2 w-1/5">Sold To Party</th>
+                <th className="px-4 py-2 w-2/5">Address</th>
+                <th className="px-4 py-2 w-1/5">City</th>
+                <th className="px-4 py-2 w-1/5">Country</th>
+                <th className="px-4 py-2 w-1/5">Phone</th>
+                <th className="px-4 py-2 w-1/5">Email</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(() => {
+                const soldTo = customerData.soldToParty;
+                const address = soldTo?.to_BusinessPartnerAddress?.results?.[0] || {};
+                const phone =
+                  address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
+                const email =
+                  address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
+                const fullAddress = [
+                  address?.StreetName,
+                  address?.HouseNumber,
+                  address?.PostalCode,
+                  address?.Region,
+                ]
+                  .filter(Boolean)
+                  .join(", ");
 
-          return (
-            <tr className="border-t hover:bg-gray-50 transition">
-              <td className="px-4 py-2 font-medium">
-                {soldTo.BusinessPartner || "-"}
-              </td>
-              <td className="px-4 py-2">{fullAddress || "-"}</td>
-              <td className="px-4 py-2">{address?.CityName || "-"}</td>
-              <td className="px-4 py-2">{address?.Country || "-"}</td>
-              <td className="px-4 py-2">{phone}</td>
-              <td className="px-4 py-2">{email}</td>
-            </tr>
-          );
-        })()}
-      </tbody>
-    </table>
-  </div>
-)}
+                return (
+                  <tr className="border-t hover:bg-gray-50 transition">
+                    <td className="px-4 py-2 font-medium">
+                      {soldTo.BusinessPartner || "-"}
+                    </td>
+                    <td className="px-4 py-2">{fullAddress || "-"}</td>
+                    <td className="px-4 py-2">{address?.CityName || "-"}</td>
+                    <td className="px-4 py-2">{address?.Country || "-"}</td>
+                    <td className="px-4 py-2">{phone}</td>
+                    <td className="px-4 py-2">{email}</td>
+                  </tr>
+                );
+              })()}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-{/* ---- SHIP TO PARTIES ---- */}
-{customerData.shipToParties && customerData.shipToParties.length > 0 && (
-  <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white mt-5">
-    <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties (SAP)</h3>
-    <table className="min-w-full text-sm text-gray-700 border">
-      <thead className="bg-gray-100 text-left">
-        <tr>
-          <th className="px-4 py-2 w-1/6">Ship To Party</th>
-          <th className="px-4 py-2 w-2/6">Address</th>
-          <th className="px-4 py-2 w-1/6">City</th>
-          <th className="px-4 py-2 w-1/6">Country</th>
-          <th className="px-4 py-2 w-1/6">Phone</th>
-          <th className="px-4 py-2 w-1/6">Email</th>
-        </tr>
-      </thead>
-      <tbody>
-        {customerData.shipToParties.map((shipToParty, index) => {
-          // Safely access nested properties
-          const address = shipToParty?.businessPartner?.to_BusinessPartnerAddress?.results?.[0] || {};
-          const phone = address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
-          const email = address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
-          
-          // Build full address safely
-          const fullAddress = [
-            address?.StreetName,
-            address?.HouseNumber,
-            address?.PostalCode,
-            address?.CityName,
-          ]
-            .filter(Boolean)
-            .join(", ") || "-";
+      {/* ---- SHIP TO PARTIES ---- */}
+      {customerData.shipToParties && customerData.shipToParties.length > 0 && (
+        <div className="border rounded-xl border-gray-200 p-4 shadow-sm bg-white mt-5">
+          <h3 className="font-semibold text-blue-600 mb-3">Ship To Parties (SAP)</h3>
+          <table className="min-w-full text-sm text-gray-700 border">
+            <thead className="bg-gray-100 text-left">
+              <tr>
+                <th className="px-4 py-2 w-1/6">Ship To Party</th>
+                <th className="px-4 py-2 w-2/6">Address</th>
+                <th className="px-4 py-2 w-1/6">City</th>
+                <th className="px-4 py-2 w-1/6">Country</th>
+                <th className="px-4 py-2 w-1/6">Phone</th>
+                <th className="px-4 py-2 w-1/6">Email</th>
+              </tr>
+            </thead>
+            <tbody>
+              {customerData.shipToParties.map((shipToParty, index) => {
+                // Safely access nested properties
+                const address = shipToParty?.businessPartner?.to_BusinessPartnerAddress?.results?.[0] || {};
+                const phone = address?.to_PhoneNumber?.results?.[0]?.PhoneNumber || "-";
+                const email = address?.to_EmailAddress?.results?.[0]?.EmailAddress || "-";
 
-          return (
-            <tr key={index} className="border-t hover:bg-gray-50 transition">
-              <td className="px-4 py-2 font-medium">{shipToParty.bp || shipToParty.customer || "-"}</td>
-              <td className="px-4 py-2">{fullAddress}</td>
-              <td className="px-4 py-2">{address?.CityName || "-"}</td>
-              <td className="px-4 py-2">{address?.Country || "-"}</td>
-              <td className="px-4 py-2">{phone}</td>
-              <td className="px-4 py-2">{email}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  </div>
-)}
+                // Build full address safely
+                const fullAddress = [
+                  address?.StreetName,
+                  address?.HouseNumber,
+                  address?.PostalCode,
+                  address?.CityName,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || "-";
+
+                return (
+                  <tr key={index} className="border-t hover:bg-gray-50 transition">
+                    <td className="px-4 py-2 font-medium">{shipToParty.bp || shipToParty.customer || "-"}</td>
+                    <td className="px-4 py-2">{fullAddress}</td>
+                    <td className="px-4 py-2">{address?.CityName || "-"}</td>
+                    <td className="px-4 py-2">{address?.Country || "-"}</td>
+                    <td className="px-4 py-2">{phone}</td>
+                    <td className="px-4 py-2">{email}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
 
 
@@ -640,18 +646,17 @@ const CustomerApproval: React.FC = () => {
           onChange={(e) => setComment(e.target.value)}
           disabled={isActionDisabled}
         />
-        
+
         {/* Action Buttons - Only show when pending */}
         {(status === "Pending" || status === "PENDING") ? (
           <div className="flex justify-end mt-3 gap-3">
             <button
               onClick={handleReject}
               disabled={isActionDisabled}
-              className={`flex items-center gap-1 border border-red-500 px-4 py-1.5 rounded-lg ${
-                isActionDisabled
+              className={`flex items-center gap-1 border border-red-500 px-4 py-1.5 rounded-lg ${isActionDisabled
                   ? "bg-gray-100 text-gray-400 border-gray-300 cursor-not-allowed"
                   : "text-red-600 hover:bg-red-50"
-              }`}
+                }`}
             >
               <XCircle size={18} />
               {isProcessing ? "Processing..." : "Reject"}
@@ -659,11 +664,10 @@ const CustomerApproval: React.FC = () => {
             <button
               onClick={handleApprove}
               disabled={isActionDisabled}
-              className={`flex items-center gap-1 border px-4 py-1.5 rounded-lg ${
-                isActionDisabled
+              className={`flex items-center gap-1 border px-4 py-1.5 rounded-lg ${isActionDisabled
                   ? "bg-gray-100 text-gray-400 border-gray-300 cursor-not-allowed"
                   : "border-primary text-primary hover:bg-green-50"
-              }`}
+                }`}
             >
               <CheckCircle size={18} />
               {isProcessing ? "Processing..." : "Approve"}
@@ -685,14 +689,6 @@ const CustomerApproval: React.FC = () => {
           <p className="text-gray-500">Loading customer data...</p>
         </div>
       )}
-
-
-     
-
-
-      
-
-
 
     </div>
   );

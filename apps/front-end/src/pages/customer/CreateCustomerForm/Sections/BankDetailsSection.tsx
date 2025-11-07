@@ -93,9 +93,14 @@ interface Props {
   isEditable: boolean;
   metadata: Record<string, any>;
   setMetadata: (key: string, value: any) => void;
+   validationErrors: Record<string, string>;
+  clearValidationError: (field: string) => void;
+  hasSubmitted: boolean;
 }
 
-const BankDetailsSection: React.FC<Props> = ({ isEditable, metadata, setMetadata }) => {
+const BankDetailsSection: React.FC<Props> = ({ isEditable, metadata, setMetadata ,validationErrors,
+  clearValidationError,
+  hasSubmitted }) => {
   const bankFields = [
     { key: "accountHolderName", label: "Account Holder Name" },
     { key: "bankName", label: "Bank Name" },
@@ -112,9 +117,32 @@ const BankDetailsSection: React.FC<Props> = ({ isEditable, metadata, setMetadata
 
   const handleFileChange = (file: File | null) => {
     setMetadata("bankProofDocument", file);
+      if (validationErrors.bankProofDocument) {
+      clearValidationError("bankProofDocument");
+    }
   };
 
   const selectedComm = metadata.preferredCommunication || "";
+
+    const handleFieldChange = (key: string, value: any) => {
+    setMetadata(key, value);
+    if (validationErrors[key]) {
+      clearValidationError(key);
+    }
+  };
+
+    const handleCommunicationChange = (key: string) => {
+    setMetadata("preferredCommunication", key);
+    // Clear the communication validation error when user selects an option
+    if (validationErrors.preferredCommunication) {
+      clearValidationError("preferredCommunication");
+    }
+  };
+
+
+   const hasCommunicationError = !!validationErrors.preferredCommunication;
+  const hasBankProofError = !!validationErrors.bankProofDocument;
+
 
   return (
     <section className="bg-gray-50 p-6 rounded-xl space-y-6">
@@ -123,17 +151,22 @@ const BankDetailsSection: React.FC<Props> = ({ isEditable, metadata, setMetadata
       {/* Bank Input Fields */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {bankFields.map((field, i) => (
-          <InputField
-            key={field.key}
-            label={field.label}
-            value={metadata[field.key] || ""}
-            onChange={(value) => setMetadata(field.key, value)}
-            index={i}
-            inputRef={undefined}
-            disabled={!isEditable}
-          />
+          <div key={field.key}>
+            <InputField
+              label={field.label}
+              value={metadata[field.key] || ""}
+              onChange={(value) => handleFieldChange(field.key, value)}
+              index={i}
+              inputRef={undefined}
+              disabled={!isEditable}
+              hasError={!!validationErrors[field.key]}
+                errorMessage={validationErrors[field.key]}
+    required={field.required}
+            />
+          </div>
         ))}
       </div>
+      
   <div className="space-y-3">
         <h3 className="text-sm font-semibold text-gray-700 flex items-center">
           <span className="mr-2">Preferred Mode of Communication</span>
@@ -146,10 +179,13 @@ const BankDetailsSection: React.FC<Props> = ({ isEditable, metadata, setMetadata
               icon={option.icon}
               label={option.label}
               checked={selectedComm === option.key}
-              onChange={() => setMetadata("preferredCommunication", option.key)}
+               onChange={() => handleCommunicationChange(option.key)}
               disabled={!isEditable}
             />
           ))}
+            {hasCommunicationError && (
+          <p className="text-red-500 text-xs mt-1">{validationErrors.preferredCommunication}</p>
+        )}
           </div>
 
            <FileUploadField
@@ -158,8 +194,14 @@ const BankDetailsSection: React.FC<Props> = ({ isEditable, metadata, setMetadata
           onChange={handleFileChange}
           disabled={!isEditable}
         />
+
+        {hasBankProofError && (
+          <p className="text-red-500 text-xs mt-1">{validationErrors.bankProofDocument}</p>
+        )}
         </div>
       </div>
+
+
       {/* Document Upload */}
       <div className="max-w-md">
        

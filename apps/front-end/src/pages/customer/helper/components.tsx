@@ -25,10 +25,19 @@ export const InputField: React.FC<{
   index,
   disabled = false,
   options = [],
+  hasError = false,
+  errorMessage = "",
 }) => {
-  const commonClasses = `w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors ${
+  const commonClasses = `w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors ${
     icon ? "pl-10" : ""
-  } ${disabled ? "bg-gray-100 cursor-not-allowed opacity-60" : ""}`;
+  } ${disabled ? "bg-gray-100 cursor-not-allowed opacity-60" : ""} ${
+    hasError ? "border-red-500" : "border-gray-300"
+  }`;
+
+   const handleChange = (newValue: string) => {
+    console.log(`Input changed: ${label}`, newValue);
+    onChange(newValue);
+  };
 
   return (
     <div key={index}>
@@ -91,6 +100,9 @@ export const InputField: React.FC<{
           />
         )}
       </div>
+       {hasError && errorMessage && (
+        <p className="text-red-500 text-xs mt-1">{errorMessage}</p>
+      )}
     </div>
   );
 };

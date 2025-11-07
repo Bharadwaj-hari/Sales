@@ -8,6 +8,9 @@ interface Props {
   isEditable: boolean;
   setMetadata: (key: string, value: any) => void;
   metadata: Record<string, any>;
+  validationErrors: Record<string, string>;
+  clearValidationError: (field: string) => void;
+  hasSubmitted: boolean;
 }
 
 /* ---------- STATIC DROPDOWNS ---------- */
@@ -79,6 +82,9 @@ const SalesDataSection: React.FC<Props> = ({
   isEditable,
   setMetadata,
   metadata,
+   validationErrors,
+  clearValidationError,
+  hasSubmitted,
 }) => {
   /* ---------- APPLY DEFAULTS ON MOUNT ---------- */
   useEffect(() => {
@@ -97,13 +103,19 @@ const SalesDataSection: React.FC<Props> = ({
     });
   }, [metadata, setMetadata]);
 
+   const handleFieldChange = (key: string, value: any) => {
+    setMetadata(key, value);
+    if (validationErrors[key]) {
+      clearValidationError(key);
+    }
+  };
+
   /* ---------- INPUT FIELDS CONFIG ---------- */
   const inputFields = [
     // Grouping & Partner
     //{ key: "grouping", label: "Customer Grouping", type: "select", options: groupingOptions },
     //{ key: "partnerFunction", label: "Partner Function", type: "select", options: partnerFunctionOptions },
-
-    // Core Sales Data
+   // Core Sales Data
     { key: "currency", label: "Currency", type: "select", options: currencyOptions },
     { key: "deliveryPriority", label: "Delivery Priority", type: "select", options: deliveryPriorityOptions },
     { key: "paymentTerms", label: "Payment Terms", type: "select", options: paymentTermsOptions },
@@ -173,22 +185,28 @@ const SalesDataSection: React.FC<Props> = ({
           metadata={metadata}
           setMetadata={setMetadata}
           disabled={!isEditable}
+           validationErrors={validationErrors}
+    clearValidationError={clearValidationError}
         />
       </div>
 
       {/* All other fields in responsive grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {inputFields.map((field) => (
-          <InputField
-            key={field.key}
-            label={field.label}
-            type={field.type}
-            options={field.type === "select" ? field.options : undefined}
-            value={metadata[field.key] ?? ""}
-            disabled={field.disabled || !isEditable}  // Respect field-level disabled
-            onChange={(v) => setMetadata(field.key, v)}
-          />
-        ))}
+{inputFields.map((field) => (
+  <InputField
+    key={field.key}
+    label={field.label}
+    type={field.type}
+    options={field.type === "select" ? field.options : undefined}
+    value={metadata[field.key] ?? ""}
+    disabled={field.disabled || !isEditable}
+    onChange={(v) => handleFieldChange(field.key, v)}
+    hasError={!!validationErrors[field.key]}
+    errorMessage={validationErrors[field.key]}
+    required={field.required || field.key === 'reconciliationAccount'}
+    index={0} // Add this if needed
+  />
+))}
       </div>
     </section>
   );
