@@ -54,6 +54,7 @@ class CustomerService {
   async getCustomerById(id: string) {
     const response = await api.get(`${this.baseUrl}/${id}`);
     const result: ApiResponse<Customer> = response as any;
+    console.log('customer',result);
     return result;
   }
 
