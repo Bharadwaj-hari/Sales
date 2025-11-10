@@ -84,7 +84,8 @@ if (response && Array.isArray(response)) {
         name: addresses.soldToParty.name || 'Customer Name Not Available',
         address: this.formatAddressForInvoice(addresses.soldToParty),
         pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
-        gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : ''
+        gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : '',
+        email: addresses.soldToParty.email || ''
       } : baseData.soldTo,
       
       shipTo: addresses.shipToParty ? {
