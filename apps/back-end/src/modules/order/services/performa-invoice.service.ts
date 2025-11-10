@@ -85,7 +85,7 @@ if (response && Array.isArray(response)) {
         address: this.formatAddressForInvoice(addresses.soldToParty),
         pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
         gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : '',
-        email: addresses.soldToParty.email || ''
+          email: addresses.soldToParty.email || baseData.soldTo.email
       } : baseData.soldTo,
       
       shipTo: addresses.shipToParty ? {
@@ -226,7 +226,7 @@ if (response && Array.isArray(response)) {
         telephone: customer.Telephone || customer.Customer2_Telephone,
         pan: customer.PAN,
         gstn: customer.GST_NO,
-        email: customer.customer_1_email_address
+        email: customer.customer_1_email_address || customer.customer_2_email_address || ''
       };
 
       this.logger.debug(`Address data for ${customer.CUS_CODE}:`, {

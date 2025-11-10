@@ -24,7 +24,8 @@ export const ProformaInvoiceConfig = {
       name: "Everrevo Energy Private Limited",
       address: "SHOP NO 412, RED CORAL OPP TO CADILA CIRCLE, HANI VILLAGE Valodana - 390022, Gujarat",
       pan: "PAN: AAFCE3309J",
-      gstn: "GSTN: 24AAFCE3309J1ZU"
+      gstn: "GSTN: 24AAFCE3309J1ZU",
+      email: ""
     },
     shipTo: {
       address: "Halvad - Enerpac B2, Dipdaya & 451, Supadka, 363330 Dugariya & Supadka, Halvad, Morbi"
