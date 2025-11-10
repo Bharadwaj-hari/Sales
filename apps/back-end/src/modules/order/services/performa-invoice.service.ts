@@ -35,64 +35,73 @@ export class ProformaInvoiceService {
     };
   }
 
-   private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
-    try {
-      // Check if we should use mock data (local development)
-      const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
-      
-      let customerData;
+  private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
+  try {
+    // Check if we should use mock data (local development)
+    const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
+    
+    let customerData;
 
-      if (useMockData) {
-        this.logger.log('🔄 Using local/mock customer data');
-        customerData = this.getMockCustomerData();
-      } else {
-        this.logger.log(`📡 Fetching customer data for soldToParty: ${soldToParty}`);
-        
-        // Get customer data from API
-        const response = await getCustomerData(soldToParty);
-        this.logger.debug('✅ Customer API response received');
-        
-    if (Array.isArray(response)) {
-          customerData = response;
-        } else {
-          this.logger.error('❌ Customer data is not in expected format, using mock data');
-          customerData = this.getMockCustomerData();
-        }
-      }
+    if (useMockData) {
+      this.logger.log('🔄 Using local/mock customer data');
+      customerData = this.getMockCustomerData();
+    } else {
+      this.logger.log(`📡 Fetching customer data for soldToParty: ${soldToParty}`);
       
-      this.logger.debug(`📊 Processing ${customerData.length} customer records`);
-      
-      const addresses = this.extractCustomerAddresses(customerData);
-      
-      // Build dynamic invoice data
-      const baseData = this.getHardcodedInvoiceData();
-      
-      const dynamicData = {
-        ...baseData,
-        soldTo: addresses.soldToParty ? {
-          name: addresses.soldToParty.name || 'Customer Name Not Available',
-          address: this.formatAddressForInvoice(addresses.soldToParty),
-          pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
-          gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : ''
-        } : baseData.soldTo,
-        
-        shipTo: addresses.shipToParty ? {
-          address: this.formatAddressForInvoice(addresses.shipToParty)
-        } : baseData.shipTo
-      };
+      // Get customer data from API
+ const response = await getCustomerData(soldToParty);
+this.logger.debug('✅ Customer API response received');
 
-      this.logger.log(`✅ Using customer data: ${dynamicData.soldTo.name}`);
-      return dynamicData;
-      
-    } catch (error) {
-      this.logger.error('❌ Error fetching dynamic customer data, using hardcoded data:', error.message);
-      // Fallback to hardcoded data
-      const baseData = this.getHardcodedInvoiceData();
-      this.logger.log('🔄 Using hardcoded customer data as fallback');
-      return baseData;
+// FIXED: Handle direct object return without `.data`
+if (response && Array.isArray(response.soldToParties)) {
+  customerData = response.soldToParties; // or combine with other parties as needed
+  this.logger.debug(`✅ Extracted ${customerData.length} records from soldToParties`);
+} else if (Array.isArray(response)) {
+  customerData = response;
+  this.logger.debug(`✅ Response is array with ${customerData.length} records`);
+} else {
+  this.logger.error('❌ Customer data is not in expected format, using mock data');
+  this.logger.debug('🔍 Response structure:', {
+    type: typeof response,
+    keys: Object.keys(response || {}),
+  });
+  customerData = this.getMockCustomerData();
+}
+
     }
-  }
+    
+    this.logger.debug(`📊 Processing ${customerData.length} customer records`);
+    
+    const addresses = this.extractCustomerAddresses(customerData);
+    
+    // Build dynamic invoice data
+    const baseData = this.getHardcodedInvoiceData();
+    
+    const dynamicData = {
+      ...baseData,
+      soldTo: addresses.soldToParty ? {
+        name: addresses.soldToParty.name || 'Customer Name Not Available',
+        address: this.formatAddressForInvoice(addresses.soldToParty),
+        pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
+        gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : ''
+      } : baseData.soldTo,
+      
+      shipTo: addresses.shipToParty ? {
+        address: this.formatAddressForInvoice(addresses.shipToParty)
+      } : baseData.shipTo
+    };
 
+    this.logger.log(`✅ Using customer data: ${dynamicData.soldTo.name}`);
+    return dynamicData;
+    
+  } catch (error) {
+    this.logger.error('❌ Error fetching dynamic customer data, using hardcoded data:', error.message);
+    // Fallback to hardcoded data
+    const baseData = this.getHardcodedInvoiceData();
+    this.logger.log('🔄 Using hardcoded customer data as fallback');
+    return baseData;
+  }
+}
    private getMockCustomerData(): any[] {
     // Return mock data that matches your API response structure exactly
     return [
