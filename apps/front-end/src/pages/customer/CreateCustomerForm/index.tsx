@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useCustomerStore } from "../../../store/customer.store";
 import { customerService } from "../service/customer.service";
 import { fileUploadService } from "../service/file-upload.service";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { FileText, Banknote as Bank, Truck, Building, Edit3 } from "lucide-react";
 
 import SectionHeader from "./Shared/SectionHeader";
@@ -47,6 +47,9 @@ const CreateCustomerForm: React.FC = () => {
     const rowData = location.state || null;
        const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
     const [hasSubmitted, setHasSubmitted] = useState(false);
+    const [resetKey, setResetKey] = useState(0);
+    const navigate = useNavigate();
+
 
 
    useEffect(() => {
@@ -88,8 +91,16 @@ const CreateCustomerForm: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const user=useUserInfo()
-    const isEditable = !metadata.soldToParty &&!rowData || rowData.status === "draft" || rowData.status === "rejected" || isEditing;
-   
+    //const isEditable = !metadata.soldToParty &&!rowData || rowData.status === "draft" || rowData.status === "rejected" || isEditing;
+     const currentStatus = rowData?.status || metadata.status;
+     const isEditable = (!rowData || 
+                       currentStatus === "draft" || 
+                       currentStatus === "rejected" || 
+                       isEditing) && 
+                      !["pending", "approved"].includes(currentStatus);
+  
+// Only show buttons if status is not pending/pending_approval and editable
+const canEditOrSubmit = !["pending", "approved"].includes(currentStatus);
     const validateForm = (): boolean => {
   const errors: ValidationErrors = {};
   let isValid = true;
@@ -289,40 +300,87 @@ const CreateCustomerForm: React.FC = () => {
     };
 
 
-    const handleSubmit = async (e: React.FormEvent, isDraft = false) => {
-        e.preventDefault();
+const handleSubmit = async (e: React.FormEvent, isDraft = false) => {
+  e.preventDefault();
 
-           if (!isDraft) {
-          setHasSubmitted(true);
-          if (!validateForm()) {
-            return;
-          }
-        }
-        setIsSubmitting(true);
-        try {
-            const payload = {
-                customerName:metadata.customerName,
-                email:metadata.email,
-                contactNo:metadata.contactNo,
-                status: isDraft ? "draft" : "pending",
-                metadata: { ...metadata,requestedBy:user.email },
-            };
-            if (rowData) {
-                await customerService.createCustomer({ id: rowData.id, ...payload });
-            } else {
-                await customerService.createCustomer(payload);
-            }
-          //  alert(isDraft ? "Saved as draft" : "Submitted successfully!");
-            setIsEditing(false);
-              setHasSubmitted(false);
-            setValidationErrors({});
-        } catch (err) {
-            console.error("Error saving customer:", err);
-           // alert("Error saving customer");
-        } finally {
-            setIsSubmitting(false);
-        }
+  if (!isDraft) {
+    setHasSubmitted(true);
+    if (!validateForm()) return;
+  }
+
+  setIsSubmitting(true);
+
+  try {
+    const payload = {
+      customerName: metadata.customerName,
+      email: metadata.email,
+      contactNo: metadata.contactNo,
+      status: isDraft ? "draft" : "pending",
+      metadata: { ...metadata, requestedBy: user.email },
     };
+
+    if (rowData && rowData.id) {
+      payload.id = rowData.id; // Include the UUID for updates
+    }
+
+    // If it's a re-submission after rejection
+    if (rowData?.status === "rejected") {
+      await customerService.resubmitForApproval(payload); // <-- call the approval endpoint
+      alert("Submitted for approval again!");
+    } else {
+      await customerService.createCustomer(payload);
+      alert(isDraft ? "Saved as draft" : "Submitted successfully!");
+    }
+
+    setIsEditing(false);
+    setHasSubmitted(false);
+    setValidationErrors({});
+    if (!isDraft) navigate("/Customers");
+  } catch (err) {
+    console.error("Error saving customer:", err);
+    alert("Error saving customer");
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+
+  const handleCancel = () => {
+    // If editing an existing record, exit edit mode
+    if (rowData && isEditing) {
+        setIsEditing(false);
+        // Reset form to original data
+        if (rowData.metadata) {
+            Object.entries(rowData.metadata).forEach(([key, value]) => {
+                if (key !== 'addresses') {
+                    setMetadata(key, value);
+                }
+            });
+            if (rowData.metadata.addresses) {
+                setMetadata("addresses", rowData.metadata.addresses);
+            }
+        }
+        setValidationErrors({});
+        setHasSubmitted(false);
+    } else {
+        // If creating a new record, reset the form completely
+        reset();
+        
+        // Explicitly clear the sales organization fields that are managed by SalesAreaAndGroupingSelector
+        setMetadata("salesOrganization", "");
+        setMetadata("salesOffice", "");
+        setMetadata("salesGroup", "");
+        setMetadata("salesDistrict", "");
+        setMetadata("creditSegment", "");
+        setMetadata("creditRule", "");
+        
+        setValidationErrors({});
+        setHasSubmitted(false);
+        
+        // Force remount of SalesDataSection
+        setResetKey(prev => prev + 1);
+        console.log('Form cancelled - resetting to initial state');
+    }
+};
 
     return (
         <div
@@ -453,7 +511,7 @@ const CreateCustomerForm: React.FC = () => {
   </div>
 )}
              {isEditable && metadata.comment && <p className="text-sm text-red-600">{metadata.comment}</p>}
-            <SalesDataSection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}   validationErrors={validationErrors.salesData || {}}
+            <SalesDataSection  key={`sales-data-${resetKey}`} isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}   validationErrors={validationErrors.salesData || {}}
               clearValidationError={(field) => clearValidationError('salesData', field)}
               hasSubmitted={hasSubmitted}/>
             <SoldToPartySection isEditable={isEditable} setMetadata={setMetadata} metadata={metadata}  validationErrors={validationErrors.soldToParty || {}}
@@ -474,36 +532,39 @@ const CreateCustomerForm: React.FC = () => {
               clearValidationError={(field) => clearValidationError('localInformation', field)}
               hasSubmitted={hasSubmitted}/>
 
+<div className="flex justify-end gap-4">
+    {canEditOrSubmit && !metadata.soldToParty && (
+        <button
+            type="button"
+            onClick={handleCancel}
+            className="px-6 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 transition-colors"
+        >
+            Cancel
+        </button>
+    )}
 
+    {canEditOrSubmit && (
+        <>
+            <button
+                type="button"
+                onClick={(e) => handleSubmit(e, true)}
+                disabled={isSubmitting}
+                className="px-6 py-2 bg-blue-200 text-blue-700 rounded-lg hover:bg-blue-300 transition-colors disabled:opacity-50"
+            >
+                Save as Draft
+            </button>
+            <button
+                type="submit"
+                disabled={isSubmitting}
+                onClick={(e) => handleSubmit(e, false)}
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+            >
+                {isSubmitting ? "Submitting..." : "Submit for Approval"}
+            </button>
+        </>
+    )}
+</div>
 
-
-
-
-            <div className="flex justify-end gap-4">
-                {!metadata.soldToParty &&<button type="button" className="px-6 py-2 bg-gray-200 rounded-lg">
-                    Cancel
-                </button>}
-                {isEditable && (
-                    <>
-                        <button
-                            type="button"
-                            onClick={(e) => handleSubmit(e, true)}
-                            disabled={isSubmitting}
-                            className="px-6 py-2 bg-blue-200 text-blue-700 rounded-lg"
-                        >
-                            Save as Draft
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                             onClick={(e) => handleSubmit(e, false)}
-                            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                        >
-                            {isSubmitting ? "Submitting..." : "Submit for Approval"}
-                        </button>
-                    </>
-                )}
-            </div>
         </div>
     );
 };

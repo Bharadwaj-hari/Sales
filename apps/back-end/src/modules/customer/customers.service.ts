@@ -27,43 +27,64 @@ export class CustomersService {
     private storageService: StorageService
   ) { }
 
-  async create(createCustomerDto: any) {
-    // Generate customer ID
-    const { metadata } = createCustomerDto
-    const latestCustomer = await this.customersRepository.findOne({
-      where: {},
-      order: { customerId: 'DESC' },
-    });
-
-    let nextId = '00016501';
-    if (latestCustomer) {
-      const lastId = parseInt(latestCustomer.customerId);
-      nextId = (lastId + 1).toString().padStart(8, '0');
-    }
-
-    const customer = this.customersRepository.create({
-      ...createCustomerDto,
-      customerId: nextId,
-    });
-    if (createCustomerDto.status != 'draft') {
-      this.approvalRepository.save({
-        customerId: metadata.id || "1",
-        requestType: "CUSTOMER_CREATE",
-       
-        requestStatus: "PENDING",
-        
-        details: {
-          ...metadata,
-          ...createCustomerDto,
-           
-        },
-        status: 'pending',
-
-      })
-    }
-
-    return await this.customersRepository.save(customer);
+// Alternative approach if the above doesn't work
+async create(createCustomerDto: any) {
+  const { metadata, id } = createCustomerDto;
+  
+  // If id is provided, this is an update to existing customer
+  if (id) {
+    console.log('Updating existing customer with ID:', id);
+    return await this.update(id, createCustomerDto);
   }
+
+  // Generate customer ID for new customer
+  const latestCustomer = await this.customersRepository.findOne({
+    where: {},
+    order: { customerId: 'DESC' },
+  });
+
+  let nextId = '00016501';
+  if (latestCustomer) {
+    const lastId = parseInt(latestCustomer.customerId);
+    nextId = (lastId + 1).toString().padStart(8, '0');
+  }
+
+  // Create and save customer in one operation
+  const customerData = {
+    ...createCustomerDto,
+    customerId: nextId,
+  };
+
+  const queryResult = await this.customersRepository
+    .createQueryBuilder()
+    .insert()
+    .into(Customer)
+    .values(customerData)
+    .returning('*') // This ensures we get the saved entity
+    .execute();
+
+  // Extract the saved customer from the result
+  const savedCustomer = queryResult.raw[0];
+  console.log('Customer created with ID:', savedCustomer.id);
+
+  // Create approval only if status is not draft
+  if (createCustomerDto.status != 'draft') {
+    await this.approvalRepository.save({
+      customerId: savedCustomer.id,
+      requestType: "CUSTOMER_CREATE",
+      requestStatus: "PENDING",
+      details: {
+        ...metadata,
+        ...createCustomerDto,
+        id: savedCustomer.id,
+        customerId: savedCustomer.customerId
+      },
+      status: 'pending',
+    });
+  }
+
+  return savedCustomer;
+}
 
   async findAll(query: CustomerQueryDto): Promise<PaginatedResponse<Customer>> {
     const {
