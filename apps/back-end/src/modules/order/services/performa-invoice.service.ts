@@ -10,10 +10,7 @@ import * as handlebars from 'handlebars';
 import { ProformaInvoiceConfig } from '../../../config/performa.config';
 import { ProformaInvoiceTemplate } from '../../../config/proforma-invoice-template.config';
 import { MailService } from '../../../util/mail/mail.service';
-// Import the utility functions
-import { extractCustomerAddresses, formatAddressForInvoice } from '../../../util/extended/User/util'; // Adjust path as needed
-// Import your customer service
-import { getCustomerData } from '../../../util/extended/User/api.user'; // Adjust path as needed
+import { getCustomerData } from '../../../util/extended/User/api.user'; // Make sure this import is correct
 
 @Injectable()
 export class ProformaInvoiceService {
@@ -38,91 +35,241 @@ export class ProformaInvoiceService {
     };
   }
 
-  private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
+   private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
     try {
-      let customerData;
+      // Check if we should use mock data (local development)
+      const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
       
-      // Check if we're in local environment
-      if (process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true') {
-        this.logger.log('Using local/mock customer data');
-        // Use your hardcoded mock data for local development
-        const mockData = [
-          {
-            CUS_CODE: 'Bill To Party',
-            Name: 'NDJ SOLAR POWER PRIVATE L',
-            Street: 'New Dhan Mandi Road, Near Syndicate',
-            City: 'SREE GANGA NAGAR',
-            Postal_Code: '335001',
-            Region: '08',
-            Country: 'IN',
-            Telephone: '9849515109',
-            PAN: 'AAFCN7991P',
-            GST_NO: '08AAFCN7991P1ZF',
-            Customer2_Name: 'NDJ SOLAR POWER PRIVATE L',
-            Customer2_Street: 'New Dhan Mandi Road, Near Syndicate',
-            Customer2_City: 'SREE GANGA NAGAR',
-            Customer2_Postal_Code: '335001',
-            Customer2_Region: '08',
-            Customer2_Country: 'IN',
-            Customer2_Telephone: '9849515109',
-            customer_1_email_address: 'info@ndjsolar.com'
-          },
-          {
-            CUS_CODE: 'Ship To Party',
-            Name: 'NDJ SOLAR POWER PRIVATE L',
-            Street: 'New Dhan Mandi Road, Near Syndicate',
-            City: 'SREE GANGA NAGAR',
-            Postal_Code: '335001',
-            Region: '08',
-            Country: 'IN',
-            Telephone: '9849515109',
-            PAN: 'AAFCN7991P',
-            GST_NO: '08AAFCN7991P1ZF',
-            Customer2_Name: 'NDJ SOLAR POWER PRIVATE L',
-            Customer2_Street: 'New Dhan Mandi Road, Near Syndicate',
-            Customer2_City: 'SREE GANGA NAGAR',
-            Customer2_Postal_Code: '335001',
-            Customer2_Region: '08',
-            Customer2_Country: 'IN',
-            Customer2_Telephone: '9849515109',
-            customer_1_email_address: 'info@ndjsolar.com'
-          }
-        ];
-        customerData = mockData;
-      } else {
-        // Fetch from actual API in production/staging
-        this.logger.log(`Fetching customer data for soldToParty: ${soldToParty}`);
-        const response = await getCustomerData(soldToParty);
-        customerData = response;
-      }
+      let customerData;
 
-      const addresses = extractCustomerAddresses(customerData);
+      if (useMockData) {
+        this.logger.log('🔄 Using local/mock customer data');
+        customerData = this.getMockCustomerData();
+      } else {
+        this.logger.log(`📡 Fetching customer data for soldToParty: ${soldToParty}`);
+        
+        // Get customer data from API
+        const response = await getCustomerData(soldToParty);
+        this.logger.debug('✅ Customer API response received');
+        
+    if (Array.isArray(response)) {
+          customerData = response;
+        } else {
+          this.logger.error('❌ Customer data is not in expected format, using mock data');
+          customerData = this.getMockCustomerData();
+        }
+      }
+      
+      this.logger.debug(`📊 Processing ${customerData.length} customer records`);
+      
+      const addresses = this.extractCustomerAddresses(customerData);
       
       // Build dynamic invoice data
       const baseData = this.getHardcodedInvoiceData();
       
-      return {
+      const dynamicData = {
         ...baseData,
         soldTo: addresses.soldToParty ? {
           name: addresses.soldToParty.name || 'Customer Name Not Available',
-          address: formatAddressForInvoice(addresses.soldToParty),
+          address: this.formatAddressForInvoice(addresses.soldToParty),
           pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
           gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : ''
         } : baseData.soldTo,
         
         shipTo: addresses.shipToParty ? {
-          address: formatAddressForInvoice(addresses.shipToParty)
+          address: this.formatAddressForInvoice(addresses.shipToParty)
         } : baseData.shipTo
-        
-        // Keep billing details hardcoded as requested
-        // billingDetails remains from baseData
       };
+
+      this.logger.log(`✅ Using customer data: ${dynamicData.soldTo.name}`);
+      return dynamicData;
       
     } catch (error) {
-      this.logger.error('Error fetching dynamic customer data:', error);
+      this.logger.error('❌ Error fetching dynamic customer data, using hardcoded data:', error.message);
       // Fallback to hardcoded data
-      return this.getHardcodedInvoiceData();
+      const baseData = this.getHardcodedInvoiceData();
+      this.logger.log('🔄 Using hardcoded customer data as fallback');
+      return baseData;
     }
+  }
+
+   private getMockCustomerData(): any[] {
+    // Return mock data that matches your API response structure exactly
+    return [
+      {
+        Account_group: 'ZSPT',
+        Address: '0000049043',
+        Annual_sales: '0',
+        CST_NO: '',
+        CUS_CODE: 'Bill To Party',
+        City: 'SREE GANGA NAGAR',
+        Company_Code: 'IN01',
+        Country: 'IN',
+        Created_by: 'SASWATI.S',
+        Created_on: '20190314',
+        Customer2_Address: '0000049043',
+        Customer2_City: 'SREE GANGA NAGAR',
+        Customer2_Country: 'IN',
+        Customer2_Name: 'NDJ SOLAR POWER PRIVATE L',
+        Customer2_Postal_Code: '335001',
+        Customer2_Region: '08',
+        Customer2_Street: 'New Dhan Mandi Road, Near Syndicate',
+        Customer2_Telephone: '9849515109',
+        Customer_2: '0001003738',
+        Customer_Key: 'NDJ SOLAR POWER PRIVATE L (0001003738)',
+        DistributionChannel: 'DI',
+        Fax_Number: '',
+        GST_NO: '08AAFCN7991P1ZF',
+        Int_location_no_2: '00000',
+        LST_NO: '',
+        Language_Key: 'E',
+        Name: 'NDJ SOLAR POWER PRIVATE L',
+        OrganizationDivision: 'CD',
+        PAN: 'AAFCN7991P',
+        Payment_Terms: 'Z001',
+        Postal_Code: '335001',
+        Region: '08',
+        SalesGroup: 'A01',
+        SalesOffice: 'I001',
+        Sales_year: '0000',
+        Search_term: 'NDJ SOLAR',
+        Sold_to_party: '0001003738',
+        Street: 'New Dhan Mandi Road, Near Syndicate',
+        Tax_Key: '0',
+        Tax_Type: 'TCS',
+        Tax_Type_Code: 'JTC1',
+        Telephone: '9849515109',
+        Transportation_Zone: 'ZIN0000023',
+        customer_1_email_address: 'info@ndjsolar.com',
+        customer_2_email_address: 'info@ndjsolar.com',
+        rn: 1
+      },
+      {
+        Account_group: 'ZSPT',
+        Address: '0000049043',
+        Annual_sales: '0',
+        CST_NO: '',
+        CUS_CODE: 'Ship To Party',
+        City: 'SREE GANGA NAGAR',
+        Company_Code: 'IN01',
+        Country: 'IN',
+        Created_by: 'SASWATI.S',
+        Created_on: '20190314',
+        Customer2_Address: '0000049043',
+        Customer2_City: 'SREE GANGA NAGAR',
+        Customer2_Country: 'IN',
+        Customer2_Name: 'NDJ SOLAR POWER PRIVATE L',
+        Customer2_Postal_Code: '335001',
+        Customer2_Region: '08',
+        Customer2_Street: 'New Dhan Mandi Road, Near Syndicate',
+        Customer2_Telephone: '9849515109',
+        Customer_2: '0001003738',
+        Customer_Key: 'NDJ SOLAR POWER PRIVATE L (0001003738)',
+        DistributionChannel: 'DI',
+        Fax_Number: '',
+        GST_NO: '08AAFCN7991P1ZF',
+        Int_location_no_2: '00000',
+        LST_NO: '',
+        Language_Key: 'E',
+        Name: 'NDJ SOLAR POWER PRIVATE L',
+        OrganizationDivision: 'CD',
+        PAN: 'AAFCN7991P',
+        Payment_Terms: 'Z001',
+        Postal_Code: '335001',
+        Region: '08',
+        SalesGroup: 'A01',
+        SalesOffice: 'I001',
+        Sales_year: '0000',
+        Search_term: 'NDJ SOLAR',
+        Sold_to_party: '0001003738',
+        Street: 'New Dhan Mandi Road, Near Syndicate',
+        Tax_Key: '0',
+        Tax_Type: 'TCS',
+        Tax_Type_Code: 'JTC1',
+        Telephone: '9849515109',
+        Transportation_Zone: 'ZIN0000023',
+        customer_1_email_address: 'info@ndjsolar.com',
+        customer_2_email_address: 'info@ndjsolar.com',
+        rn: 1
+      }
+    ];
+  }
+
+  private extractCustomerAddresses(customerData: any[]) {
+    let soldToParty = null;
+    let shipToParty = null;
+    let billToParty = null;
+
+    this.logger.debug(`Extracting addresses from ${customerData.length} records`);
+
+    customerData.forEach((customer, index) => {
+      this.logger.debug(`Processing record ${index + 1}: ${customer.CUS_CODE}`);
+      
+      const addressData = {
+        name: customer.Name || customer.Customer2_Name,
+        street: customer.Street || customer.Customer2_Street,
+        city: customer.City || customer.Customer2_City,
+        postalCode: customer.Postal_Code || customer.Customer2_Postal_Code,
+        region: customer.Region || customer.Customer2_Region,
+        country: customer.Country || customer.Customer2_Country,
+        telephone: customer.Telephone || customer.Customer2_Telephone,
+        pan: customer.PAN,
+        gstn: customer.GST_NO,
+        email: customer.customer_1_email_address
+      };
+
+      this.logger.debug(`Address data for ${customer.CUS_CODE}:`, {
+        name: addressData.name,
+        street: addressData.street,
+        city: addressData.city
+      });
+
+      switch (customer.CUS_CODE) {
+        case 'Bill To Party':
+          soldToParty = addressData;
+          this.logger.debug('✅ Set as Bill To Party');
+          break;
+        case 'Ship To Party':
+          shipToParty = addressData;
+          this.logger.debug('✅ Set as Ship To Party');
+          break;
+        case 'Payee':
+          billToParty = addressData;
+          this.logger.debug('✅ Set as Payee');
+          break;
+        default:
+          this.logger.debug(`❓ Unknown CUS_CODE: ${customer.CUS_CODE}`);
+      }
+    });
+
+    // Fallback logic
+    const result = {
+      soldToParty: soldToParty || billToParty || shipToParty,
+      shipToParty: shipToParty || soldToParty || billToParty
+    };
+
+    this.logger.debug('Final address extraction result:', {
+      hasSoldTo: !!result.soldToParty,
+      hasShipTo: !!result.shipToParty,
+      soldToName: result.soldToParty?.name,
+      shipToAddress: result.shipToParty?.street
+    });
+
+    return result;
+  }
+
+  private formatAddressForInvoice(address: any): string {
+    if (!address) return '';
+    
+    const parts = [
+      address.street,
+      address.city,
+      address.region,
+      address.postalCode,
+      address.country
+    ].filter(part => part && part.trim() !== '');
+    
+    return parts.join(', ');
   }
 
   // Helper function to format currency
@@ -133,8 +280,7 @@ export class ProformaInvoiceService {
     }).format(amount);
   }
 
-  // Generate HTML template for the invoice
-  private generateInvoiceHTML(invoiceData: any): string {
+ private generateInvoiceHTML(invoiceData: any): string {
     // Register helpers
     handlebars.registerHelper('formatCurrency', (amount) => {
       return new Intl.NumberFormat('en-IN', {
@@ -200,16 +346,6 @@ export class ProformaInvoiceService {
     }
   }
 
-  private async streamToBuffer(stream: any): Promise<Buffer> {
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
-  }
-
   async create(dto: CreateProformaInvoiceDto) {
     this.logger.debug(`[PI] Incoming Create DTO: ${JSON.stringify(dto, null, 2)}`);
 
@@ -266,12 +402,13 @@ export class ProformaInvoiceService {
         ...dto,
         version: 1,
         pdfPath: uploadResult,
-        invoiceData: invoiceData, // Now using dynamic data
+        invoiceData: invoiceData,
         createdBy: dto.createdBy,
       });
 
       const savedInvoice = await this.invoiceRepo.save(invoice);
       this.logger.log(`✅ Proforma Invoice saved with id=${savedInvoice.id}, path=${savedInvoice.pdfPath}`);
+      this.logger.log(`✅ Customer used: ${invoiceData.soldTo.name}`);
 
       return savedInvoice;
     } catch (error) {
@@ -279,7 +416,6 @@ export class ProformaInvoiceService {
       throw new InternalServerErrorException('Failed to create proforma invoice');
     }
   }
-
   async generateNewVersion(splitOrderId: string, triggeredBy: string) {
     const splitOrder = await this.splitRepo.findOne({
       where: { id: splitOrderId },
