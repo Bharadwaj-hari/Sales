@@ -47,15 +47,13 @@ export class ProformaInvoiceService {
       customerData = this.getMockCustomerData();
     } else {
       this.logger.log(`📡 Fetching customer data for soldToParty: ${soldToParty}`);
-      
-      // Get customer data from API
- const response = await getCustomerData(soldToParty);
+      const response = await getCustomerData(soldToParty);
 this.logger.debug('✅ Customer API response received');
 
-// FIXED: Handle direct object return without `.data`
-if (response && Array.isArray(response.soldToParties)) {
-  customerData = response.soldToParties; // or combine with other parties as needed
-  this.logger.debug(`✅ Extracted ${customerData.length} records from soldToParties`);
+// ✅ FIXED HANDLING
+if (response && Array.isArray(response)) {
+  customerData = response; // ← This is where your actual array is
+  this.logger.debug(`✅ Extracted ${customerData.length} records from response.data`);
 } else if (Array.isArray(response)) {
   customerData = response;
   this.logger.debug(`✅ Response is array with ${customerData.length} records`);
@@ -68,6 +66,9 @@ if (response && Array.isArray(response.soldToParties)) {
   customerData = this.getMockCustomerData();
 }
 
+          // Get customer data from API
+ 
+ 
     }
     
     this.logger.debug(`📊 Processing ${customerData.length} customer records`);
