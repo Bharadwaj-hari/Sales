@@ -9,33 +9,122 @@ import * as puppeteer from 'puppeteer';
 import * as handlebars from 'handlebars';
 import { ProformaInvoiceConfig } from '../../../config/performa.config';
 import { ProformaInvoiceTemplate } from '../../../config/proforma-invoice-template.config';
-import * as nodemailer from 'nodemailer';
-import { Readable } from 'stream';
 import { MailService } from '../../../util/mail/mail.service';
-
+// Import the utility functions
+import { extractCustomerAddresses, formatAddressForInvoice } from '../../../util/extended/User/util'; // Adjust path as needed
+// Import your customer service
+import { getCustomerData } from '../../../util/extended/User/api.user'; // Adjust path as needed
 
 @Injectable()
 export class ProformaInvoiceService {
   private readonly logger = new Logger(ProformaInvoiceService.name);
+  
   constructor(
     @InjectRepository(ProformaInvoice)
     private readonly invoiceRepo: Repository<ProformaInvoice>,
     @InjectRepository(OrderSplit)
     private readonly splitRepo: Repository<OrderSplit>,
     private readonly storageService: StorageService,
-     private readonly mailService: MailService,
+    private readonly mailService: MailService,
   ) {}
 
-      private getHardcodedInvoiceData() {
+  private getHardcodedInvoiceData() {
     return {
       ...ProformaInvoiceConfig.TEMPLATE_DATA,
-      // Add the base64 images to the invoice data
       images: {
         logo: ProformaInvoiceConfig.IMAGES.COMPANY_LOGO,
         signature: ProformaInvoiceConfig.IMAGES.SIGNATURE
       }
     };
   }
+
+  private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
+    try {
+      let customerData;
+      
+      // Check if we're in local environment
+      if (process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true') {
+        this.logger.log('Using local/mock customer data');
+        // Use your hardcoded mock data for local development
+        const mockData = [
+          {
+            CUS_CODE: 'Bill To Party',
+            Name: 'NDJ SOLAR POWER PRIVATE L',
+            Street: 'New Dhan Mandi Road, Near Syndicate',
+            City: 'SREE GANGA NAGAR',
+            Postal_Code: '335001',
+            Region: '08',
+            Country: 'IN',
+            Telephone: '9849515109',
+            PAN: 'AAFCN7991P',
+            GST_NO: '08AAFCN7991P1ZF',
+            Customer2_Name: 'NDJ SOLAR POWER PRIVATE L',
+            Customer2_Street: 'New Dhan Mandi Road, Near Syndicate',
+            Customer2_City: 'SREE GANGA NAGAR',
+            Customer2_Postal_Code: '335001',
+            Customer2_Region: '08',
+            Customer2_Country: 'IN',
+            Customer2_Telephone: '9849515109',
+            customer_1_email_address: 'info@ndjsolar.com'
+          },
+          {
+            CUS_CODE: 'Ship To Party',
+            Name: 'NDJ SOLAR POWER PRIVATE L',
+            Street: 'New Dhan Mandi Road, Near Syndicate',
+            City: 'SREE GANGA NAGAR',
+            Postal_Code: '335001',
+            Region: '08',
+            Country: 'IN',
+            Telephone: '9849515109',
+            PAN: 'AAFCN7991P',
+            GST_NO: '08AAFCN7991P1ZF',
+            Customer2_Name: 'NDJ SOLAR POWER PRIVATE L',
+            Customer2_Street: 'New Dhan Mandi Road, Near Syndicate',
+            Customer2_City: 'SREE GANGA NAGAR',
+            Customer2_Postal_Code: '335001',
+            Customer2_Region: '08',
+            Customer2_Country: 'IN',
+            Customer2_Telephone: '9849515109',
+            customer_1_email_address: 'info@ndjsolar.com'
+          }
+        ];
+        customerData = mockData;
+      } else {
+        // Fetch from actual API in production/staging
+        this.logger.log(`Fetching customer data for soldToParty: ${soldToParty}`);
+        const response = await getCustomerData(soldToParty);
+        customerData = response;
+      }
+
+      const addresses = extractCustomerAddresses(customerData);
+      
+      // Build dynamic invoice data
+      const baseData = this.getHardcodedInvoiceData();
+      
+      return {
+        ...baseData,
+        soldTo: addresses.soldToParty ? {
+          name: addresses.soldToParty.name || 'Customer Name Not Available',
+          address: formatAddressForInvoice(addresses.soldToParty),
+          pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
+          gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : ''
+        } : baseData.soldTo,
+        
+        shipTo: addresses.shipToParty ? {
+          address: formatAddressForInvoice(addresses.shipToParty)
+        } : baseData.shipTo
+        
+        // Keep billing details hardcoded as requested
+        // billingDetails remains from baseData
+      };
+      
+    } catch (error) {
+      this.logger.error('Error fetching dynamic customer data:', error);
+      // Fallback to hardcoded data
+      return this.getHardcodedInvoiceData();
+    }
+  }
+
   // Helper function to format currency
   private formatCurrency(amount: number): string {
     return new Intl.NumberFormat('en-IN', {
@@ -44,10 +133,8 @@ export class ProformaInvoiceService {
     }).format(amount);
   }
 
-
-
   // Generate HTML template for the invoice
-private generateInvoiceHTML(invoiceData: any): string {
+  private generateInvoiceHTML(invoiceData: any): string {
     // Register helpers
     handlebars.registerHelper('formatCurrency', (amount) => {
       return new Intl.NumberFormat('en-IN', {
@@ -73,8 +160,6 @@ private generateInvoiceHTML(invoiceData: any): string {
     return compiledTemplate(invoiceData);
   }
 
-
-  // The rest of your methods remain unchanged...
   // Generate PDF from HTML using Puppeteer
   private async generatePDFFromHTML(html: string): Promise<Buffer> {
     let browser;
@@ -115,7 +200,7 @@ private generateInvoiceHTML(invoiceData: any): string {
     }
   }
 
-    private async streamToBuffer(stream: any): Promise<Buffer> {
+  private async streamToBuffer(stream: any): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
       
@@ -125,10 +210,14 @@ private generateInvoiceHTML(invoiceData: any): string {
     });
   }
 
- async create(dto: CreateProformaInvoiceDto) {
+  async create(dto: CreateProformaInvoiceDto) {
     this.logger.debug(`[PI] Incoming Create DTO: ${JSON.stringify(dto, null, 2)}`);
 
-    const hardcodedData = this.getHardcodedInvoiceData();
+    // Get soldToParty from DTO or use a default
+    const soldToParty = dto.soldToParty || '0001003738';
+    
+    // Get dynamic invoice data
+    const invoiceData = await this.getDynamicInvoiceData(soldToParty, dto);
 
     // Check existing invoice (prevent duplicates)
     let existingInvoice;
@@ -150,13 +239,13 @@ private generateInvoiceHTML(invoiceData: any): string {
     }
 
     try {
-      // ✅ Generate HTML from template
-      const htmlContent = this.generateInvoiceHTML(hardcodedData);
+      // Generate HTML from template with dynamic data
+      const htmlContent = this.generateInvoiceHTML(invoiceData);
       
-      // ✅ Generate PDF from HTML
+      // Generate PDF from HTML
       const pdfBuffer = await this.generatePDFFromHTML(htmlContent);
 
-      // ✅ Upload to S3
+      // Upload to S3
       const identifier = dto.opportunityId ?? dto.splitOrderId;
       const storagePath = identifier ? `${identifier}` : 'general';
       const uploadResult = await this.storageService.uploadFile(
@@ -172,12 +261,12 @@ private generateInvoiceHTML(invoiceData: any): string {
 
       this.logger.log(`✅ Component PDF uploaded to S3: ${uploadResult}`);
 
-      // ✅ Save invoice entity with the actual S3 key
+      // Save invoice entity with the actual S3 key
       const invoice = this.invoiceRepo.create({
         ...dto,
         version: 1,
         pdfPath: uploadResult,
-        invoiceData: hardcodedData,
+        invoiceData: invoiceData, // Now using dynamic data
         createdBy: dto.createdBy,
       });
 
@@ -190,7 +279,7 @@ private generateInvoiceHTML(invoiceData: any): string {
       throw new InternalServerErrorException('Failed to create proforma invoice');
     }
   }
-  // Keep all your existing methods unchanged...
+
   async generateNewVersion(splitOrderId: string, triggeredBy: string) {
     const splitOrder = await this.splitRepo.findOne({
       where: { id: splitOrderId },
@@ -207,11 +296,19 @@ private generateInvoiceHTML(invoiceData: any): string {
     const newVersion = parseFloat((lastVersion + 0.1).toFixed(1));
 
     let createdBy = null;
+    let soldToParty = '0001003738'; // Default or extract from splitOrder
+    
     if (existingPIs.length > 0) {
       createdBy = existingPIs[0].createdBy;
     }
 
-    const invoiceData = this.getHardcodedInvoiceData();
+    // Get dynamic invoice data
+    const invoiceData = await this.getDynamicInvoiceData(soldToParty, {
+      splitOrderId,
+      opportunityId: splitOrder.originalOrder?.id?.toString(),
+      createdBy
+    } as CreateProformaInvoiceDto);
+
     if (createdBy) {
       invoiceData['createdBy'] = createdBy;
     }
@@ -246,6 +343,7 @@ private generateInvoiceHTML(invoiceData: any): string {
     return newInvoice;
   }
 
+  // ... rest of your existing methods remain unchanged
   async findById(id: string) {
     const numericId = Number(id);
     if (isNaN(numericId)) {
@@ -331,124 +429,107 @@ private generateInvoiceHTML(invoiceData: any): string {
     );
   }
 
-  // Replace the downloadProformaInvoice method with this corrected version
-// In your ProformaInvoiceService, remove the streamToBuffer method and update downloadProformaInvoice
-
-async downloadProformaInvoice(id: string): Promise<{ buffer: Buffer; filename: string }> {
-  const numericId = Number(id);
-  if (isNaN(numericId)) {
-    throw new BadRequestException(`Invalid ID: ${id} is not a number`);
-  }
-
-  this.logger.debug(`🔍 Looking for invoice with ID: ${numericId}`);
-
-  const invoice = await this.invoiceRepo.findOne({ where: { id: numericId } });
-  if (!invoice) {
-    throw new NotFoundException(`Proforma Invoice with id ${id} not found`);
-  }
-
-  // 🔹 Enhanced validation for pdfPath
-  this.logger.debug(`🔍 Invoice found, pdfPath: ${invoice.pdfPath}`);
-  this.logger.debug(`🔍 pdfPath type: ${typeof invoice.pdfPath}`);
-  this.logger.debug(`🔍 pdfPath length: ${invoice.pdfPath?.length}`);
-
-  if (!invoice.pdfPath) {
-    this.logger.error(`❌ PDF path is null/undefined for invoice ${id}`);
-    throw new BadRequestException(`PDF path is missing for invoice ${id}`);
-  }
-
-  if (typeof invoice.pdfPath !== 'string') {
-    this.logger.error(`❌ PDF path is not a string for invoice ${id}: ${typeof invoice.pdfPath}`);
-    throw new BadRequestException(`PDF path is invalid type for invoice ${id}`);
-  }
-
-  if (invoice.pdfPath.trim() === '') {
-    this.logger.error(`❌ PDF path is empty string for invoice ${id}`);
-    throw new BadRequestException(`PDF path is empty for invoice ${id}`);
-  }
-
-  const cleanPath = invoice.pdfPath.trim();
-  this.logger.debug(`🔍 Cleaned pdfPath: "${cleanPath}"`);
-
-  try {
-    this.logger.debug(`📥 Calling storageService.getFile with path: "${cleanPath}"`);
-    
-    // 🔹 Direct call to storage service with explicit logging
-    const buffer = await this.storageService.getFile(cleanPath);
-    
-    this.logger.debug(`✅ Storage service returned buffer, size: ${buffer?.length} bytes`);
-
-    if (!buffer || buffer.length === 0) {
-      this.logger.error(`❌ PDF buffer is empty for invoice ${id}`);
-      throw new NotFoundException(`PDF file is empty or not found in storage`);
+  async downloadProformaInvoice(id: string): Promise<{ buffer: Buffer; filename: string }> {
+    const numericId = Number(id);
+    if (isNaN(numericId)) {
+      throw new BadRequestException(`Invalid ID: ${id} is not a number`);
     }
 
-    // Generate filename
-    const filename = `Proforma_Invoice_${invoice.id}_v${invoice.version}.pdf`;
-    this.logger.debug(`📄 Generated filename: ${filename}`);
+    this.logger.debug(`🔍 Looking for invoice with ID: ${numericId}`);
 
-    return { buffer, filename };
-
-  } catch (error) {
-    this.logger.error(`❌ Error downloading invoice ${id}:`, error);
-    this.logger.error(`❌ Error details:`, {
-      name: error.name,
-      message: error.message,
-      stack: error.stack
-    });
-    
-    if (error instanceof NotFoundException) {
-      throw error;
-    }
-    throw new InternalServerErrorException(`Failed to download proforma invoice: ${error.message}`);
-  }
-}
-
-async sendProformaInvoiceEmail({
-  invoiceId,
-  toEmail,
-}: {
-  invoiceId: string;
-  toEmail: string;
-}) {
-  try {
-    this.logger.debug(`📧 Starting email send process for invoice ${invoiceId} to ${toEmail}`);
-
-    // 🔹 Fetch the invoice with proper error handling
-    const invoice = await this.invoiceRepo.findOne({ 
-      where: { id: Number(invoiceId) } 
-    });
-    
+    const invoice = await this.invoiceRepo.findOne({ where: { id: numericId } });
     if (!invoice) {
-      throw new NotFoundException(`Proforma Invoice with id ${invoiceId} not found`);
+      throw new NotFoundException(`Proforma Invoice with id ${id} not found`);
     }
 
-    // 🔹 Validate pdfPath exists
     if (!invoice.pdfPath) {
-      this.logger.error(`❌ PDF path is undefined for invoice ${invoiceId}`);
-      throw new BadRequestException(`PDF not available for invoice ${invoiceId}`);
+      this.logger.error(`❌ PDF path is null/undefined for invoice ${id}`);
+      throw new BadRequestException(`PDF path is missing for invoice ${id}`);
     }
 
-    this.logger.debug(`📄 Invoice found with pdfPath: ${invoice.pdfPath}`);
-
-    // 🔹 Download PDF from S3 as buffer
-    const { buffer, filename } = await this.downloadProformaInvoice(invoiceId);
-
-    // 🔹 Validate buffer
-    if (!buffer || buffer.length === 0) {
-      throw new InternalServerErrorException('PDF buffer is empty');
+    if (typeof invoice.pdfPath !== 'string') {
+      this.logger.error(`❌ PDF path is not a string for invoice ${id}: ${typeof invoice.pdfPath}`);
+      throw new BadRequestException(`PDF path is invalid type for invoice ${id}`);
     }
 
-    this.logger.debug(`✅ PDF buffer ready, size: ${buffer.length} bytes`);
+    if (invoice.pdfPath.trim() === '') {
+      this.logger.error(`❌ PDF path is empty string for invoice ${id}`);
+      throw new BadRequestException(`PDF path is empty for invoice ${id}`);
+    }
 
-    // 🔹 Extract client name (before @)
-    const clientName = toEmail.split('@')[0];
+    const cleanPath = invoice.pdfPath.trim();
+    this.logger.debug(`🔍 Cleaned pdfPath: "${cleanPath}"`);
 
-    // 🔹 Compose email subject and body
-    const invoiceNo = invoice.id || 'N/A';
-    const subject = `Proforma Invoice – ${invoiceNo}`;
+    try {
+      this.logger.debug(`📥 Calling storageService.getFile with path: "${cleanPath}"`);
+      
+      const buffer = await this.storageService.getFile(cleanPath);
+      
+      this.logger.debug(`✅ Storage service returned buffer, size: ${buffer?.length} bytes`);
 
-    const textBody = `
+      if (!buffer || buffer.length === 0) {
+        this.logger.error(`❌ PDF buffer is empty for invoice ${id}`);
+        throw new NotFoundException(`PDF file is empty or not found in storage`);
+      }
+
+      const filename = `Proforma_Invoice_${invoice.id}_v${invoice.version}.pdf`;
+      this.logger.debug(`📄 Generated filename: ${filename}`);
+
+      return { buffer, filename };
+
+    } catch (error) {
+      this.logger.error(`❌ Error downloading invoice ${id}:`, error);
+      this.logger.error(`❌ Error details:`, {
+        name: error.name,
+        message: error.message,
+        stack: error.stack
+      });
+      
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException(`Failed to download proforma invoice: ${error.message}`);
+    }
+  }
+
+  async sendProformaInvoiceEmail({
+    invoiceId,
+    toEmail,
+  }: {
+    invoiceId: string;
+    toEmail: string;
+  }) {
+    try {
+      this.logger.debug(`📧 Starting email send process for invoice ${invoiceId} to ${toEmail}`);
+
+      const invoice = await this.invoiceRepo.findOne({ 
+        where: { id: Number(invoiceId) } 
+      });
+      
+      if (!invoice) {
+        throw new NotFoundException(`Proforma Invoice with id ${invoiceId} not found`);
+      }
+
+      if (!invoice.pdfPath) {
+        this.logger.error(`❌ PDF path is undefined for invoice ${invoiceId}`);
+        throw new BadRequestException(`PDF not available for invoice ${invoiceId}`);
+      }
+
+      this.logger.debug(`📄 Invoice found with pdfPath: ${invoice.pdfPath}`);
+
+      const { buffer, filename } = await this.downloadProformaInvoice(invoiceId);
+
+      if (!buffer || buffer.length === 0) {
+        throw new InternalServerErrorException('PDF buffer is empty');
+      }
+
+      this.logger.debug(`✅ PDF buffer ready, size: ${buffer.length} bytes`);
+
+      const clientName = toEmail.split('@')[0];
+      const invoiceNo = invoice.id || 'N/A';
+      const subject = `Proforma Invoice – ${invoiceNo}`;
+
+      const textBody = `
 Hi ${clientName},
 
 Hope you are doing well.
@@ -458,39 +539,34 @@ Please find attached the Proforma Invoice. Kindly review the details, including 
 Best Regards,
 Sales Portal – Auto Notification
 Vikram Solar
-    `;
+      `;
 
-    // 🔹 FIX: Use the MailService properly without template
-    await this.mailService.sendMail({
-      to: toEmail,
-      subject,
-      text: textBody,
-      // No template parameter - this will trigger the plain text path
-      attachments: [  // Add attachments to the MailService call
-        {
-          filename,
-          content: buffer,
-          contentType: 'application/pdf',
-        },
-      ],
-    });
+      await this.mailService.sendMail({
+        to: toEmail,
+        subject,
+        text: textBody,
+        attachments: [
+          {
+            filename,
+            content: buffer,
+            contentType: 'application/pdf',
+          },
+        ],
+      });
 
-   // this.logger.log(`✅ Proforma Invoice email sent to ${toEmail} for invoice ${invoiceId}`);
-    return { success: true, message: `Email sent to ${toEmail}` };
-  } catch (error) {
-    this.logger.error(`❌ Failed to send Proforma Invoice email:`, error);
-    this.logger.error(`❌ Error details:`, {
-      name: error.name,
-      message: error.message,
-      stack: error.stack
-    });
-    
-    if (error instanceof NotFoundException || error instanceof BadRequestException) {
-      throw error;
+      return { success: true, message: `Email sent to ${toEmail}` };
+    } catch (error) {
+      this.logger.error(`❌ Failed to send Proforma Invoice email:`, error);
+      this.logger.error(`❌ Error details:`, {
+        name: error.name,
+        message: error.message,
+        stack: error.stack
+      });
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new InternalServerErrorException(`Failed to send Proforma Invoice email: ${error.message}`);
     }
-    throw new InternalServerErrorException(`Failed to send Proforma Invoice email: ${error.message}`);
   }
-}
-
-
 }

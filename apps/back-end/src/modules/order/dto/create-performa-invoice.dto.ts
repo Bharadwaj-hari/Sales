@@ -6,6 +6,10 @@ export class CreateProformaInvoiceDto {
   opportunityId: string;
 
   @IsOptional()
+  soldToParty?: string;
+  
+
+  @IsOptional()
   @IsString()
   splitOrderId?: string;
 
