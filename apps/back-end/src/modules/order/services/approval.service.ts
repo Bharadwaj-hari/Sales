@@ -597,6 +597,7 @@ export class ApprovalService {
             if (status === "REJECTED" && requestType === "CUSTOMER_CREATE") {
 
               let customer = await this.customerService.findOne(approval.details.id)
+              
               //await this.customerService.save({ ...customer, metadata: { ...customer.metadata, comments: approval.details.comment }, status: "declined" })
             } else {
               let data = await CreateUserDto(approval.details)
