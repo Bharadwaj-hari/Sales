@@ -215,6 +215,13 @@ if (response && Array.isArray(response)) {
 
     customerData.forEach((customer, index) => {
       this.logger.debug(`Processing record ${index + 1}: ${customer.CUS_CODE}`);
+      const email =
+  customer.customer_1_email_address ||
+  customer.customer_2_email_address 
+  null;
+
+this.logger.log(`📧 Extracted customer email: ${email || 'No email found'}`);
+
       
       const addressData = {
         name: customer.Name || customer.Customer2_Name,
