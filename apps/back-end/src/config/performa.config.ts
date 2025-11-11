@@ -20,45 +20,7 @@ export const ProformaInvoiceConfig = {
       cnNo: "U18100WB2005PLC106448",
       gstnPanNo: "AABCI5168D",
       ourGstIN: "19AABCI5168D1ZL"
-    },
-    soldTo: {
-      name: "Everrevo Energy Private Limited",
-      address: "SHOP NO 412, RED CORAL OPP TO CADILA CIRCLE, HANI VILLAGE Valodana - 390022, Gujarat",
-      pan: "PAN: AAFCE3309J",
-      gstn: "GSTN: 24AAFCE3309J1ZU",
-      email: " "
-    },
-    shipTo: {
-      address: "Halvad - Enerpac B2, Dipdaya & 451, Supadka, 363330 Dugariya & Supadka, Halvad, Morbi"
-    },
-    billingDetails: {
-      billingNo: "210740132",
-      billingDate: "19.08.2025",
-      docCurrency: "INR",
-      customerPO: "4500001223",
-      poDate: "28.03.2025",
-      poAmendedDate: "09.07.2025"
-    },
-    items: [
-      {
-        itemCode: "1",
-        materialDescription: "PV Module - 590WP WP - 590 Price",
-        hsnCode: "85414300",
-        pricePerModule: 8555.00,
-        quantity: 15912.00,
-        unit: "Nos",
-        value: 136127160.00
-      }
-    ],
-    totals: {
-      basicValue: 136127160.00,
-      gstPercent: 5,
-      gstAmount: 16335259.20,
-      total: 3401670000,
-      roundOff: -0.20,
-      grandTotal: 152462419.00,
-      advanceAdjusted: 13612716.00,
-      balanceAmount: 138849703.00
     }
+  
   }
 };
