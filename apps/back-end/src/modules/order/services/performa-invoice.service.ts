@@ -25,32 +25,44 @@ export class ProformaInvoiceService {
     private readonly mailService: MailService,
   ) {}
 
-  private getHardcodedInvoiceData() {
-    return {
-      ...ProformaInvoiceConfig.TEMPLATE_DATA,
-      images: {
-        logo: ProformaInvoiceConfig.IMAGES.COMPANY_LOGO,
-        signature: ProformaInvoiceConfig.IMAGES.SIGNATURE
-      }
-    };
-  }
+ private getHardcodedInvoiceData() {
+  return {
+    ...ProformaInvoiceConfig.TEMPLATE_DATA,
+    images: {
+      logo: ProformaInvoiceConfig.IMAGES.COMPANY_LOGO,
+      signature: ProformaInvoiceConfig.IMAGES.SIGNATURE
+    },
+    // ✅ Add default soldTo and shipTo placeholders
+    soldTo: {
+      name: "Default Sold To Name",
+      address: "Default Sold To Address",
+      pan: "Default PAN",
+      gstn: "Default GSTIN",
+      email: "default@example.com"
+    },
+    shipTo: {
+      address: "Default Ship To Address"
+    }
+  };
+}
+
 private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
   try {
-    // Always prioritize DTO data first
+    // Use provided shipToParty from DTO if available, but keep soldToParty from config
     if (dto.shipToParty) {
-      this.logger.log('✅ Using provided address data from DTO');
+      this.logger.log('✅ Using provided shipToParty from DTO with config soldToParty');
       
       const baseData = this.getHardcodedInvoiceData();
-      
+      this.logger.debug('📦 Processing product details from DTO:', {
+        count: dto.productDetails?.length,
+        firstProduct: dto.productDetails?.[0]
+      });
+
       return {
         ...baseData,
-        soldTo: {
-          name: dto.soldToPartyDetails?.name || baseData.soldTo.name,
-          address: dto.soldToPartyDetails ? this.formatAddressForInvoice(dto.soldToPartyDetails) : baseData.soldTo.address,
-          pan: dto.soldToPartyDetails?.pan ? `PAN: ${dto.soldToPartyDetails.pan}` : baseData.soldTo.pan,
-          gstn: dto.soldToPartyDetails?.gstn ? `GSTN: ${dto.soldToPartyDetails.gstn}` : baseData.soldTo.gstn,
-          email: dto.soldToPartyDetails?.email || baseData.soldTo.email
-        },
+        // Keep soldTo from config (hardcoded data)
+        soldTo: baseData.soldTo,
+        // Use shipTo from DTO
         shipTo: {
           address: this.formatAddressForInvoice(dto.shipToParty)
         },
@@ -59,7 +71,7 @@ private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvo
       };
     }
 
-    // Only try API call if no DTO data is provided
+    // Fallback to API data if shipToParty not provided in DTO
     const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
     
     let customerData;
@@ -94,10 +106,10 @@ private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvo
     const dynamicData = {
       ...baseData,
       soldTo: addresses.soldToParty ? {
-        name: addresses.soldToParty.name || 'Customer Name Not Available',
+        name: addresses.soldToParty.name || baseData.soldTo.name,
         address: this.formatAddressForInvoice(addresses.soldToParty),
-        pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
-        gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : '',
+        pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : baseData.soldTo.pan,
+        gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : baseData.soldTo.gstn,
         email: addresses.soldToParty.email || baseData.soldTo.email
       } : baseData.soldTo,
       
@@ -113,26 +125,24 @@ private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvo
     return dynamicData;
     
   } catch (error) {
-    this.logger.error('❌ Error fetching dynamic customer data, falling back to DTO data:', error.message);
+    this.logger.error('❌ Error fetching dynamic customer data, using config data with DTO shipTo:', error.message);
     
-    // Fallback to DTO data instead of hardcoded data
+    // Fallback to config data with DTO shipToParty
     const baseData = this.getHardcodedInvoiceData();
     
     return {
       ...baseData,
-      soldTo: {
-        ...baseData.soldTo,
-        name: dto.soldToPartyDetails?.name || baseData.soldTo.name,
-        address: dto.soldToPartyDetails ? this.formatAddressForInvoice(dto.soldToPartyDetails) : baseData.soldTo.address,
-        email: dto.soldToPartyDetails?.email || baseData.soldTo.email
-      },
-      shipTo: {
-        address: dto.shipToParty ? this.formatAddressForInvoice(dto.shipToParty) : baseData.shipTo.address
-      },
+      // Always use soldTo from config
+      soldTo: baseData.soldTo,
+      // Use shipTo from DTO if available, otherwise use config
+      shipTo: dto.shipToParty ? {
+        address: this.formatAddressForInvoice(dto.shipToParty)
+      } : baseData.shipTo,
       productDetails: dto.productDetails || []
     };
   }
 }
+
    private getMockCustomerData(): any[] {
     // Return mock data that matches your API response structure exactly
     return [
@@ -327,31 +337,55 @@ this.logger.log(`📧 Extracted customer email: ${email || 'No email found'}`);
     }).format(amount);
   }
 
- private generateInvoiceHTML(invoiceData: any): string {
-    // Register helpers
-    handlebars.registerHelper('formatCurrency', (amount) => {
-      return new Intl.NumberFormat('en-IN', {
-        maximumFractionDigits: 2,
-        minimumFractionDigits: 2
-      }).format(amount);
-    });
+private generateInvoiceHTML(invoiceData: any): string {
+  // Register helpers
+  handlebars.registerHelper('formatCurrency', (amount) => {
+    return new Intl.NumberFormat('en-IN', {
+      maximumFractionDigits: 2,
+      minimumFractionDigits: 2
+    }).format(amount);
+  });
 
-    handlebars.registerHelper('numberToWords', (num) => {
-      if (num === 152462419.00) {
-        return "Rupees Fifteen Crore Twenty Four Lakh Sixty Two Thousand Four Hundred Nineteen Only";
-      }
-      if (num === 138849703.00) {
-        return "Rupees Thirteen Crore Eighty Eight Lakh Forty Nine Thousand Seven Hundred Three Only";
-      }
-      return `Rupees ${new Intl.NumberFormat('en-IN', {
-        maximumFractionDigits: 2,
-        minimumFractionDigits: 2
-      }).format(num)} Only`;
-    });
+  handlebars.registerHelper('numberToWords', (num) => {
+    if (num === 152462419.00) {
+      return "Rupees Fifteen Crore Twenty Four Lakh Sixty Two Thousand Four Hundred Nineteen Only";
+    }
+    if (num === 138849703.00) {
+      return "Rupees Thirteen Crore Eighty Eight Lakh Forty Nine Thousand Seven Hundred Three Only";
+    }
+    return `Rupees ${new Intl.NumberFormat('en-IN', {
+      maximumFractionDigits: 2,
+      minimumFractionDigits: 2
+    }).format(num)} Only`;
+  });
 
-    const compiledTemplate = handlebars.compile(ProformaInvoiceTemplate);
-    return compiledTemplate(invoiceData);
-  }
+  // Transform productDetails to match the template structure
+  const transformedData = {
+    ...invoiceData,
+    // Use dynamic productDetails if available, otherwise fallback to config items
+    items: invoiceData.productDetails && invoiceData.productDetails.length > 0 
+      ? invoiceData.productDetails.map((product: any, index: number) => ({
+          itemCode: (index + 1).toString(),
+          materialDescription: product.materialDescription || `Material: ${product.materialCode}`,
+          hsnCode: "85414300", // You might want to make this dynamic too
+          pricePerModule: product.pricePerWp || 0,
+          quantity: product.quantity || 0,
+          unit: "Nos",
+          value: product.totalValue || (product.quantity * product.pricePerWp) || 0
+        }))
+      : invoiceData.items // Fallback to config items
+  };
+
+  this.logger.debug('📊 Template data being used:', {
+    hasProductDetails: !!invoiceData.productDetails,
+    productDetailsCount: invoiceData.productDetails?.length,
+    itemsCount: transformedData.items?.length,
+    firstItem: transformedData.items?.[0]
+  });
+
+  const compiledTemplate = handlebars.compile(ProformaInvoiceTemplate);
+  return compiledTemplate(transformedData);
+}
 
   // Generate PDF from HTML using Puppeteer
   private async generatePDFFromHTML(html: string): Promise<Buffer> {
@@ -393,92 +427,88 @@ this.logger.log(`📧 Extracted customer email: ${email || 'No email found'}`);
     }
   }
 
-async create(dto: CreateProformaInvoiceDto) {
-  this.logger.debug(`[PI] Incoming Create DTO: ${JSON.stringify(dto, null, 2)}`);
+  async create(dto: CreateProformaInvoiceDto) {
+    this.logger.debug(`[PI] Incoming Create DTO: ${JSON.stringify(dto, null, 2)}`);
 
-  // Get soldToParty from DTO or use a default
-  const soldToParty = dto.soldToParty || '0001003738';
-  
-  // Get dynamic invoice data
-  const invoiceData = await this.getDynamicInvoiceData(soldToParty, dto);
-
-  // Log what data we're using
-  this.logger.log(`📊 Invoice Data Summary:`);
-  this.logger.log(`   - Sold To: ${invoiceData.soldTo.name}`);
-  this.logger.log(`   - Sold To Address: ${invoiceData.soldTo.address}`);
-  this.logger.log(`   - Ship To Address: ${invoiceData.shipTo.address}`);
-  this.logger.log(`   - Products: ${invoiceData.productDetails?.length || 0} items`);
-
-  // Check existing invoice (prevent duplicates)
-  let existingInvoice;
-  if (dto.opportunityId) {
-    existingInvoice = await this.invoiceRepo.findOne({
-      where: { opportunityId: dto.opportunityId },
-      order: { version: 'DESC' },
-    });
-  } else if (dto.splitOrderId) {
-    existingInvoice = await this.invoiceRepo.findOne({
-      where: { splitOrderId: dto.splitOrderId },
-      order: { version: 'DESC' },
-    });
-  }
-
-  if (existingInvoice) {
-    this.logger.warn(`⚠️ Invoice already exists for ${dto.opportunityId || dto.splitOrderId}`);
-    return existingInvoice;
-  }
-
-  try {
-    // Generate HTML from template with dynamic data
-    const htmlContent = this.generateInvoiceHTML(invoiceData);
+    // Get soldToParty from DTO or use a default
+    const soldToParty = dto.soldToParty || '0001003738';
     
-    // Generate PDF from HTML
-    const pdfBuffer = await this.generatePDFFromHTML(htmlContent);
+    // Get dynamic invoice data
+    const invoiceData = await this.getDynamicInvoiceData(soldToParty, dto);
 
-    // Upload to S3
-    const identifier = dto.opportunityId ?? dto.splitOrderId;
-    const storagePath = identifier ? `${identifier}` : 'general';
-    const uploadResult = await this.storageService.uploadFile(
-      'proforma',
-      storagePath,
-      {
-        buffer: pdfBuffer,
-        originalname: `${identifier}_proforma_invoice.pdf`,
-        mimetype: 'application/pdf',
-        size: pdfBuffer.length,
-      } as Express.Multer.File
-    );
-
-    this.logger.log(`✅ Component PDF uploaded to S3: ${uploadResult}`);
-
-    // Save invoice entity
-    const invoice = this.invoiceRepo.create({
-      opportunityId: dto.opportunityId,
-      splitOrderId: dto.splitOrderId,
-      version: 1,
-      pdfPath: uploadResult,
-      invoiceData: {
-        ...invoiceData,
-        // Store all additional data in invoiceData
-        enhancedProductDetails: dto.productDetails || [],
-        shipToParty: dto.shipToParty,
-        originalPayload: dto // Store the original payload for debugging
-      },
-      createdBy: dto.createdBy,
+     this.logger.log(`📊 Invoice Data Summary:`);
+  this.logger.log(`   - Sold To: ${invoiceData.soldTo.name} (from config)`);
+  this.logger.log(`   - Sold To Address: ${invoiceData.soldTo.address}`);
+  this.logger.log(`   - Ship To Address: ${invoiceData.shipTo.address} (from DTO)`);
+  this.logger.log(`   - Products: ${invoiceData.productDetails?.length || 0} items`);
+  
+  // Log the actual product details being used
+  if (invoiceData.productDetails && invoiceData.productDetails.length > 0) {
+    invoiceData.productDetails.forEach((product: any, index: number) => {
+      this.logger.log(`   - Product ${index + 1}: ${product.materialCode}, Qty: ${product.quantity}, Price: ${product.pricePerWp}, Total: ${product.totalValue}`);
     });
-
-    const savedInvoice = await this.invoiceRepo.save(invoice);
-    this.logger.log(`✅ Proforma Invoice saved with id=${savedInvoice.id}, path=${savedInvoice.pdfPath}`);
-    this.logger.log(`✅ Customer used: ${invoiceData.soldTo.name}`);
-    this.logger.log(`✅ Products included: ${dto.productDetails?.length || 0} items`);
-
-    return savedInvoice;
-  } catch (error) {
-    this.logger.error('Error creating proforma invoice:', error);
-    throw new InternalServerErrorException('Failed to create proforma invoice');
   }
-}
+    // Check existing invoice (prevent duplicates)
+    let existingInvoice;
+    if (dto.opportunityId) {
+      existingInvoice = await this.invoiceRepo.findOne({
+        where: { opportunityId: dto.opportunityId },
+        order: { version: 'DESC' },
+      });
+    } else if (dto.splitOrderId) {
+      existingInvoice = await this.invoiceRepo.findOne({
+        where: { splitOrderId: dto.splitOrderId },
+        order: { version: 'DESC' },
+      });
+    }
 
+    if (existingInvoice) {
+      this.logger.warn(`⚠️ Invoice already exists for ${dto.opportunityId || dto.splitOrderId}`);
+      return existingInvoice;
+    }
+
+    try {
+      // Generate HTML from template with dynamic data
+      const htmlContent = this.generateInvoiceHTML(invoiceData);
+      
+      // Generate PDF from HTML
+      const pdfBuffer = await this.generatePDFFromHTML(htmlContent);
+
+      // Upload to S3
+      const identifier = dto.opportunityId ?? dto.splitOrderId;
+      const storagePath = identifier ? `${identifier}` : 'general';
+      const uploadResult = await this.storageService.uploadFile(
+        'proforma',
+        storagePath,
+        {
+          buffer: pdfBuffer,
+          originalname: `${identifier}_proforma_invoice.pdf`,
+          mimetype: 'application/pdf',
+          size: pdfBuffer.length,
+        } as Express.Multer.File
+      );
+
+      this.logger.log(`✅ Component PDF uploaded to S3: ${uploadResult}`);
+
+      // Save invoice entity with the actual S3 key
+      const invoice = this.invoiceRepo.create({
+        ...dto,
+        version: 1,
+        pdfPath: uploadResult,
+        invoiceData: invoiceData,
+        createdBy: dto.createdBy,
+      });
+
+      const savedInvoice = await this.invoiceRepo.save(invoice);
+      this.logger.log(`✅ Proforma Invoice saved with id=${savedInvoice.id}, path=${savedInvoice.pdfPath}`);
+      this.logger.log(`✅ Customer used: ${invoiceData.soldTo.name}`);
+
+      return savedInvoice;
+    } catch (error) {
+      this.logger.error('Error creating proforma invoice:', error);
+      throw new InternalServerErrorException('Failed to create proforma invoice');
+    }
+  }
   async generateNewVersion(splitOrderId: string, triggeredBy: string) {
     const splitOrder = await this.splitRepo.findOne({
       where: { id: splitOrderId },
