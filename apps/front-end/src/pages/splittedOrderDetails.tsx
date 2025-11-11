@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect,useRef} from "react";
 import Stepper from "../components/common/Stepper/Stepper";
 import { toast } from "react-toastify";
 import { useAuthStore } from "../store/auth.store";
@@ -651,6 +651,9 @@ export default function SubOrderFullDetails() {
   const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
   const [isSendingException, setIsSendingException] = useState(false);
   const { createInvoice } = useProformaInvoiceStore();
+  const [showProformaPopup, setShowProformaPopup] = useState(false);
+  const [customerPO, setCustomerPO] = useState('');
+const [poDate, setPoDate] = useState('');
 
   const [dispatchOrderPopup, setDispatchOrderPopup] = useState<DispatchOrderPopupState>({
   isOpen: false,
@@ -699,6 +702,177 @@ const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
+
+// Proforma Invoice Popup Component - UPDATED: Fixed input focus issue
+const ProformaInvoicePopup = ({ 
+  isOpen, 
+  onClose, 
+  onGenerate,
+  customerPO,
+  setCustomerPO,
+  poDate,
+  setPoDate 
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onGenerate: () => void;
+  customerPO: string;
+  setCustomerPO: (value: string) => void;
+  poDate: string;
+  setPoDate: (value: string) => void;
+}) => {
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  // Handle click outside to close
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (popupRef.current && !popupRef.current.contains(event.target as Node)) {
+        onClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen, onClose]);
+
+  // Focus management
+  useEffect(() => {
+    if (isOpen && popupRef.current) {
+      // Focus on first input when popup opens
+      const firstInput = popupRef.current.querySelector('input');
+      if (firstInput) {
+        setTimeout(() => firstInput.focus(), 100);
+      }
+    }
+  }, [isOpen]);
+
+  const handleGenerate = () => {
+    if (!customerPO.trim() || !poDate) {
+      toast.error("Please fill in both Customer PO and PO Date");
+      return;
+    }
+    onGenerate();
+  };
+
+  const handleInputChange = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setter(e.target.value);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Prevent event propagation for input keys
+    if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
+      e.stopPropagation();
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* Overlay Background */}
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.3)",
+          transition: "opacity 0.3s ease",
+          zIndex: 50,
+        }}
+        onClick={onClose} // Close when clicking on overlay
+      />
+      
+      {/* Popup Content */}
+      <div className="fixed inset-0 z-50 flex justify-end">
+        <div 
+          ref={popupRef}
+          className="bg-white rounded-l-lg p-6 w-11/12 max-w-md h-full overflow-y-auto transform transition-transform duration-300 ease-in-out"
+          style={{
+            boxShadow: "-4px 0 16px rgba(0, 0, 0, 0.1)"
+          }}
+          onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside popup
+        >
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-semibold">Generate Proforma Invoice</h2>
+            <button
+              onClick={onClose}
+              className="text-gray-500 hover:text-gray-700 text-2xl font-light bg-transparent border-none cursor-pointer"
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+          
+          <p className="text-sm text-gray-600 mb-4">
+            Please enter Customer Purchase Order details
+          </p>
+
+          {/* Customer PO Input */}
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Customer PO Number *
+            </label>
+            <input
+              type="text"
+              value={customerPO}
+              onChange={handleInputChange(setCustomerPO)}
+              onKeyDown={handleKeyDown}
+              placeholder="Enter Customer PO Number"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+              autoFocus
+            />
+          </div>
+
+          {/* PO Date Input */}
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              PO Date *
+            </label>
+            <input
+              type="date"
+              value={poDate}
+              onChange={handleInputChange(setPoDate)}
+              onKeyDown={handleKeyDown}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+            />
+          </div>
+
+          {/* Buttons */}
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 transition-colors"
+              type="button"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleGenerate}
+              disabled={!customerPO.trim() || !poDate}
+              className={`px-4 py-2 rounded text-white transition-colors ${
+                !customerPO.trim() || !poDate
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-700"
+              }`}
+              type="button"
+            >
+              Generate Proforma Invoice
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};
 
   useEffect(() => {
   const fetchAccountInformation = async () => {
@@ -991,9 +1165,14 @@ const refreshDispatchOrders = () => {
     console.log('Current editData products:', editData?.subOrder.products);
   }, [editData?.subOrder.products]);
 
-// In your SubOrderFullDetails component - UPDATED VERSION
 const handleGenerateProformaInvoice = async () => {
   try {
+    // Validate inputs
+    if (!customerPO.trim() || !poDate) {
+      toast.error("Please fill in both Customer PO and PO Date");
+      return;
+    }
+
     // Collect all product details from both main section and approval sections
     const allProductDetails = [];
 
@@ -1088,6 +1267,8 @@ const handleGenerateProformaInvoice = async () => {
       invoiceData: {}, // Keep existing structure
       productDetails: uniqueProductDetails,
       shipToParty: cleanShipToParty,
+      customerPO: customerPO, // Add Customer PO
+      poDate: poDate, // Add PO Date
       // REMOVED: soldToPartyDetails and soldToParty
       createdBy: user.id,
     };
@@ -1099,6 +1280,12 @@ const handleGenerateProformaInvoice = async () => {
     if (response) {
       console.log("Created Invoice:", response);
       toast.success("Proforma invoice generated successfully!");
+      
+      // Close the popup and reset form
+      setShowProformaPopup(false);
+      setCustomerPO('');
+      setPoDate('');
+      
       navigate(`/performa-invoice/${response.id}`);
     }
   } catch (error) {
@@ -3661,12 +3848,13 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
               </>
             ) : (
               <div className="flex gap-x-2">
-                <button
-                  onClick={handleGenerateProformaInvoice}
-                  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
-                >
-                  Generate Perfoma Invoice
-                </button>
+
+<button
+  onClick={() => setShowProformaPopup(true)}
+  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+>
+  Generate Performa Invoice
+</button>
                 <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                   Edit
                 </button>
@@ -3834,6 +4022,7 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
             </div>
           )}
         </div>
+ 
 
         <div className="mb-6">
           {Object.entries(
@@ -5519,6 +5708,21 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
           </div>
         )}
       </div>
+
+      {/* Proforma Invoice Popup */}
+<ProformaInvoicePopup
+  isOpen={showProformaPopup}
+  onClose={() => {
+    setShowProformaPopup(false);
+    setCustomerPO('');
+    setPoDate('');
+  }}
+  onGenerate={handleGenerateProformaInvoice}
+  customerPO={customerPO}
+  setCustomerPO={setCustomerPO}
+  poDate={poDate}
+  setPoDate={setPoDate}
+/>
 
       {/* Dispatch Order Popup */}
    <DispatchOrderPopup

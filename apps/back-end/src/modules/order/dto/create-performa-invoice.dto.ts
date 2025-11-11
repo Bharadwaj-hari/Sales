@@ -122,4 +122,12 @@ export class CreateProformaInvoiceDto {
   @IsOptional()
   @IsString()
   createdBy?: string;
+
+    @IsOptional()
+  @IsString()
+  customerPO?: string;
+
+  @IsOptional()
+  @IsString()
+  poDate?: string;
 }

@@ -313,27 +313,39 @@ const ProFormaInvoice: React.FC = () => {
                   <div className="absolute left-3/4 top-0 bottom-0 border-l border-[#9E9E9E] -translate-x-1/2"></div>
 
                   {/* Section 4: PO Details */}
-                  <div className="pl-6">
-                    <div className="space-y-2 text-xs">
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">Cust. PO:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.customerPO}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">PO Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.poDate}</span>
-                      </div>
-
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">PI No.:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.customerPO}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">PI Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.poDate}</span>
-                      </div>
-                    </div>
-                  </div>
+                 <div className="pl-6">
+  <div className="space-y-2 text-xs">
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">Cust. PO:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.customerPO || 'Not Provided'}
+      </span>
+    </div>
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">PO Date:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.poDate ? 
+          new Date(invoiceData.billingDetails.poDate).toLocaleDateString('en-GB') : 
+          'Not Provided'
+        }
+      </span>
+    </div>
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">PI No.:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.billingNo || invoiceId}
+      </span>
+    </div>
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">PI Date:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.billingDate || 
+          new Date().toLocaleDateString('en-GB')
+        }
+      </span>
+    </div>
+  </div>
+</div>
                 </div>
               </div>
             </div>
