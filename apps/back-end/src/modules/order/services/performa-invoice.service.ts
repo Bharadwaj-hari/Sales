@@ -25,26 +25,15 @@ export class ProformaInvoiceService {
     private readonly mailService: MailService,
   ) {}
 
- private getHardcodedInvoiceData() {
-  return {
-    ...ProformaInvoiceConfig.TEMPLATE_DATA,
-    images: {
-      logo: ProformaInvoiceConfig.IMAGES.COMPANY_LOGO,
-      signature: ProformaInvoiceConfig.IMAGES.SIGNATURE
-    },
-    // ✅ Add default soldTo and shipTo placeholders
-    soldTo: {
-      name: "Default Sold To Name",
-      address: "Default Sold To Address",
-      pan: "Default PAN",
-      gstn: "Default GSTIN",
-      email: "default@example.com"
-    },
-    shipTo: {
-      address: "Default Ship To Address"
-    }
-  };
-}
+  private getHardcodedInvoiceData() {
+    return {
+      ...ProformaInvoiceConfig.TEMPLATE_DATA,
+      images: {
+        logo: ProformaInvoiceConfig.IMAGES.COMPANY_LOGO,
+        signature: ProformaInvoiceConfig.IMAGES.SIGNATURE
+      }
+    };
+  }
 
 private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
   try {
@@ -53,11 +42,7 @@ private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvo
       this.logger.log('✅ Using provided shipToParty from DTO with config soldToParty');
       
       const baseData = this.getHardcodedInvoiceData();
-      this.logger.debug('📦 Processing product details from DTO:', {
-        count: dto.productDetails?.length,
-        firstProduct: dto.productDetails?.[0]
-      });
-
+      
       return {
         ...baseData,
         // Keep soldTo from config (hardcoded data)
@@ -337,55 +322,31 @@ this.logger.log(`📧 Extracted customer email: ${email || 'No email found'}`);
     }).format(amount);
   }
 
-private generateInvoiceHTML(invoiceData: any): string {
-  // Register helpers
-  handlebars.registerHelper('formatCurrency', (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-      maximumFractionDigits: 2,
-      minimumFractionDigits: 2
-    }).format(amount);
-  });
+ private generateInvoiceHTML(invoiceData: any): string {
+    // Register helpers
+    handlebars.registerHelper('formatCurrency', (amount) => {
+      return new Intl.NumberFormat('en-IN', {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2
+      }).format(amount);
+    });
 
-  handlebars.registerHelper('numberToWords', (num) => {
-    if (num === 152462419.00) {
-      return "Rupees Fifteen Crore Twenty Four Lakh Sixty Two Thousand Four Hundred Nineteen Only";
-    }
-    if (num === 138849703.00) {
-      return "Rupees Thirteen Crore Eighty Eight Lakh Forty Nine Thousand Seven Hundred Three Only";
-    }
-    return `Rupees ${new Intl.NumberFormat('en-IN', {
-      maximumFractionDigits: 2,
-      minimumFractionDigits: 2
-    }).format(num)} Only`;
-  });
+    handlebars.registerHelper('numberToWords', (num) => {
+      if (num === 152462419.00) {
+        return "Rupees Fifteen Crore Twenty Four Lakh Sixty Two Thousand Four Hundred Nineteen Only";
+      }
+      if (num === 138849703.00) {
+        return "Rupees Thirteen Crore Eighty Eight Lakh Forty Nine Thousand Seven Hundred Three Only";
+      }
+      return `Rupees ${new Intl.NumberFormat('en-IN', {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2
+      }).format(num)} Only`;
+    });
 
-  // Transform productDetails to match the template structure
-  const transformedData = {
-    ...invoiceData,
-    // Use dynamic productDetails if available, otherwise fallback to config items
-    items: invoiceData.productDetails && invoiceData.productDetails.length > 0 
-      ? invoiceData.productDetails.map((product: any, index: number) => ({
-          itemCode: (index + 1).toString(),
-          materialDescription: product.materialDescription || `Material: ${product.materialCode}`,
-          hsnCode: "85414300", // You might want to make this dynamic too
-          pricePerModule: product.pricePerWp || 0,
-          quantity: product.quantity || 0,
-          unit: "Nos",
-          value: product.totalValue || (product.quantity * product.pricePerWp) || 0
-        }))
-      : invoiceData.items // Fallback to config items
-  };
-
-  this.logger.debug('📊 Template data being used:', {
-    hasProductDetails: !!invoiceData.productDetails,
-    productDetailsCount: invoiceData.productDetails?.length,
-    itemsCount: transformedData.items?.length,
-    firstItem: transformedData.items?.[0]
-  });
-
-  const compiledTemplate = handlebars.compile(ProformaInvoiceTemplate);
-  return compiledTemplate(transformedData);
-}
+    const compiledTemplate = handlebars.compile(ProformaInvoiceTemplate);
+    return compiledTemplate(invoiceData);
+  }
 
   // Generate PDF from HTML using Puppeteer
   private async generatePDFFromHTML(html: string): Promise<Buffer> {
@@ -436,18 +397,6 @@ private generateInvoiceHTML(invoiceData: any): string {
     // Get dynamic invoice data
     const invoiceData = await this.getDynamicInvoiceData(soldToParty, dto);
 
-     this.logger.log(`📊 Invoice Data Summary:`);
-  this.logger.log(`   - Sold To: ${invoiceData.soldTo.name} (from config)`);
-  this.logger.log(`   - Sold To Address: ${invoiceData.soldTo.address}`);
-  this.logger.log(`   - Ship To Address: ${invoiceData.shipTo.address} (from DTO)`);
-  this.logger.log(`   - Products: ${invoiceData.productDetails?.length || 0} items`);
-  
-  // Log the actual product details being used
-  if (invoiceData.productDetails && invoiceData.productDetails.length > 0) {
-    invoiceData.productDetails.forEach((product: any, index: number) => {
-      this.logger.log(`   - Product ${index + 1}: ${product.materialCode}, Qty: ${product.quantity}, Price: ${product.pricePerWp}, Total: ${product.totalValue}`);
-    });
-  }
     // Check existing invoice (prevent duplicates)
     let existingInvoice;
     if (dto.opportunityId) {
