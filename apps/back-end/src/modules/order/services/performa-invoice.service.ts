@@ -37,26 +37,7 @@ export class ProformaInvoiceService {
 
 private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
   try {
-    // Use provided shipToParty from DTO if available, but keep soldToParty from config
-    if (dto.shipToParty) {
-      this.logger.log('✅ Using provided shipToParty from DTO with config soldToParty');
-      
-      const baseData = this.getHardcodedInvoiceData();
-      
-      return {
-        ...baseData,
-        // Keep soldTo from config (hardcoded data)
-        soldTo: baseData.soldTo,
-        // Use shipTo from DTO
-        shipTo: {
-          address: this.formatAddressForInvoice(dto.shipToParty)
-        },
-        // Include product details for template rendering
-        productDetails: dto.productDetails || []
-      };
-    }
-
-    // Fallback to API data if shipToParty not provided in DTO
+    // Always try to fetch customer data from API first, regardless of DTO data
     const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
     
     let customerData;
@@ -98,7 +79,10 @@ private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvo
         email: addresses.soldToParty.email || baseData.soldTo.email
       } : baseData.soldTo,
       
-      shipTo: addresses.shipToParty ? {
+      // Use shipTo from DTO if provided, otherwise use API data
+      shipTo: dto.shipToParty ? {
+        address: this.formatAddressForInvoice(dto.shipToParty)
+      } : addresses.shipToParty ? {
         address: this.formatAddressForInvoice(addresses.shipToParty)
       } : baseData.shipTo,
       
@@ -107,17 +91,18 @@ private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvo
     };
 
     this.logger.log(`✅ Using customer data: ${dynamicData.soldTo.name}`);
+    this.logger.log(`✅ Ship To Address: ${dynamicData.shipTo.address}`);
     return dynamicData;
     
   } catch (error) {
-    this.logger.error('❌ Error fetching dynamic customer data, using config data with DTO shipTo:', error.message);
+    this.logger.error('❌ Error fetching dynamic customer data, using fallback data:', error.message);
     
-    // Fallback to config data with DTO shipToParty
+    // Fallback logic when API fails
     const baseData = this.getHardcodedInvoiceData();
     
     return {
       ...baseData,
-      // Always use soldTo from config
+      // Use soldTo from config
       soldTo: baseData.soldTo,
       // Use shipTo from DTO if available, otherwise use config
       shipTo: dto.shipToParty ? {
