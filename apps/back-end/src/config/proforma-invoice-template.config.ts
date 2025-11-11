@@ -295,6 +295,8 @@ export const ProformaInvoiceTemplate = `
                             <span class="contact-value">{{company.cnNo}}</span>
                             <span class="contact-label">GSTN PAN:</span>
                             <span class="contact-value">{{company.gstnPanNo}}</span>
+                            <span class="contact-label">Our GSTIN:</span>
+                            <span class="contact-value">{{company.ourGstIN}}</span>
                         </div>
                     </div>
                 </div>
@@ -328,18 +330,7 @@ export const ProformaInvoiceTemplate = `
                 </div>
                 <div class="detail-column">
                     <div class="billing-details">
-                        <div class="billing-row">
-                            <span class="billing-label">Billing No:</span>
-                            <span class="billing-value">{{billingDetails.billingNo}}</span>
-                        </div>
-                        <div class="billing-row">
-                            <span class="billing-label">Billing Date:</span>
-                            <span class="billing-value">{{billingDetails.billingDate}}</span>
-                        </div>
-                        <div class="billing-row">
-                            <span class="billing-label">Doc. Curr:</span>
-                            <span class="billing-value">{{billingDetails.docCurrency}}</span>
-                        </div>
+                     
                         <div class="billing-row">
                             <span class="billing-label">Cust. PO:</span>
                             <span class="billing-value">{{billingDetails.customerPO}}</span>
@@ -348,9 +339,13 @@ export const ProformaInvoiceTemplate = `
                             <span class="billing-label">PO Date:</span>
                             <span class="billing-value">{{billingDetails.poDate}}</span>
                         </div>
+                          <div class="billing-row">
+                            <span class="billing-label">PI No.:</span>
+                            <span class="billing-value">{{billingDetails.customerPO}}</span>
+                        </div>
                         <div class="billing-row">
-                            <span class="billing-label">PO Amended Date:</span>
-                            <span class="billing-value">{{billingDetails.poAmendedDate}}</span>
+                            <span class="billing-label">PI Date:</span>
+                            <span class="billing-value">{{billingDetails.poDate}}</span>
                         </div>
                     </div>
                 </div>
@@ -371,6 +366,7 @@ export const ProformaInvoiceTemplate = `
                     <th>Quantity</th>
                     <th>Unit</th>
                     <th>Value</th>
+                    <th>Curr</th>
                 </tr>
             </thead>
             <tbody>
@@ -383,6 +379,7 @@ export const ProformaInvoiceTemplate = `
                     <td class="text-right">{{formatCurrency this.quantity}}</td>
                     <td>{{this.unit}}</td>
                     <td class="text-right">₹{{formatCurrency this.value}}</td>
+                     <td class="text-right">INR</td>
                 </tr>
                 {{/each}}
             </tbody>

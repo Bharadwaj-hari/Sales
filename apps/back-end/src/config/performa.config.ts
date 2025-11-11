@@ -14,18 +14,19 @@ export const ProformaInvoiceConfig = {
       state: "WEST BENGAL",
       country: "India",
       fax: "",
-      phone: "6380006942",
-      email: "haribalbharadwaj@gmail.com",
+      phone: "",
+      email: "customercare@vikramsolar.com",
       web: "www.vikramsolar.com",
-      cnNo: "U18101WB2009PTC106448",
-      gstnPanNo: "AABCV158BD"
+      cnNo: "U18100WB2005PLC106448",
+      gstnPanNo: "AABCI5168D",
+      ourGstIN: "19AABCI5168D1ZL"
     },
     soldTo: {
       name: "Everrevo Energy Private Limited",
       address: "SHOP NO 412, RED CORAL OPP TO CADILA CIRCLE, HANI VILLAGE Valodana - 390022, Gujarat",
       pan: "PAN: AAFCE3309J",
       gstn: "GSTN: 24AAFCE3309J1ZU",
-      email: ""
+      email: " "
     },
     shipTo: {
       address: "Halvad - Enerpac B2, Dipdaya & 451, Supadka, 363330 Dugariya & Supadka, Halvad, Morbi"
