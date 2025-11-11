@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect,useRef} from "react";
 import Stepper from "../components/common/Stepper/Stepper";
 import { toast } from "react-toastify";
 import { useAuthStore } from "../store/auth.store";
@@ -651,6 +651,9 @@ export default function SubOrderFullDetails() {
   const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
   const [isSendingException, setIsSendingException] = useState(false);
   const { createInvoice } = useProformaInvoiceStore();
+  const [showProformaPopup, setShowProformaPopup] = useState(false);
+  const [customerPO, setCustomerPO] = useState('');
+const [poDate, setPoDate] = useState('');
 
   const [dispatchOrderPopup, setDispatchOrderPopup] = useState<DispatchOrderPopupState>({
   isOpen: false,
@@ -699,6 +702,177 @@ const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
+
+// Proforma Invoice Popup Component - UPDATED: Fixed input focus issue
+const ProformaInvoicePopup = ({ 
+  isOpen, 
+  onClose, 
+  onGenerate,
+  customerPO,
+  setCustomerPO,
+  poDate,
+  setPoDate 
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onGenerate: () => void;
+  customerPO: string;
+  setCustomerPO: (value: string) => void;
+  poDate: string;
+  setPoDate: (value: string) => void;
+}) => {
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  // Handle click outside to close
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (popupRef.current && !popupRef.current.contains(event.target as Node)) {
+        onClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen, onClose]);
+
+  // Focus management
+  useEffect(() => {
+    if (isOpen && popupRef.current) {
+      // Focus on first input when popup opens
+      const firstInput = popupRef.current.querySelector('input');
+      if (firstInput) {
+        setTimeout(() => firstInput.focus(), 100);
+      }
+    }
+  }, [isOpen]);
+
+  const handleGenerate = () => {
+    if (!customerPO.trim() || !poDate) {
+      toast.error("Please fill in both Customer PO and PO Date");
+      return;
+    }
+    onGenerate();
+  };
+
+  const handleInputChange = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setter(e.target.value);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Prevent event propagation for input keys
+    if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
+      e.stopPropagation();
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* Overlay Background */}
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.3)",
+          transition: "opacity 0.3s ease",
+          zIndex: 50,
+        }}
+        onClick={onClose} // Close when clicking on overlay
+      />
+      
+      {/* Popup Content */}
+      <div className="fixed inset-0 z-50 flex justify-end">
+        <div 
+          ref={popupRef}
+          className="bg-white rounded-l-lg p-6 w-11/12 max-w-md h-full overflow-y-auto transform transition-transform duration-300 ease-in-out"
+          style={{
+            boxShadow: "-4px 0 16px rgba(0, 0, 0, 0.1)"
+          }}
+          onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside popup
+        >
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-semibold">Generate Proforma Invoice</h2>
+            <button
+              onClick={onClose}
+              className="text-gray-500 hover:text-gray-700 text-2xl font-light bg-transparent border-none cursor-pointer"
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+          
+          <p className="text-sm text-gray-600 mb-4">
+            Please enter Customer Purchase Order details
+          </p>
+
+          {/* Customer PO Input */}
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Customer PO Number *
+            </label>
+            <input
+              type="text"
+              value={customerPO}
+              onChange={handleInputChange(setCustomerPO)}
+              onKeyDown={handleKeyDown}
+              placeholder="Enter Customer PO Number"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+              autoFocus
+            />
+          </div>
+
+          {/* PO Date Input */}
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              PO Date *
+            </label>
+            <input
+              type="date"
+              value={poDate}
+              onChange={handleInputChange(setPoDate)}
+              onKeyDown={handleKeyDown}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              required
+            />
+          </div>
+
+          {/* Buttons */}
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 transition-colors"
+              type="button"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleGenerate}
+              disabled={!customerPO.trim() || !poDate}
+              className={`px-4 py-2 rounded text-white transition-colors ${
+                !customerPO.trim() || !poDate
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-700"
+              }`}
+              type="button"
+            >
+              Generate Proforma Invoice
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};
 
   useEffect(() => {
   const fetchAccountInformation = async () => {
@@ -991,25 +1165,169 @@ const refreshDispatchOrders = () => {
     console.log('Current editData products:', editData?.subOrder.products);
   }, [editData?.subOrder.products]);
 
-  const handleGenerateProformaInvoice = async () => {
-    try {
-      const payload = {
-        opportunityId: null,
-        splitOrderId: splitId,
-        invoiceData: {},
-        createdBy: user.id,
-      };
-
-      const response = await createInvoice(payload);
-
-      if (response) {
-        console.log("Created Invoice:", response);
-        navigate(`/performa-invoice/${response.id}`);
-      }
-    } catch (error) {
-      console.error("❌ Failed to create Proforma Invoice:", error);
+const handleGenerateProformaInvoice = async () => {
+  try {
+    // Validate inputs
+    if (!customerPO.trim() || !poDate) {
+      toast.error("Please fill in both Customer PO and PO Date");
+      return;
     }
-  };
+
+    // Collect all product details from both main section and approval sections
+    const allProductDetails = [];
+
+    // 1. Add products from main section
+    if (editData?.subOrder.products) {
+      editData.subOrder.products
+        .filter(p => !p.isRemoved)
+        .forEach(product => {
+          const displayValues = getProductDisplayValues(product);
+          
+          // Convert pricePerWp to number if it's a string
+          const pricePerWp = typeof displayValues.pricePerWp === 'string' 
+            ? parseFloat(displayValues.pricePerWp) 
+            : displayValues.pricePerWp;
+
+          allProductDetails.push({
+            materialCode: product.code,
+            materialDescription: product.name || selectedOrder.lineItems[0]?.material_description || '',
+            wattPeak: product.wattPeak || selectedOrder.lineItems[0]?.wattPeak || '',
+            quantity: displayValues.quantity,
+            pricePerWp: pricePerWp,
+            totalValue: displayValues.totalValue,
+            salesOrderItem: product.salesOrderItem || "000010",
+            reason: product.reason,
+            isNew: product.isNew,
+            CRDD: product.CRDD || subOrderData?.masterOrder.crdd
+          });
+        });
+    }
+
+    // 2. Add products from approval sections
+    approvalGroups.forEach((group, groupIndex) => {
+      group.products.forEach((product, productIndex) => {
+        const key = `${groupIndex}-${productIndex}`;
+        const editedQuantity = editedApprovalQuantities[key];
+        const editedPrice = editedApprovalPrices[key];
+        
+        // Convert pricePerWp to number if it's a string
+        const pricePerWp = editedPrice !== undefined 
+          ? (typeof editedPrice === 'string' ? parseFloat(editedPrice) : editedPrice)
+          : (typeof product.pricePerWp === 'string' ? parseFloat(product.pricePerWp) : product.pricePerWp);
+
+        allProductDetails.push({
+          materialCode: product.materialCode,
+          materialDescription: product.materialDescription || '',
+          wattPeak: product.wattPeak || '',
+          quantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
+          pricePerWp: pricePerWp,
+          totalValue: product.total,
+          salesOrderItem: product.salesOrderItem || "000010",
+          reason: product.reason || approvalReasons[key] || approvalQtyReasons[key],
+          isNew: product.isNew,
+          CRDD: product.crdd || subOrderData?.masterOrder.crdd,
+          source: 'approval_section'
+        });
+      });
+    });
+
+    // 3. FILTER: Remove duplicate salesOrderItems, keep only the latest one
+    const uniqueProductDetails = filterLatestSalesOrderItemsForProforma(allProductDetails);
+
+    // 4. Get shipTo party details (clean up unnecessary properties)
+    const shipToPartyDetails = accountInfo?.shipToParties?.find(
+      (party: any) => party.value === subOrderData?.delivery.shipTo
+    ) || {
+      name: subOrderData?.subOrder.customer || '',
+      street: currentSubOrder?.accountInfo?.shipToFullAddress || '',
+      city: '',
+      postalCode: '',
+      region: '',
+      country: 'IN',
+      telephone: '',
+      email: ''
+    };
+
+    // Clean up shipToParty - remove unnecessary properties
+    const cleanShipToParty = {
+      name: shipToPartyDetails.name,
+      street: shipToPartyDetails.street,
+      city: shipToPartyDetails.city,
+      postalCode: shipToPartyDetails.postalCode,
+      region: shipToPartyDetails.region,
+      country: shipToPartyDetails.country,
+      telephone: shipToPartyDetails.telephone,
+      email: shipToPartyDetails.email
+    };
+
+    // Remove soldToPartyDetails and soldToParty since backend handles it
+    const payload = {
+      opportunityId: null,
+      splitOrderId: splitId,
+      invoiceData: {}, // Keep existing structure
+      productDetails: uniqueProductDetails,
+      shipToParty: cleanShipToParty,
+      customerPO: customerPO, // Add Customer PO
+      poDate: poDate, // Add PO Date
+      // REMOVED: soldToPartyDetails and soldToParty
+      createdBy: user.id,
+    };
+
+    console.log("Sending Proforma Invoice Payload:", payload);
+
+    const response = await createInvoice(payload);
+
+    if (response) {
+      console.log("Created Invoice:", response);
+      toast.success("Proforma invoice generated successfully!");
+      
+      // Close the popup and reset form
+      setShowProformaPopup(false);
+      setCustomerPO('');
+      setPoDate('');
+      
+      navigate(`/performa-invoice/${response.id}`);
+    }
+  } catch (error) {
+    console.error("❌ Failed to create Proforma Invoice:", error);
+    toast.error("Failed to generate proforma invoice");
+  }
+};
+
+// NEW: Function to filter only the latest salesOrderItem for proforma invoice
+const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
+  // Group by salesOrderItem and materialCode combination
+  const productMap = new Map();
+
+  products.forEach(product => {
+    const key = `${product.salesOrderItem}-${product.materialCode}`;
+    
+    // If we haven't seen this combination, or if this product is newer (has edits or from approval section)
+    if (!productMap.has(key)) {
+      productMap.set(key, product);
+    } else {
+      const existingProduct = productMap.get(key);
+      
+      // Priority: products with edits > products from approval section > main section
+      const currentHasEdits = product.source === 'approval_section' || 
+        (product.editedQuantity !== undefined) || 
+        (product.editedPrice !== undefined);
+      
+      const existingHasEdits = existingProduct.source === 'approval_section' || 
+        (existingProduct.editedQuantity !== undefined) || 
+        (existingProduct.editedPrice !== undefined);
+      
+      if (currentHasEdits && !existingHasEdits) {
+        productMap.set(key, product);
+      } else if (product.source === 'approval_section' && existingProduct.source !== 'approval_section') {
+        productMap.set(key, product);
+      }
+      // Otherwise keep the existing one
+    }
+  });
+
+  return Array.from(productMap.values());
+};
 
 
   const validateLineItemChanges = (): boolean => {
@@ -3530,12 +3848,13 @@ const refreshDispatchOrders = () => {
               </>
             ) : (
               <div className="flex gap-x-2">
-                <button
-                  onClick={handleGenerateProformaInvoice}
-                  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
-                >
-                  Generate Perfoma Invoice
-                </button>
+
+<button
+  onClick={() => setShowProformaPopup(true)}
+  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+>
+  Generate Performa Invoice
+</button>
                 <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                   Edit
                 </button>
@@ -3703,6 +4022,7 @@ const refreshDispatchOrders = () => {
             </div>
           )}
         </div>
+ 
 
         <div className="mb-6">
           {Object.entries(
@@ -5388,6 +5708,21 @@ const refreshDispatchOrders = () => {
           </div>
         )}
       </div>
+
+      {/* Proforma Invoice Popup */}
+<ProformaInvoicePopup
+  isOpen={showProformaPopup}
+  onClose={() => {
+    setShowProformaPopup(false);
+    setCustomerPO('');
+    setPoDate('');
+  }}
+  onGenerate={handleGenerateProformaInvoice}
+  customerPO={customerPO}
+  setCustomerPO={setCustomerPO}
+  poDate={poDate}
+  setPoDate={setPoDate}
+/>
 
       {/* Dispatch Order Popup */}
    <DispatchOrderPopup

@@ -670,39 +670,28 @@ async createDoNumber(soNumber: string, shipmentRoute: string, dispatchPayload?: 
       console.log('🔄 Creating multiple dispatch orders for:', lineItems);
       console.log('📦 Total dispatch quantity:', totalQuantity);
 
-      // Build SalesItem and DeliveryQty strings for specific line items
+           let SalesItem = '';
       let DeliveryQty = '';
-      let SalesItem = '';
       let SalesUnit = '';
+      let ShipmentRoute = '';
 
-      // Create a map of sales order items to quantities from the payload
-      const dispatchQuantities = new Map();
-      lineItems.forEach(item => {
-        const key = item.salesOrderItem || "000010";
-        dispatchQuantities.set(key, item.quantity);
+      // Handle multiple sales items with route + qty
+      lineItems.forEach((item, index) => {
+        const salesItemKey = item.salesOrderItem || "000010";
+        const dispatchQuantity = item.quantity || "0";
+        const route = item.shipmentRoute || shipmentRoute || "IN0001";
+
+        SalesItem += `${salesItemKey},`;
+        DeliveryQty += `${dispatchQuantity},`;
+        SalesUnit += `EA,`;
+        ShipmentRoute += `${route},`;
       });
 
-      // Match with the actual sales order items
-      foundSalesOrder.d.to_Item.results.forEach((item) => {
-        const salesItemKey = item.SalesOrderItem;
-        const dispatchQuantity = dispatchQuantities.get(salesItemKey);
-
-        if (dispatchQuantity !== undefined) {
-          SalesItem += salesItemKey + ',';
-          DeliveryQty += dispatchQuantity + ',';
-          SalesUnit += 'EA,';
-        }
-      });
-
-      // Remove trailing commas
+      // Clean up trailing commas
       SalesItem = SalesItem.replace(/,$/, '');
       DeliveryQty = DeliveryQty.replace(/,$/, '');
       SalesUnit = SalesUnit.replace(/,$/, '');
-
-      // Validate that we found matching items
-      if (SalesItem === '' || DeliveryQty === '') {
-        throw new Error('No matching sales order items found for the selected line items');
-      }
+      ShipmentRoute = ShipmentRoute.replace(/,$/, '');
 
       const data = {
         d: {
@@ -711,11 +700,12 @@ async createDoNumber(soNumber: string, shipmentRoute: string, dispatchPayload?: 
           ShippingPoint,
           DeliveryQty,
           SalesUnit,
-          ShipmentRoute: shipmentRoute,
+          ShipmentRoute,
         },
       };
 
-      console.log('📤 Multiple Dispatch SAP Payload:', data);
+      console.log('📤 Multiple Dispatch SAP Payload:', JSON.stringify(data, null, 2));
+
 
       // ✅ Create DO in SAP for multiple items
       const response = await createDoFromSAP(data);

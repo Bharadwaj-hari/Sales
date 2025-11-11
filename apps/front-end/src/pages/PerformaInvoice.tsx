@@ -8,14 +8,15 @@ import { useParams } from "react-router-dom";
 import axios from 'axios';
 import { useProformaInvoiceStore } from "../store/performaInvoice.store";
 
-interface InvoiceItem {
-  itemCode: string;
+interface ProductDetail {
+  materialCode: string;
   materialDescription: string;
-  hsnCode: string;
-  pricePerModule: number;
+  wattPeak: string;
   quantity: number;
-  unit: string;
-  value: number;
+  pricePerWp: number;
+  totalValue: number;
+  salesOrderItem: string;
+  CRDD: string;
 }
 
 interface InvoiceData {
@@ -31,12 +32,14 @@ interface InvoiceData {
     web: string;
     cnNo: string;
     gstnPanNo: string;
+    ourGstIN: string;
   };
   soldTo: {
     name: string;
     address: string;
     pan: string;
     gstn: string;
+    email: string;
   };
   shipTo: {
     address: string;
@@ -49,7 +52,8 @@ interface InvoiceData {
     poDate: string;
     poAmendedDate: string;
   };
-  items: InvoiceItem[];
+  productDetails: ProductDetail[];
+  items?: any[]; // Optional fallback
   totals: {
     basicValue: number;
     gstPercent: number;
@@ -69,10 +73,9 @@ const ProFormaInvoice: React.FC = () => {
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [email, setEmail] = useState("");
 
-
   useEffect(() => {
     if (invoiceId) {
-      fetchInvoiceById(invoiceId); // fetch via store and service
+      fetchInvoiceById(invoiceId);
     }
   }, [invoiceId, fetchInvoiceById]);
 
@@ -85,8 +88,6 @@ const ProFormaInvoice: React.FC = () => {
     }
   }, [invoiceData]);
 
-
-
   const formatCurrency = (amount: number): string => {
     return new Intl.NumberFormat('en-IN', {
       maximumFractionDigits: 2,
@@ -95,12 +96,6 @@ const ProFormaInvoice: React.FC = () => {
   };
 
   const numberToWords = (num: number): string => {
-    // Simplified number to words converter - you might want to use a library for production
-    const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-    const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-
-    // For demo purposes, returning simplified version
     if (num === 152462419.00) {
       return "Rupees Fifteen Crore Twenty Four Lakh Sixty Two Thousand Four Hundred Nineteen Only";
     }
@@ -109,6 +104,40 @@ const ProFormaInvoice: React.FC = () => {
     }
     return `Rupees ${formatCurrency(num)} Only`;
   };
+
+  // Get products from productDetails or fallback to items
+  const getProducts = () => {
+    if (invoiceData?.productDetails && invoiceData.productDetails.length > 0) {
+      return invoiceData.productDetails;
+    }
+    // Fallback to items array if productDetails doesn't exist
+    return invoiceData?.items || [];
+  };
+
+  const products = getProducts();
+
+  // Calculate totals dynamically
+  const calculateTotals = () => {
+    const basicValue = products.reduce((sum, product) => {
+      const productValue = product?.totalValue || (product?.quantity * product?.pricePerWp) || 0;
+      return sum + productValue;
+    }, 0);
+
+    const gstPercent = 5; // 5% GST
+    const gstAmount = (basicValue * gstPercent) / 100;
+    const total = basicValue + gstAmount;
+
+    return {
+      basicValue,
+      gstPercent,
+      gstAmount,
+      total,
+      grandTotal: total, // For amount in words
+      balanceAmount: total // For amount in words
+    };
+  };
+
+  const calculatedTotals = calculateTotals();
 
   const downloadPDF = async () => {
     if (!invoiceRef.current) return;
@@ -120,11 +149,8 @@ const ProFormaInvoice: React.FC = () => {
       const pageHeight = 297;
       const margin = 10;
 
-      // Get the total height of the content
       const totalHeight = element.scrollHeight;
-
-      // Calculate how many pages we need
-      const contentHeightPerPage = (pageHeight - (2 * margin)) * 3.78; // Convert mm to pixels (approx)
+      const contentHeightPerPage = (pageHeight - (2 * margin)) * 3.78;
       const totalPages = Math.ceil(totalHeight / contentHeightPerPage);
 
       let currentPage = 1;
@@ -143,7 +169,6 @@ const ProFormaInvoice: React.FC = () => {
           height: contentHeightPerPage,
           y: (currentPage - 1) * contentHeightPerPage,
           onclone: (clonedDoc) => {
-            // Fix styling for PDF
             const elements = clonedDoc.querySelectorAll('*');
             elements.forEach(el => {
               const styles = window.getComputedStyle(el);
@@ -163,7 +188,7 @@ const ProFormaInvoice: React.FC = () => {
         currentPage++;
       }
 
-      pdf.save(`proforma-invoice-${invoiceData?.billingDetails.billingNo}.pdf`);
+      pdf.save(`proforma-invoice-${invoiceData?.billingDetails?.billingNo || invoiceId}.pdf`);
 
     } catch (error) {
       console.error('Error generating PDF:', error);
@@ -183,7 +208,6 @@ const ProFormaInvoice: React.FC = () => {
       alert("Failed to send Performa Invoice. Please try again.");
     }
   };
-
 
   return (
     <div>
@@ -230,6 +254,8 @@ const ProFormaInvoice: React.FC = () => {
                           <span className="break-all text-left">{invoiceData?.company?.cnNo}</span>
                           <span className="font-medium text-left">GSTN PAN:</span>
                           <span className="break-all text-left">{invoiceData?.company?.gstnPanNo}</span>
+                          <span className="font-medium text-left">Our GSTIN:</span>
+                          <span className="break-all text-left">{invoiceData?.company?.ourGstIN}</span>
                         </div>
                       </div>
                     </div>
@@ -287,35 +313,39 @@ const ProFormaInvoice: React.FC = () => {
                   <div className="absolute left-3/4 top-0 bottom-0 border-l border-[#9E9E9E] -translate-x-1/2"></div>
 
                   {/* Section 4: PO Details */}
-                  <div className="pl-6">
-                    <div className="space-y-2 text-xs">
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-[#3D404A] whitespace-nowrap">Billing No:</span>
-                        <span className="text-gray-500 ml-2 text-right">{invoiceData?.billingDetails?.billingNo}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">Billing Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.billingDate}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">Doc. Curr:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.docCurrency}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">Cust. PO:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.customerPO}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">PO Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.poDate}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-gray-700 whitespace-nowrap">PO Amended Date:</span>
-                        <span className="text-gray-600 ml-2 text-right">{invoiceData?.billingDetails?.poAmendedDate}</span>
-                      </div>
-                    </div>
-                  </div>
-
+                 <div className="pl-6">
+  <div className="space-y-2 text-xs">
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">Cust. PO:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.customerPO || 'Not Provided'}
+      </span>
+    </div>
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">PO Date:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.poDate ? 
+          new Date(invoiceData.billingDetails.poDate).toLocaleDateString('en-GB') : 
+          'Not Provided'
+        }
+      </span>
+    </div>
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">PI No.:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.billingNo || invoiceId}
+      </span>
+    </div>
+    <div className="flex justify-between items-center">
+      <span className="font-semibold text-gray-700 whitespace-nowrap">PI Date:</span>
+      <span className="text-gray-600 ml-2 text-right">
+        {invoiceData?.billingDetails?.billingDate || 
+          new Date().toLocaleDateString('en-GB')
+        }
+      </span>
+    </div>
+  </div>
+</div>
                 </div>
               </div>
             </div>
@@ -327,23 +357,33 @@ const ProFormaInvoice: React.FC = () => {
                   <tr className="bg-gray-100">
                     <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Item Code</th>
                     <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Material Description</th>
-                    <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">HSN Code</th>
-                    <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Price Per Module</th>
+                    <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Price Per WP</th>
                     <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Quantity</th>
                     <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Unit</th>
                     <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Value</th>
+                    <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700">Currency</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {invoiceData?.items?.map((item, index) => (
+                  {products.map((product: any, index: number) => (
                     <tr key={index}>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item?.itemCode}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item?.materialDescription}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item?.hsnCode}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">₹{formatCurrency(item?.pricePerModule)}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">{formatCurrency(item?.quantity)}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600">{item.unit}</td>
-                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">₹{formatCurrency(item?.value)}</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600">
+                        {product?.materialCode || `ITEM-${index + 1}`}
+                      </td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600">
+                        {product?.materialDescription}
+                      </td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">
+                        ₹{formatCurrency(product?.pricePerWp || 0)}
+                      </td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">
+                        {formatCurrency(product?.quantity || 0)}
+                      </td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600">EA</td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">
+                        ₹{formatCurrency(product?.totalValue || (product?.quantity * product?.pricePerWp) || 0)}
+                      </td>
+                      <td className="border border-gray-300 px-3 py-2 text-gray-600 text-right">INR</td>
                     </tr>
                   ))}
                 </tbody>
@@ -359,31 +399,20 @@ const ProFormaInvoice: React.FC = () => {
                 <div className="space-y-0">
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
                     <span className="font-semibold text-gray-700">Basic Value</span>
-                    <span className="font-semibold text-gray-700">₹{formatCurrency(invoiceData?.totals?.basicValue)}</span>
+                    <span className="font-semibold text-gray-700">₹{formatCurrency(calculatedTotals.basicValue)}</span>
                   </div>
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
-                    <span className="text-gray-500">GST {invoiceData?.totals?.gstPercent}%</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.gstAmount)}</span>
+                    <span className="text-gray-500">GST {calculatedTotals.gstPercent}%</span>
+                    <span className="text-gray-600">₹{formatCurrency(calculatedTotals.gstAmount)}</span>
                   </div>
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
                     <span className="font-semibold text-gray-700">Total</span>
-                    <span className="text-600 text-[#3E97FF]">₹{formatCurrency(invoiceData?.totals?.total)}</span>
+                    <span className="text-600 text-[#3E97FF]">₹{formatCurrency(calculatedTotals.total)}</span>
                   </div>
+                
                   <div className="flex justify-between border-b border-gray-300 py-2 px-4">
-                    <span className="text-gray-500">Round Off</span>
-                    <span className="text-gray-600">{formatCurrency(invoiceData?.totals?.roundOff)}</span>
-                  </div>
-                  <div className="flex justify-between border-b-2 border-gray-400 py-2 px-4">
-                    <span className="text-gray-500">Grand Total</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.grandTotal)}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-gray-300 py-2 px-4">
-                    <span className="text-gray-500">Advance to be Adjusted</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.advanceAdjusted)}</span>
-                  </div>
-                  <div className="flex justify-between border-b-2 border-gray-400 py-2 px-4">
-                    <span className="text-gray-500">Balance + GST Amount</span>
-                    <span className="text-gray-600">₹{formatCurrency(invoiceData?.totals?.balanceAmount)}</span>
+                    <span className="text-gray-500">Advance</span>
+                    <span className="text-gray-600">None</span>
                   </div>
                 </div>
               </div>
@@ -396,17 +425,16 @@ const ProFormaInvoice: React.FC = () => {
                   Grand Total Amount in Words:
                 </p>
                 <p className="text-sm font-semibold text-gray-700">
-                  {numberToWords(invoiceData?.totals?.grandTotal)}
+                  {numberToWords(calculatedTotals.grandTotal)}
                 </p>
               </div>
               <div className="flex items-start gap-2">
                 <p className="text-sm font-semibold text-gray-700 whitespace-nowrap">Amount in Words (Balance):</p>
                 <p className="text-sm font-semibold text-gray-700">
-                  {numberToWords(invoiceData?.totals?.balanceAmount)}
+                  {numberToWords(calculatedTotals.balanceAmount)}
                 </p>
               </div>
             </div>
-
 
             {/* Terms and Conditions Section */}
             <div className="mt-15">
@@ -468,15 +496,14 @@ const ProFormaInvoice: React.FC = () => {
                 </div>
               </div>
             </div>
-
           </div>
         </div>
       </div>
+
       {/* Download Button */}
       <div className="mt-8 flex justify-center gap-x-3 ml-[350px]">
-
         <button
-          onClick={downloadPDF} // <-- Add this
+          onClick={downloadPDF}
           className="flex items-center gap-2 border border-[#0080F7] px-3 py-1 rounded bg-white"
         >
           <p className="text-[#0080F7] m-0">Download as PDF</p>
@@ -490,9 +517,7 @@ const ProFormaInvoice: React.FC = () => {
           Send Performa Invoice
         </button>
       </div>
-
     </div>
-
   );
 };
 

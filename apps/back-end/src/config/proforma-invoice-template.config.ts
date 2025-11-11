@@ -295,6 +295,8 @@ export const ProformaInvoiceTemplate = `
                             <span class="contact-value">{{company.cnNo}}</span>
                             <span class="contact-label">GSTN PAN:</span>
                             <span class="contact-value">{{company.gstnPanNo}}</span>
+                            <span class="contact-label">Our GSTIN:</span>
+                            <span class="contact-value">{{company.ourGstIN}}</span>
                         </div>
                     </div>
                 </div>
@@ -329,18 +331,6 @@ export const ProformaInvoiceTemplate = `
                 <div class="detail-column">
                     <div class="billing-details">
                         <div class="billing-row">
-                            <span class="billing-label">Billing No:</span>
-                            <span class="billing-value">{{billingDetails.billingNo}}</span>
-                        </div>
-                        <div class="billing-row">
-                            <span class="billing-label">Billing Date:</span>
-                            <span class="billing-value">{{billingDetails.billingDate}}</span>
-                        </div>
-                        <div class="billing-row">
-                            <span class="billing-label">Doc. Curr:</span>
-                            <span class="billing-value">{{billingDetails.docCurrency}}</span>
-                        </div>
-                        <div class="billing-row">
                             <span class="billing-label">Cust. PO:</span>
                             <span class="billing-value">{{billingDetails.customerPO}}</span>
                         </div>
@@ -349,8 +339,12 @@ export const ProformaInvoiceTemplate = `
                             <span class="billing-value">{{billingDetails.poDate}}</span>
                         </div>
                         <div class="billing-row">
-                            <span class="billing-label">PO Amended Date:</span>
-                            <span class="billing-value">{{billingDetails.poAmendedDate}}</span>
+                            <span class="billing-label">PI No.:</span>
+                            <span class="billing-value">{{billingDetails.billingNo}}</span>
+                        </div>
+                        <div class="billing-row">
+                            <span class="billing-label">PI Date:</span>
+                            <span class="billing-value">{{billingDetails.billingDate}}</span>
                         </div>
                     </div>
                 </div>
@@ -366,11 +360,11 @@ export const ProformaInvoiceTemplate = `
                 <tr>
                     <th>Item Code</th>
                     <th>Material Description</th>
-                    <th>HSN Code</th>
                     <th>Price Per Module</th>
                     <th>Quantity</th>
                     <th>Unit</th>
                     <th>Value</th>
+                    <th>Curr</th>
                 </tr>
             </thead>
             <tbody>
@@ -378,11 +372,11 @@ export const ProformaInvoiceTemplate = `
                 <tr>
                     <td>{{this.itemCode}}</td>
                     <td>{{this.materialDescription}}</td>
-                    <td>{{this.hsnCode}}</td>
                     <td class="text-right">₹{{formatCurrency this.pricePerModule}}</td>
                     <td class="text-right">{{formatCurrency this.quantity}}</td>
                     <td>{{this.unit}}</td>
                     <td class="text-right">₹{{formatCurrency this.value}}</td>
+                    <td>{{../billingDetails.docCurrency}}</td>
                 </tr>
                 {{/each}}
             </tbody>
@@ -404,21 +398,10 @@ export const ProformaInvoiceTemplate = `
                     <span class="total-label">Total</span>
                     <span class="total-value">₹{{formatCurrency totals.total}}</span>
                 </div>
+               
                 <div class="total-row">
-                    <span class="total-label">Round Off</span>
-                    <span class="total-value">{{formatCurrency totals.roundOff}}</span>
-                </div>
-                <div class="total-row">
-                    <span class="total-label">Grand Total</span>
-                    <span class="total-value">₹{{formatCurrency totals.grandTotal}}</span>
-                </div>
-                <div class="total-row">
-                    <span class="total-label">Advance to be Adjusted</span>
-                    <span class="total-value">₹{{formatCurrency totals.advanceAdjusted}}</span>
-                </div>
-                <div class="total-row">
-                    <span class="total-label">Balance + GST Amount</span>
-                    <span class="total-value">₹{{formatCurrency totals.balanceAmount}}</span>
+                    <span class="total-label">Advance</span>
+                    <span class="total-value">None</span>
                 </div>
             </div>
         </div>

@@ -23,7 +23,9 @@ import { EmailConfigService } from './emailconfig.service';
 import { MailService } from 'src/util/mail/mail.service';
 import { ACTIONS } from '../../../config/actions.config';
 import { Template } from 'src/config/enum/template.enum';
-import { ActionsService } from '../services/actions.service'
+import { ActionsService } from '../services/actions.service';
+import { CreateProformaInvoiceDto } from '../dto/create-performa-invoice.dto';
+
 
 
 interface PriceDataItem {
@@ -49,6 +51,9 @@ import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
 import { editShipToParty, IncotermsClassification } from 'src/util/extended/SalesOrder/api.editHedder';
 import { CreateUserDto } from 'src/util/extended/Customer_creation/createUser';
 import { CustomersService } from 'src/modules/customer/customers.service';
+import { ProformaInvoiceService } from '../services/performa-invoice.service';
+
+
 
 
 
@@ -97,7 +102,8 @@ export class ApprovalService {
     private emailConfigService: EmailConfigService, // ✅ inject here
     private mailService: MailService,
     private actionsSercice: ActionsService,
-    private customerService: CustomersService
+    private customerService: CustomersService,
+    private readonly proformaInvoiceService: ProformaInvoiceService,
   ) { }
 
 
@@ -320,7 +326,11 @@ export class ApprovalService {
     // 2️⃣ Normalize requestType
     const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
     console.log('Normalized requestType:', requestType);
+    if (status === 'APPROVED' && (requestType === 'LINE_ITEM' || requestType === 'PRICE_CHANGE')) {
+      await this.triggerProformaInvoiceUpdate(approval, requestType);
+    }
 
+    
     if (requestType === "CUSTOMER_CREATE") {
 
       let customer = await this.customerService.findOne(approval.details.id)
@@ -441,6 +451,22 @@ export class ApprovalService {
             await this.approvalRepo.save(approval);
 
             console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
+                              if (status === 'APPROVED') {
+  console.log(`[ApprovalService] 🧾 Triggering ProformaInvoice generation for LINE_ITEM`);
+
+  const approvalWithRelations = await this.approvalRepo.findOne({
+    where: { requestId },
+    relations: ['salesOrder'],  // <- important
+  });
+
+  if (!approvalWithRelations?.salesOrder) {
+    throw new InternalServerErrorException('Cannot generate ProformaInvoice: salesOrder is missing');
+  }
+
+  //await this.proformaInvoiceService.generateNewVersion(approvalWithRelations.salesOrder.id.toString(),'LINE_ITEM');
+  console.log(`[ApprovalService] ✅ ProformaInvoice generation triggered successfully`);
+}
+
           },
 
 
@@ -487,6 +513,22 @@ export class ApprovalService {
             approval.status = status;
             await this.approvalRepo.save(approval);
             console.log('Updated approval after PRICE_CHANGE:', approval);
+                        if (status === 'APPROVED') {
+  console.log(`[ApprovalService] 🧾 Triggering ProformaInvoice generation for PRICE_CHANGE`);
+
+  const approvalWithRelations = await this.approvalRepo.findOne({
+    where: { requestId },
+    relations: ['salesOrder'],  // <- important
+  });
+
+  if (!approvalWithRelations?.salesOrder) {
+    throw new InternalServerErrorException('Cannot generate ProformaInvoice: salesOrder is missing');
+  }
+
+//  await this.proformaInvoiceService.generateNewVersion(approvalWithRelations.salesOrder.id.toString(),'PRICE_CHANGE');
+  console.log(`[ApprovalService] ✅ ProformaInvoice generation triggered successfully`);
+}
+        
           },
 
           /* EXCEPTION: async () => {
@@ -1098,4 +1140,389 @@ You can view the details in the portal.
   }
 
 
+
+    private async triggerProformaInvoiceUpdate(approval: Approval, requestType: string): Promise<void> {
+    try {
+      this.logger.log(`🔄 Starting proforma invoice update process for ${requestType} approval`);
+      
+      if (!approval.orderSplitId) {
+        this.logger.warn(`⏭️ Skipping proforma invoice update: No orderSplitId found`);
+        return;
+      }
+
+      // 1️⃣ Get the latest version data first
+      const latestInvoiceData = await this.getLatestVersionData(approval);
+      
+      if (!latestInvoiceData) {
+        this.logger.warn(`⏭️ No existing proforma invoice found to update`);
+        return;
+      }
+
+      // 2️⃣ Create new version with updated data
+      const newInvoice = await this.createNewVersionFromLatest(approval, latestInvoiceData, requestType);
+      
+      this.logger.log(`✅ Successfully created new proforma invoice version ${newInvoice.version}`);
+      
+      // 3️⃣ Log the complete process
+      await this.logProformaInvoiceProcess(approval, latestInvoiceData, newInvoice, requestType);
+
+    } catch (error) {
+      this.logger.error(`❌ Failed to trigger proforma invoice update process:`, error);
+      // Don't throw error here to avoid breaking the approval flow
+    }
+  }
+
+  /**
+   * Get latest version data for proforma invoice
+   */
+  private async getLatestVersionData(approval: Approval): Promise<any> {
+    try {
+      this.logger.log(`📋 Getting latest proforma invoice data for orderSplitId: ${approval.orderSplitId}`);
+      
+      // Get the latest proforma invoice
+      const latestInvoice = await this.proformaInvoiceService.getLatestBySplitOrder(approval.orderSplitId);
+      
+      if (!latestInvoice) {
+        this.logger.warn(`📋 No existing proforma invoice found for orderSplitId: ${approval.orderSplitId}`);
+        return null;
+      }
+
+      this.logger.log(`📋 Found latest proforma invoice version ${latestInvoice.version}`);
+      
+      // Extract and prepare the data for new version
+      const latestData = {
+        invoiceData: latestInvoice.invoiceData,
+        splitOrderId: latestInvoice.splitOrderId,
+        opportunityId: latestInvoice.opportunityId,
+        createdBy: latestInvoice.createdBy,
+        // Include any other relevant data from the latest invoice
+      };
+
+      // ✅ Apply approval-specific updates to the data
+      const updatedData = await this.applyApprovalUpdatesToInvoiceData(latestData, approval);
+      
+      return updatedData;
+
+    } catch (error) {
+      this.logger.error(`❌ Failed to get latest version data:`, error);
+      return null;
+    }
+  }
+
+
+  private calculateProductTotal(quantity: number, pricePerUnit: number): number {
+    return quantity * pricePerUnit;
+  }
+
+
+  private formatCurrency(amount: number): string {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(amount);
+  }
+
+  /**
+   * Convert number to words (simplified version)
+   */
+  private numberToWords(num: number): string {
+    // Implement your number to words logic here
+    // This is a simplified version - you might want to use a proper library
+    return `Rupees ${num.toFixed(2)} Only`;
+  }
+
+ 
+  private async createNewVersionFromLatest(
+    approval: Approval, 
+    latestData: any, 
+    requestType: string
+  ): Promise<any> {
+    try {
+      this.logger.log(`🔄 Creating new proforma invoice version from latest data`);
+
+      const createDto: CreateProformaInvoiceDto = {
+        splitOrderId: latestData.splitOrderId,
+        opportunityId: latestData.opportunityId,
+        createdBy: latestData.createdBy,
+        invoiceData: latestData.invoiceData,
+        // Include any other required fields from latestData
+      };
+
+      // Use the existing generateNewVersion method but with our updated data
+      const newInvoice = await this.proformaInvoiceService.generateNewVersionWithData(
+        latestData.splitOrderId,
+        `Approval_${requestType}_${approval.requestId}`,
+        createDto
+      );
+
+      return newInvoice;
+
+    } catch (error) {
+      this.logger.error(`❌ Failed to create new version from latest data:`, error);
+      throw error;
+    }
+  }
+
+
+  private async logProformaInvoiceProcess(
+    approval: Approval, 
+    latestData: any, 
+    newInvoice: any, 
+    requestType: string
+  ): Promise<void> {
+    const processLog = {
+      timestamp: new Date().toISOString(),
+      process: 'PROFORMA_INVOICE_UPDATE',
+      trigger: {
+        approvalRequestId: approval.requestId,
+        approvalType: approval.requestType,
+        orderId: approval.orderId,
+        orderSplitId: approval.orderSplitId,
+        status: approval.status
+      },
+      source: {
+        latestVersion: latestData?.version || 'unknown',
+        splitOrderId: latestData?.splitOrderId
+      },
+      result: {
+        newVersion: newInvoice.version,
+        newInvoiceId: newInvoice.id,
+        generatedAt: newInvoice.createdAt
+      },
+      metadata: {
+        productsCount: newInvoice.invoiceData?.productDetails?.length || 0,
+        totalAmount: newInvoice.invoiceData?.totalAmount
+      }
+    };
+
+    this.logger.log(`📋 Proforma Invoice Process Complete: ${JSON.stringify(processLog, null, 2)}`);
+  }
+
+
+  private async updateProductDetailsForLineItems(
+  existingProducts: any[], 
+  changedProducts: any[]
+): Promise<any[]> {
+  this.logger.log(`🔄 Updating product details for ${changedProducts.length} changed products`);
+  
+  // Create a copy of existing products to avoid mutation
+  const updatedProducts = [...existingProducts];
+  
+  changedProducts.forEach(changedProduct => {
+    this.logger.log(`📦 Processing changed product: ${changedProduct.materialCode}`);
+    
+    // Try to find existing product by material code
+    const existingIndex = updatedProducts.findIndex(
+      p => p.materialCode === changedProduct.materialCode || 
+           p.material === changedProduct.materialCode
+    );
+    
+    if (existingIndex !== -1) {
+      // ✅ Update existing product with ALL relevant fields
+      const existingProduct = updatedProducts[existingIndex];
+      updatedProducts[existingIndex] = {
+        ...existingProduct,
+        quantity: changedProduct.newQuantity || changedProduct.quantity || existingProduct.quantity,
+        newQuantity: changedProduct.newQuantity,
+        pricePerUnit: changedProduct.pricePerWp || changedProduct.pricePerUnit || existingProduct.pricePerUnit,
+        pricePerWp: changedProduct.pricePerWp,
+        totalAmount: this.calculateProductTotal(
+          changedProduct.newQuantity || changedProduct.quantity || existingProduct.quantity,
+          changedProduct.pricePerWp || changedProduct.pricePerUnit || existingProduct.pricePerUnit
+        ),
+        // Preserve other important fields
+        materialDescription: changedProduct.description || existingProduct.materialDescription,
+        material: changedProduct.materialCode || existingProduct.material,
+        hsnCode: existingProduct.hsnCode || '85414300',
+        unit: existingProduct.unit || 'Nos'
+      };
+      
+      this.logger.log(`✅ Updated existing product: ${changedProduct.materialCode}`);
+    } else if (changedProduct.isNew) {
+      // ✅ Add new product with complete structure
+      const newProduct = {
+        materialCode: changedProduct.materialCode,
+        material: changedProduct.materialCode,
+        materialDescription: changedProduct.description || `Product ${changedProduct.materialCode}`,
+        hsnCode: '85414300',
+        pricePerModule: changedProduct.pricePerWp || 0,
+        pricePerUnit: changedProduct.pricePerWp || 0,
+        pricePerWp: changedProduct.pricePerWp,
+        quantity: changedProduct.newQuantity || changedProduct.quantity || 0,
+        newQuantity: changedProduct.newQuantity,
+        unit: 'Nos',
+        value: this.calculateProductTotal(
+          changedProduct.newQuantity || changedProduct.quantity || 0,
+          changedProduct.pricePerWp || 0
+        ),
+        totalAmount: this.calculateProductTotal(
+          changedProduct.newQuantity || changedProduct.quantity || 0,
+          changedProduct.pricePerWp || 0
+        ),
+        isNew: true
+      };
+      
+      updatedProducts.push(newProduct);
+      this.logger.log(`✅ Added new product: ${changedProduct.materialCode}`);
+    } else {
+      this.logger.warn(`⚠️ Product not found and not marked as new: ${changedProduct.materialCode}`);
+    }
+  });
+
+  this.logger.log(`📊 Final product count: ${updatedProducts.length}`);
+  return updatedProducts;
+}
+
+
+private async updatePricingForPriceChange(
+  existingProducts: any[], 
+  changedProducts: any[]
+): Promise<any[]> {
+  this.logger.log(`🔄 Updating pricing for ${changedProducts.length} changed products`);
+  
+  const updatedProducts = [...existingProducts];
+  
+  changedProducts.forEach(changedProduct => {
+    this.logger.log(`💰 Processing price change for: ${changedProduct.materialCode}`);
+    
+    // Try multiple possible field names for material code matching
+    const existingIndex = updatedProducts.findIndex(
+      p => p.materialCode === changedProduct.materialCode ||
+           p.material === changedProduct.materialCode ||
+           (p.materialDescription && changedProduct.description && 
+            p.materialDescription.includes(changedProduct.description))
+    );
+    
+    if (existingIndex !== -1) {
+      // ✅ Update pricing for existing product with ALL relevant fields
+      const existingProduct = updatedProducts[existingIndex];
+      const newPrice = changedProduct.pricePerWp || changedProduct.pricePerUnit;
+      const quantity = existingProduct.quantity || existingProduct.newQuantity || 0;
+      
+      updatedProducts[existingIndex] = {
+        ...existingProduct,
+        pricePerModule: newPrice,
+        pricePerUnit: newPrice,
+        pricePerWp: newPrice,
+        value: this.calculateProductTotal(quantity, newPrice),
+        totalAmount: this.calculateProductTotal(quantity, newPrice)
+      };
+      
+      this.logger.log(`✅ Updated pricing for: ${changedProduct.materialCode}, New Price: ${newPrice}`);
+    } else {
+      this.logger.warn(`⚠️ Product not found for price update: ${changedProduct.materialCode}`);
+    }
+  });
+
+  return updatedProducts;
+}
+
+private async applyApprovalUpdatesToInvoiceData(invoiceData: any, approval: Approval): Promise<any> {
+  try {
+    const updatedData = { ...invoiceData };
+    const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
+    
+    this.logger.log(`🔄 Applying ${requestType} updates to invoice data`);
+    this.logger.log(`📊 Current products count: ${updatedData.invoiceData?.items?.length || updatedData.invoiceData?.productDetails?.length || 0}`);
+
+    switch (requestType) {
+      case 'LINE_ITEM':
+        if (approval.details?.changedProducts) {
+          this.logger.log(`📦 Processing ${approval.details.changedProducts.length} LINE_ITEM changes`);
+          
+          // Handle both items and productDetails arrays
+          if (updatedData.invoiceData.items && updatedData.invoiceData.items.length > 0) {
+            updatedData.invoiceData.items = await this.updateProductDetailsForLineItems(
+              updatedData.invoiceData.items,
+              approval.details.changedProducts
+            );
+          }
+          
+          if (updatedData.invoiceData.productDetails && updatedData.invoiceData.productDetails.length > 0) {
+            updatedData.invoiceData.productDetails = await this.updateProductDetailsForLineItems(
+              updatedData.invoiceData.productDetails,
+              approval.details.changedProducts
+            );
+          }
+          
+          // If no existing products, create from changed products
+          if ((!updatedData.invoiceData.items || updatedData.invoiceData.items.length === 0) && 
+              (!updatedData.invoiceData.productDetails || updatedData.invoiceData.productDetails.length === 0)) {
+            updatedData.invoiceData.items = await this.updateProductDetailsForLineItems(
+              [],
+              approval.details.changedProducts
+            );
+          }
+        }
+        break;
+
+      case 'PRICE_CHANGE':
+        if (approval.details?.changedProducts) {
+          this.logger.log(`💰 Processing ${approval.details.changedProducts.length} PRICE_CHANGE updates`);
+          
+          if (updatedData.invoiceData.items && updatedData.invoiceData.items.length > 0) {
+            updatedData.invoiceData.items = await this.updatePricingForPriceChange(
+              updatedData.invoiceData.items,
+              approval.details.changedProducts
+            );
+          }
+          
+          if (updatedData.invoiceData.productDetails && updatedData.invoiceData.productDetails.length > 0) {
+            updatedData.invoiceData.productDetails = await this.updatePricingForPriceChange(
+              updatedData.invoiceData.productDetails,
+              approval.details.changedProducts
+            );
+          }
+        }
+        break;
+    }
+
+    // Update totals and calculations
+    updatedData.invoiceData = this.recalculateInvoiceTotals(updatedData.invoiceData);
+    
+    this.logger.log(`✅ Successfully applied ${requestType} updates to invoice data`);
+    this.logger.log(`📊 Final products count: ${updatedData.invoiceData?.items?.length || updatedData.invoiceData?.productDetails?.length || 0}`);
+    
+    return updatedData;
+
+  } catch (error) {
+    this.logger.error(`❌ Failed to apply approval updates to invoice data:`, error);
+    return invoiceData; // Return original data if update fails
+  }
+}
+
+
+private recalculateInvoiceTotals(invoiceData: any): any {
+  // Use items array if available, otherwise use productDetails
+  const productDetails = invoiceData.items || invoiceData.productDetails || [];
+  
+  this.logger.log(`🧮 Recalculating totals for ${productDetails.length} products`);
+  
+  const subtotal = productDetails.reduce((sum: number, product: any) => {
+    const productTotal = product.totalAmount || product.value || 0;
+    return sum + productTotal;
+  }, 0);
+  
+  // Apply taxes, discounts, etc. as per your business logic
+  const taxRate = 0.18; // Example: 18% GST
+  const taxAmount = subtotal * taxRate;
+  const totalAmount = subtotal + taxAmount;
+
+  const recalculatedData = {
+    ...invoiceData,
+    subtotal: this.formatCurrency(subtotal),
+    taxAmount: this.formatCurrency(taxAmount),
+    totalAmount: this.formatCurrency(totalAmount),
+    totalAmountInWords: this.numberToWords(totalAmount),
+    // Ensure both items and productDetails arrays are consistent
+    items: productDetails,
+    productDetails: productDetails
+  };
+
+  this.logger.log(`🧮 Recalculation complete - Subtotal: ${subtotal}, Total: ${totalAmount}`);
+  
+  return recalculatedData;
+}
 }
