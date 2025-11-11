@@ -34,10 +34,32 @@ export class ProformaInvoiceService {
       }
     };
   }
-
-  private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
+private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
   try {
-    // Check if we should use mock data (local development)
+    // Always prioritize DTO data first
+    if (dto.shipToParty) {
+      this.logger.log('✅ Using provided address data from DTO');
+      
+      const baseData = this.getHardcodedInvoiceData();
+      
+      return {
+        ...baseData,
+        soldTo: {
+          name: dto.soldToPartyDetails?.name || baseData.soldTo.name,
+          address: dto.soldToPartyDetails ? this.formatAddressForInvoice(dto.soldToPartyDetails) : baseData.soldTo.address,
+          pan: dto.soldToPartyDetails?.pan ? `PAN: ${dto.soldToPartyDetails.pan}` : baseData.soldTo.pan,
+          gstn: dto.soldToPartyDetails?.gstn ? `GSTN: ${dto.soldToPartyDetails.gstn}` : baseData.soldTo.gstn,
+          email: dto.soldToPartyDetails?.email || baseData.soldTo.email
+        },
+        shipTo: {
+          address: this.formatAddressForInvoice(dto.shipToParty)
+        },
+        // Include product details for template rendering
+        productDetails: dto.productDetails || []
+      };
+    }
+
+    // Only try API call if no DTO data is provided
     const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
     
     let customerData;
@@ -48,27 +70,18 @@ export class ProformaInvoiceService {
     } else {
       this.logger.log(`📡 Fetching customer data for soldToParty: ${soldToParty}`);
       const response = await getCustomerData(soldToParty);
-this.logger.debug('✅ Customer API response received');
+      this.logger.debug('✅ Customer API response received');
 
-// ✅ FIXED HANDLING
-if (response && Array.isArray(response)) {
-  customerData = response; // ← This is where your actual array is
-  this.logger.debug(`✅ Extracted ${customerData.length} records from response.data`);
-} else if (Array.isArray(response)) {
-  customerData = response;
-  this.logger.debug(`✅ Response is array with ${customerData.length} records`);
-} else {
-  this.logger.error('❌ Customer data is not in expected format, using mock data');
-  this.logger.debug('🔍 Response structure:', {
-    type: typeof response,
-    keys: Object.keys(response || {}),
-  });
-  customerData = this.getMockCustomerData();
-}
-
-          // Get customer data from API
- 
- 
+      if (response && Array.isArray(response)) {
+        customerData = response;
+        this.logger.debug(`✅ Extracted ${customerData.length} records from response.data`);
+      } else if (Array.isArray(response)) {
+        customerData = response;
+        this.logger.debug(`✅ Response is array with ${customerData.length} records`);
+      } else {
+        this.logger.error('❌ Customer data is not in expected format, using mock data');
+        customerData = this.getMockCustomerData();
+      }
     }
     
     this.logger.debug(`📊 Processing ${customerData.length} customer records`);
@@ -85,23 +98,39 @@ if (response && Array.isArray(response)) {
         address: this.formatAddressForInvoice(addresses.soldToParty),
         pan: addresses.soldToParty.pan ? `PAN: ${addresses.soldToParty.pan}` : '',
         gstn: addresses.soldToParty.gstn ? `GSTN: ${addresses.soldToParty.gstn}` : '',
-          email: addresses.soldToParty.email || baseData.soldTo.email
+        email: addresses.soldToParty.email || baseData.soldTo.email
       } : baseData.soldTo,
       
       shipTo: addresses.shipToParty ? {
         address: this.formatAddressForInvoice(addresses.shipToParty)
-      } : baseData.shipTo
+      } : baseData.shipTo,
+      
+      // Include product details from DTO if available
+      productDetails: dto.productDetails || []
     };
 
     this.logger.log(`✅ Using customer data: ${dynamicData.soldTo.name}`);
     return dynamicData;
     
   } catch (error) {
-    this.logger.error('❌ Error fetching dynamic customer data, using hardcoded data:', error.message);
-    // Fallback to hardcoded data
+    this.logger.error('❌ Error fetching dynamic customer data, falling back to DTO data:', error.message);
+    
+    // Fallback to DTO data instead of hardcoded data
     const baseData = this.getHardcodedInvoiceData();
-    this.logger.log('🔄 Using hardcoded customer data as fallback');
-    return baseData;
+    
+    return {
+      ...baseData,
+      soldTo: {
+        ...baseData.soldTo,
+        name: dto.soldToPartyDetails?.name || baseData.soldTo.name,
+        address: dto.soldToPartyDetails ? this.formatAddressForInvoice(dto.soldToPartyDetails) : baseData.soldTo.address,
+        email: dto.soldToPartyDetails?.email || baseData.soldTo.email
+      },
+      shipTo: {
+        address: dto.shipToParty ? this.formatAddressForInvoice(dto.shipToParty) : baseData.shipTo.address
+      },
+      productDetails: dto.productDetails || []
+    };
   }
 }
    private getMockCustomerData(): any[] {
@@ -364,76 +393,92 @@ this.logger.log(`📧 Extracted customer email: ${email || 'No email found'}`);
     }
   }
 
-  async create(dto: CreateProformaInvoiceDto) {
-    this.logger.debug(`[PI] Incoming Create DTO: ${JSON.stringify(dto, null, 2)}`);
+async create(dto: CreateProformaInvoiceDto) {
+  this.logger.debug(`[PI] Incoming Create DTO: ${JSON.stringify(dto, null, 2)}`);
 
-    // Get soldToParty from DTO or use a default
-    const soldToParty = dto.soldToParty || '0001003738';
-    
-    // Get dynamic invoice data
-    const invoiceData = await this.getDynamicInvoiceData(soldToParty, dto);
+  // Get soldToParty from DTO or use a default
+  const soldToParty = dto.soldToParty || '0001003738';
+  
+  // Get dynamic invoice data
+  const invoiceData = await this.getDynamicInvoiceData(soldToParty, dto);
 
-    // Check existing invoice (prevent duplicates)
-    let existingInvoice;
-    if (dto.opportunityId) {
-      existingInvoice = await this.invoiceRepo.findOne({
-        where: { opportunityId: dto.opportunityId },
-        order: { version: 'DESC' },
-      });
-    } else if (dto.splitOrderId) {
-      existingInvoice = await this.invoiceRepo.findOne({
-        where: { splitOrderId: dto.splitOrderId },
-        order: { version: 'DESC' },
-      });
-    }
+  // Log what data we're using
+  this.logger.log(`📊 Invoice Data Summary:`);
+  this.logger.log(`   - Sold To: ${invoiceData.soldTo.name}`);
+  this.logger.log(`   - Sold To Address: ${invoiceData.soldTo.address}`);
+  this.logger.log(`   - Ship To Address: ${invoiceData.shipTo.address}`);
+  this.logger.log(`   - Products: ${invoiceData.productDetails?.length || 0} items`);
 
-    if (existingInvoice) {
-      this.logger.warn(`⚠️ Invoice already exists for ${dto.opportunityId || dto.splitOrderId}`);
-      return existingInvoice;
-    }
-
-    try {
-      // Generate HTML from template with dynamic data
-      const htmlContent = this.generateInvoiceHTML(invoiceData);
-      
-      // Generate PDF from HTML
-      const pdfBuffer = await this.generatePDFFromHTML(htmlContent);
-
-      // Upload to S3
-      const identifier = dto.opportunityId ?? dto.splitOrderId;
-      const storagePath = identifier ? `${identifier}` : 'general';
-      const uploadResult = await this.storageService.uploadFile(
-        'proforma',
-        storagePath,
-        {
-          buffer: pdfBuffer,
-          originalname: `${identifier}_proforma_invoice.pdf`,
-          mimetype: 'application/pdf',
-          size: pdfBuffer.length,
-        } as Express.Multer.File
-      );
-
-      this.logger.log(`✅ Component PDF uploaded to S3: ${uploadResult}`);
-
-      // Save invoice entity with the actual S3 key
-      const invoice = this.invoiceRepo.create({
-        ...dto,
-        version: 1,
-        pdfPath: uploadResult,
-        invoiceData: invoiceData,
-        createdBy: dto.createdBy,
-      });
-
-      const savedInvoice = await this.invoiceRepo.save(invoice);
-      this.logger.log(`✅ Proforma Invoice saved with id=${savedInvoice.id}, path=${savedInvoice.pdfPath}`);
-      this.logger.log(`✅ Customer used: ${invoiceData.soldTo.name}`);
-
-      return savedInvoice;
-    } catch (error) {
-      this.logger.error('Error creating proforma invoice:', error);
-      throw new InternalServerErrorException('Failed to create proforma invoice');
-    }
+  // Check existing invoice (prevent duplicates)
+  let existingInvoice;
+  if (dto.opportunityId) {
+    existingInvoice = await this.invoiceRepo.findOne({
+      where: { opportunityId: dto.opportunityId },
+      order: { version: 'DESC' },
+    });
+  } else if (dto.splitOrderId) {
+    existingInvoice = await this.invoiceRepo.findOne({
+      where: { splitOrderId: dto.splitOrderId },
+      order: { version: 'DESC' },
+    });
   }
+
+  if (existingInvoice) {
+    this.logger.warn(`⚠️ Invoice already exists for ${dto.opportunityId || dto.splitOrderId}`);
+    return existingInvoice;
+  }
+
+  try {
+    // Generate HTML from template with dynamic data
+    const htmlContent = this.generateInvoiceHTML(invoiceData);
+    
+    // Generate PDF from HTML
+    const pdfBuffer = await this.generatePDFFromHTML(htmlContent);
+
+    // Upload to S3
+    const identifier = dto.opportunityId ?? dto.splitOrderId;
+    const storagePath = identifier ? `${identifier}` : 'general';
+    const uploadResult = await this.storageService.uploadFile(
+      'proforma',
+      storagePath,
+      {
+        buffer: pdfBuffer,
+        originalname: `${identifier}_proforma_invoice.pdf`,
+        mimetype: 'application/pdf',
+        size: pdfBuffer.length,
+      } as Express.Multer.File
+    );
+
+    this.logger.log(`✅ Component PDF uploaded to S3: ${uploadResult}`);
+
+    // Save invoice entity
+    const invoice = this.invoiceRepo.create({
+      opportunityId: dto.opportunityId,
+      splitOrderId: dto.splitOrderId,
+      version: 1,
+      pdfPath: uploadResult,
+      invoiceData: {
+        ...invoiceData,
+        // Store all additional data in invoiceData
+        enhancedProductDetails: dto.productDetails || [],
+        shipToParty: dto.shipToParty,
+        originalPayload: dto // Store the original payload for debugging
+      },
+      createdBy: dto.createdBy,
+    });
+
+    const savedInvoice = await this.invoiceRepo.save(invoice);
+    this.logger.log(`✅ Proforma Invoice saved with id=${savedInvoice.id}, path=${savedInvoice.pdfPath}`);
+    this.logger.log(`✅ Customer used: ${invoiceData.soldTo.name}`);
+    this.logger.log(`✅ Products included: ${dto.productDetails?.length || 0} items`);
+
+    return savedInvoice;
+  } catch (error) {
+    this.logger.error('Error creating proforma invoice:', error);
+    throw new InternalServerErrorException('Failed to create proforma invoice');
+  }
+}
+
   async generateNewVersion(splitOrderId: string, triggeredBy: string) {
     const splitOrder = await this.splitRepo.findOne({
       where: { id: splitOrderId },

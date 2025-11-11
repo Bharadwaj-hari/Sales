@@ -991,25 +991,156 @@ const refreshDispatchOrders = () => {
     console.log('Current editData products:', editData?.subOrder.products);
   }, [editData?.subOrder.products]);
 
-  const handleGenerateProformaInvoice = async () => {
-    try {
-      const payload = {
-        opportunityId: null,
-        splitOrderId: splitId,
-        invoiceData: {},
-        createdBy: user.id,
-      };
+// In your SubOrderFullDetails component - UPDATED VERSION
+const handleGenerateProformaInvoice = async () => {
+  try {
+    // Collect all product details from both main section and approval sections
+    const allProductDetails = [];
 
-      const response = await createInvoice(payload);
+    // 1. Add products from main section
+    if (editData?.subOrder.products) {
+      editData.subOrder.products
+        .filter(p => !p.isRemoved)
+        .forEach(product => {
+          const displayValues = getProductDisplayValues(product);
+          
+          // Convert pricePerWp to number if it's a string
+          const pricePerWp = typeof displayValues.pricePerWp === 'string' 
+            ? parseFloat(displayValues.pricePerWp) 
+            : displayValues.pricePerWp;
 
-      if (response) {
-        console.log("Created Invoice:", response);
-        navigate(`/performa-invoice/${response.id}`);
-      }
-    } catch (error) {
-      console.error("❌ Failed to create Proforma Invoice:", error);
+          allProductDetails.push({
+            materialCode: product.code,
+            materialDescription: product.name || selectedOrder.lineItems[0]?.material_description || '',
+            wattPeak: product.wattPeak || selectedOrder.lineItems[0]?.wattPeak || '',
+            quantity: displayValues.quantity,
+            pricePerWp: pricePerWp,
+            totalValue: displayValues.totalValue,
+            salesOrderItem: product.salesOrderItem || "000010",
+            reason: product.reason,
+            isNew: product.isNew,
+            CRDD: product.CRDD || subOrderData?.masterOrder.crdd
+          });
+        });
     }
-  };
+
+    // 2. Add products from approval sections
+    approvalGroups.forEach((group, groupIndex) => {
+      group.products.forEach((product, productIndex) => {
+        const key = `${groupIndex}-${productIndex}`;
+        const editedQuantity = editedApprovalQuantities[key];
+        const editedPrice = editedApprovalPrices[key];
+        
+        // Convert pricePerWp to number if it's a string
+        const pricePerWp = editedPrice !== undefined 
+          ? (typeof editedPrice === 'string' ? parseFloat(editedPrice) : editedPrice)
+          : (typeof product.pricePerWp === 'string' ? parseFloat(product.pricePerWp) : product.pricePerWp);
+
+        allProductDetails.push({
+          materialCode: product.materialCode,
+          materialDescription: product.materialDescription || '',
+          wattPeak: product.wattPeak || '',
+          quantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
+          pricePerWp: pricePerWp,
+          totalValue: product.total,
+          salesOrderItem: product.salesOrderItem || "000010",
+          reason: product.reason || approvalReasons[key] || approvalQtyReasons[key],
+          isNew: product.isNew,
+          CRDD: product.crdd || subOrderData?.masterOrder.crdd,
+          source: 'approval_section'
+        });
+      });
+    });
+
+    // 3. FILTER: Remove duplicate salesOrderItems, keep only the latest one
+    const uniqueProductDetails = filterLatestSalesOrderItemsForProforma(allProductDetails);
+
+    // 4. Get shipTo party details (clean up unnecessary properties)
+    const shipToPartyDetails = accountInfo?.shipToParties?.find(
+      (party: any) => party.value === subOrderData?.delivery.shipTo
+    ) || {
+      name: subOrderData?.subOrder.customer || '',
+      street: currentSubOrder?.accountInfo?.shipToFullAddress || '',
+      city: '',
+      postalCode: '',
+      region: '',
+      country: 'IN',
+      telephone: '',
+      email: ''
+    };
+
+    // Clean up shipToParty - remove unnecessary properties
+    const cleanShipToParty = {
+      name: shipToPartyDetails.name,
+      street: shipToPartyDetails.street,
+      city: shipToPartyDetails.city,
+      postalCode: shipToPartyDetails.postalCode,
+      region: shipToPartyDetails.region,
+      country: shipToPartyDetails.country,
+      telephone: shipToPartyDetails.telephone,
+      email: shipToPartyDetails.email
+    };
+
+    // Remove soldToPartyDetails and soldToParty since backend handles it
+    const payload = {
+      opportunityId: null,
+      splitOrderId: splitId,
+      invoiceData: {}, // Keep existing structure
+      productDetails: uniqueProductDetails,
+      shipToParty: cleanShipToParty,
+      // REMOVED: soldToPartyDetails and soldToParty
+      createdBy: user.id,
+    };
+
+    console.log("Sending Proforma Invoice Payload:", payload);
+
+    const response = await createInvoice(payload);
+
+    if (response) {
+      console.log("Created Invoice:", response);
+      toast.success("Proforma invoice generated successfully!");
+      navigate(`/performa-invoice/${response.id}`);
+    }
+  } catch (error) {
+    console.error("❌ Failed to create Proforma Invoice:", error);
+    toast.error("Failed to generate proforma invoice");
+  }
+};
+
+// NEW: Function to filter only the latest salesOrderItem for proforma invoice
+const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
+  // Group by salesOrderItem and materialCode combination
+  const productMap = new Map();
+
+  products.forEach(product => {
+    const key = `${product.salesOrderItem}-${product.materialCode}`;
+    
+    // If we haven't seen this combination, or if this product is newer (has edits or from approval section)
+    if (!productMap.has(key)) {
+      productMap.set(key, product);
+    } else {
+      const existingProduct = productMap.get(key);
+      
+      // Priority: products with edits > products from approval section > main section
+      const currentHasEdits = product.source === 'approval_section' || 
+        (product.editedQuantity !== undefined) || 
+        (product.editedPrice !== undefined);
+      
+      const existingHasEdits = existingProduct.source === 'approval_section' || 
+        (existingProduct.editedQuantity !== undefined) || 
+        (existingProduct.editedPrice !== undefined);
+      
+      if (currentHasEdits && !existingHasEdits) {
+        productMap.set(key, product);
+      } else if (product.source === 'approval_section' && existingProduct.source !== 'approval_section') {
+        productMap.set(key, product);
+      }
+      // Otherwise keep the existing one
+    }
+  });
+
+  return Array.from(productMap.values());
+};
 
 
   const validateLineItemChanges = (): boolean => {
