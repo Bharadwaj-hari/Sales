@@ -604,8 +604,8 @@ const AddressCard: React.FC<{
             value={address.gstNumber || ""}
             onChange={(e) => {
               
-              updateField({ gstNumber: e.target.value,region:e.target.value.length>=2 ? e.target.value.slice(0,2):" " });
-              // address.gstNumber.length>=2 && updateField({ region: e.target.value.slice(0,2) })
+              updateField({ gstNumber: e.target.value });
+               
             }}
             disabled={!isEditable}
           />
@@ -775,7 +775,10 @@ const AddressSection: React.FC<Props> = ({
   };
 
   const updateAddress = (id: string, updated: Address) => {
-    setAddresses((prev) => prev.map((a) => (a.id === id ? updated : a)));
+
+    setAddresses((prev) => prev.map((a) => (a.id === id ? 
+      
+      {...updated,region:updated?.gstNumber?.slice(0,2)}: {...a,region:a?.gstNumber?.slice(0,2)})));
   };
 
   const removeAddress = (id: string) => {
