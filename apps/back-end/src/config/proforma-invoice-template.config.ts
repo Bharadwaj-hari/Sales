@@ -26,7 +26,7 @@ export const ProformaInvoiceTemplate = `
         }
         .header-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-columns: 1fr 1fr;
             gap: 0;
             align-items: start;
             min-height: 120px;
@@ -42,13 +42,18 @@ export const ProformaInvoiceTemplate = `
             bottom: 0;
             border-left: 1px solid #9E9E9E;
         }
-        .vertical-line-1 { left: 33.33%; transform: translateX(-50%); }
-        .vertical-line-2 { left: 66.66%; transform: translateX(-50%); }
-        .company-logo {
+        .vertical-line-middle { 
+            left: 50%; 
+            transform: translateX(-50%); 
+        }
+        .logo-company-container {
             display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100%;
+            align-items: flex-start;
+            padding-right: 15px;
+        }
+        .logo-container {
+            flex-shrink: 0;
+            margin-right: 15px;
         }
         .company-logo img {
             height: 40px;
@@ -56,7 +61,7 @@ export const ProformaInvoiceTemplate = `
             object-fit: contain;
         }
         .company-info {
-            text-align: center;
+            flex: 1;
         }
         .company-name {
             font-size: 18px;
@@ -71,7 +76,7 @@ export const ProformaInvoiceTemplate = `
             line-height: 1.3;
         }
         .contact-info {
-            text-align: right;
+            padding-left: 15px;
         }
         .contact-grid {
             display: grid;
@@ -267,19 +272,23 @@ export const ProformaInvoiceTemplate = `
         <!-- Header Section -->
         <div class="header-section">
             <div class="header-grid">
+                <!-- First Column - Logo and Company Info Side by Side -->
                 <div class="header-column">
-                    <div class="company-logo">
-                        <!-- Company Logo -->
-                        <img src="{{images.logo}}" alt="Company Logo">
+                    <div class="logo-company-container">
+                        <div class="logo-container">
+                            <div class="company-logo">
+                                <img src="{{images.logo}}" alt="Company Logo">
+                            </div>
+                        </div>
+                        <div class="company-info">
+                            <div class="company-name">{{company.name}}</div>
+                            <div class="company-address">{{company.address}}</div>
+                            <div class="company-address">{{company.city}}, {{company.state}}, {{company.country}}</div>
+                        </div>
                     </div>
                 </div>
-                <div class="header-column">
-                    <div class="company-info">
-                        <div class="company-name">{{company.name}}</div>
-                        <div class="company-address">{{company.address}}</div>
-                        <div class="company-address">{{company.city}}, {{company.state}}, {{company.country}}</div>
-                    </div>
-                </div>
+
+                <!-- Second Column - Contact Info -->
                 <div class="header-column">
                     <div class="contact-info">
                         <div class="contact-grid">
@@ -291,17 +300,18 @@ export const ProformaInvoiceTemplate = `
                             <span class="contact-value">{{company.email}}</span>
                             <span class="contact-label">Web:</span>
                             <span class="contact-value">{{company.web}}</span>
-                            <span class="contact-label">CN No:</span>
+                            <span class="contact-label">CIN No:</span>
                             <span class="contact-value">{{company.cnNo}}</span>
-                            <span class="contact-label">GSTN PAN:</span>
+                            <span class="contact-label">PAN No.:</span>
                             <span class="contact-value">{{company.gstnPanNo}}</span>
                             <span class="contact-label">Our GSTIN:</span>
                             <span class="contact-value">{{company.ourGstIN}}</span>
                         </div>
                     </div>
                 </div>
-                <div class="vertical-line vertical-line-1"></div>
-                <div class="vertical-line vertical-line-2"></div>
+                
+                <!-- Single Vertical Line in the Middle -->
+                <div class="vertical-line vertical-line-middle"></div>
             </div>
             <hr>
         </div>
@@ -311,23 +321,30 @@ export const ProformaInvoiceTemplate = `
             <h2>Pro-Forma Invoice</h2>
         </div>
 
-        <!-- Customer and Billing Details -->
+        <!-- Customer and Billing Details - 4 COLUMNS -->
         <div class="details-section">
             <div class="details-grid">
+                <!-- Section 1: Sold to Party -->
                 <div class="detail-column">
                     <div class="section-title">Sold to Party:</div>
                     <div class="detail-text">{{soldTo.name}}</div>
                     <div class="detail-text">{{soldTo.address}}</div>
                 </div>
+
+                <!-- Section 2: Customer's PAN & GSTN -->
                 <div class="detail-column">
-                    <div class="section-title">Customer's PAN</div>
+                    <div class="section-title">Customer's Service Tax No.</div>
                     <div class="detail-text">{{soldTo.pan}}</div>
                     <div class="detail-text">{{soldTo.gstn}}</div>
                 </div>
+
+                <!-- Section 3: Ship to Party -->
                 <div class="detail-column">
                     <div class="section-title">Ship to Party:</div>
                     <div class="detail-text">{{shipTo.address}}</div>
                 </div>
+
+                <!-- Section 4: PO Details -->
                 <div class="detail-column">
                     <div class="billing-details">
                         <div class="billing-row">
@@ -348,9 +365,11 @@ export const ProformaInvoiceTemplate = `
                         </div>
                     </div>
                 </div>
-                <div class="vertical-line vertical-line-1"></div>
-                <div class="vertical-line vertical-line-2"></div>
-                <div class="vertical-line vertical-line-3" style="left: 75%; transform: translateX(-50%);"></div>
+                
+                <!-- Vertical Lines for 4 columns -->
+                <div class="vertical-line" style="left: 25%; transform: translateX(-50%);"></div>
+                <div class="vertical-line" style="left: 50%; transform: translateX(-50%);"></div>
+                <div class="vertical-line" style="left: 75%; transform: translateX(-50%);"></div>
             </div>
         </div>
 

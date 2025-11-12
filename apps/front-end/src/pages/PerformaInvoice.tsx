@@ -202,7 +202,7 @@ const ProFormaInvoice: React.FC = () => {
       return;
     }
     try {
-      const result = await sendInvoiceMail(invoiceId, email);
+      const result = await sendInvoiceMail(invoiceId);
       console.log("Email response:", result);
     } catch (error) {
       alert("Failed to send Performa Invoice. Please try again.");
@@ -216,15 +216,16 @@ const ProFormaInvoice: React.FC = () => {
           <div className="p-8">
             <div className="mb-8">
               <div className="relative pb-4">
-                <div className="grid grid-cols-3 gap-0 items-start min-h-[120px]">
-                  {/* First column - Image only */}
-                  <div className="flex justify-center items-center pr-4">
-                    <img src={Vikram} alt="Company Logo" className="h-10 w-40 object-contain" />
-                  </div>
 
-                  {/* Second column - Company Info */}
-                  <div className="text-center px-4">
-                    <div className="max-w-full">
+                  <div className="grid grid-cols-2 gap-0 items-start min-h-[120px]">
+                  {/* First part - Logo and Company Info SIDE BY SIDE */}
+                  <div className="flex items-start pr-4">
+                    {/* Logo on the left */}
+                    <div className="flex-shrink-0 mr-4">
+                      <img src={Vikram} alt="Company Logo" className="h-10 w-40 object-contain" />
+                    </div>
+                    {/* Company info on the right */}
+                    <div className="flex-1">
                       <h1 className="text-xl font-bold text-gray-800 uppercase break-words leading-tight">
                         {invoiceData?.company?.name}
                       </h1>
@@ -237,8 +238,8 @@ const ProFormaInvoice: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Third column - Contact Info */}
-                  <div className="text-right pl-4">
+                  {/* Second part - Contact Info */}
+                  <div className="pl-4">
                     <div className="max-w-full">
                       <div className="text-xs text-gray-600">
                         <div className="grid grid-cols-[90px_1fr] gap-x-1 gap-y-1 items-baseline">
@@ -250,9 +251,9 @@ const ProFormaInvoice: React.FC = () => {
                           <span className="break-all text-[#0080F7] text-left">{invoiceData?.company?.email}</span>
                           <span className="font-medium text-left">Web:</span>
                           <span className="break-all text-left">{invoiceData?.company?.web}</span>
-                          <span className="font-medium text-left">CN No:</span>
+                          <span className="font-medium text-left">CIN No:</span>
                           <span className="break-all text-left">{invoiceData?.company?.cnNo}</span>
-                          <span className="font-medium text-left">GSTN PAN:</span>
+                          <span className="font-medium text-left">PAN No.:</span>
                           <span className="break-all text-left">{invoiceData?.company?.gstnPanNo}</span>
                           <span className="font-medium text-left">Our GSTIN:</span>
                           <span className="break-all text-left">{invoiceData?.company?.ourGstIN}</span>
@@ -262,10 +263,10 @@ const ProFormaInvoice: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Vertical lines that extend to the bottom */}
-                <div className="absolute left-1/3 top-0 bottom-0 border-l border-[#9E9E9E] -translate-x-1/2"></div>
-                <div className="absolute left-2/3 top-0 bottom-0 border-l border-[#9E9E9E] -translate-x-1/2"></div>
-              </div>
+                {/* Single vertical line in the middle */}
+                <div className="absolute left-1/2 top-0 bottom-0 border-l border-[#9E9E9E] -translate-x-1/2"></div>
+
+        </div>
 
               <div className="relative">
                 <hr className="border-t-1 border-[#9E9E9E] w-full" />
@@ -293,7 +294,7 @@ const ProFormaInvoice: React.FC = () => {
 
                   {/* Section 2: Customer's PAN & GSTN */}
                   <div className="px-6">
-                    <h3 className="font-semibold text-gray-700 text-sm mb-2">Customer's PAN</h3>
+                    <h3 className="font-semibold text-gray-700 text-sm mb-2">Customer's Service Tax No.</h3>
                     <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo?.pan}</p>
                     <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo?.gstn}</p>
                   </div>

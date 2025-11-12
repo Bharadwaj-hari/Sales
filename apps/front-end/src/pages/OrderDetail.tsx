@@ -479,12 +479,57 @@ const handleExtractedSave = async () => {
 
 const handleGenerateProformaInvoice = async () => {
   try {
+    // Collect product details from the main order
+    const productDetails = orderData?.lineItems.map((item: any) => {
+      return {
+        materialCode: item.material_code,
+        materialDescription: item.material_description || '',
+        wattPeak: item.wattPeak || '',
+        quantity: Number(item.quantity) || 0,
+        pricePerWp: Number(item.sales_price_per_wp) || 0,
+        totalValue: (Number(item.quantity) || 0) * (Number(item.sales_price_per_wp) || 0),
+        salesOrderItem: "000010", // Default sales order item for main orders
+        reason: "",
+        isNew: false,
+        CRDD: orderData?.requested_delivery_date
+      };
+    }) || [];
+
+    // Get shipTo party details from account information
+    const shipToParty = account?.shipToParties?.[0] || {
+      name: orderData?.opportunity?.account?.ship_to_name || '',
+      street: orderData?.opportunity?.account?.ship_to_street || '',
+      city: orderData?.opportunity?.account?.ship_to_city || '',
+      postalCode: orderData?.opportunity?.account?.ship_to_zip || '',
+      region: orderData?.opportunity?.account?.ship_to_state || '',
+      country: orderData?.opportunity?.account?.ship_to_country || 'IN',
+      telephone: orderData?.opportunity?.account?.telephone || '',
+      email: orderData?.opportunity?.account?.email || ''
+    };
+
+    // Clean up shipToParty - remove unnecessary properties
+    const cleanShipToParty = {
+      name: shipToParty.name,
+      street: shipToParty.street,
+      city: shipToParty.city,
+      postalCode: shipToParty.postalCode,
+      region: shipToParty.region,
+      country: shipToParty.country,
+      telephone: shipToParty.telephone,
+      email: shipToParty.email
+    };
+
     const payload = {
       opportunityId: orderData?.opportunity?.opportunity_id,
       splitOrderId: null,
-      invoiceData: {},
+      invoiceData: {}, // Keep existing structure
+      productDetails: productDetails,
+      shipToParty: cleanShipToParty,
+      // Remove soldToPartyDetails and soldToParty since backend handles it
       createdBy: user.id,
     };
+
+    console.log("Sending Main Order Proforma Invoice Payload:", payload);
 
     const response = await createInvoice(payload);
 

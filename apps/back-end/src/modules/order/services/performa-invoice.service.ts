@@ -837,35 +837,46 @@ export class ProformaInvoiceService {
     }
   }
 
-  async sendProformaInvoiceEmail({ invoiceId, toEmail }: { invoiceId: string; toEmail: string }) {
-    try {
-      this.logger.debug(`📧 Starting email send process for invoice ${invoiceId} to ${toEmail}`);
-      const invoice = await this.invoiceRepo.findOne({
-        where: { id: Number(invoiceId) },
-      });
+ async sendProformaInvoiceEmail({ invoiceId, toEmail }: { invoiceId: string; toEmail?: string }) {
+  try {
+    this.logger.debug(`📧 Starting email send process for invoice ${invoiceId} to ${toEmail}`);
+    const invoice = await this.invoiceRepo.findOne({
+      where: { id: Number(invoiceId) },
+    });
 
-      if (!invoice) {
-        throw new NotFoundException(`Proforma Invoice with id ${invoiceId} not found`);
-      }
+    if (!invoice) {
+      throw new NotFoundException(`Proforma Invoice with id ${invoiceId} not found`);
+    }
 
-      if (!invoice.pdfPath) {
-        this.logger.error(`❌ PDF path is undefined for invoice ${invoiceId}`);
-        throw new BadRequestException(`PDF not available for invoice ${invoiceId}`);
-      }
+    // If no email provided, try to get it from invoice data
+    let recipientEmail = toEmail;
+    if (!recipientEmail && invoice.invoiceData?.soldTo?.email) {
+      recipientEmail = invoice.invoiceData.soldTo.email;
+      this.logger.log(`📧 Using customer email from invoice data: ${recipientEmail}`);
+    }
 
-      this.logger.debug(`📄 Invoice found with pdfPath: ${invoice.pdfPath}`);
-      const { buffer, filename } = await this.downloadProformaInvoice(invoiceId);
+    if (!recipientEmail) {
+      throw new BadRequestException('No email address provided and no customer email found in invoice data');
+    }
 
-      if (!buffer || buffer.length === 0) {
-        throw new InternalServerErrorException('PDF buffer is empty');
-      }
+    if (!invoice.pdfPath) {
+      this.logger.error(`❌ PDF path is undefined for invoice ${invoiceId}`);
+      throw new BadRequestException(`PDF not available for invoice ${invoiceId}`);
+    }
 
-      this.logger.debug(`✅ PDF buffer ready, size: ${buffer.length} bytes`);
+    this.logger.debug(`📄 Invoice found with pdfPath: ${invoice.pdfPath}`);
+    const { buffer, filename } = await this.downloadProformaInvoice(invoiceId);
 
-      const clientName = toEmail.split('@')[0];
-      const invoiceNo = invoice.id || 'N/A';
-      const subject = `Proforma Invoice – ${invoiceNo}`;
-      const textBody = `
+    if (!buffer || buffer.length === 0) {
+      throw new InternalServerErrorException('PDF buffer is empty');
+    }
+
+    this.logger.debug(`✅ PDF buffer ready, size: ${buffer.length} bytes`);
+
+    const clientName = recipientEmail.split('@')[0];
+    const invoiceNo = invoice.id || 'N/A';
+    const subject = `Proforma Invoice – ${invoiceNo}`;
+    const textBody = `
 Hi ${clientName},
 Hope you are doing well.
 Please find attached the Proforma Invoice. Kindly review the details, including quantities, pricing, and payment terms.
@@ -874,34 +885,34 @@ Sales Portal – Auto Notification
 Vikram Solar
       `;
 
-      await this.mailService.sendMail({
-        to: toEmail,
-        subject,
-        text: textBody,
-        attachments: [
-          {
-            filename,
-            content: buffer,
-            contentType: 'application/pdf',
-          },
-        ],
-      });
+    await this.mailService.sendMail({
+      to: recipientEmail,
+      subject,
+      text: textBody,
+      attachments: [
+        {
+          filename,
+          content: buffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    });
 
-      return { success: true, message: `Email sent to ${toEmail}` };
-    } catch (error) {
-      this.logger.error(`❌ Failed to send Proforma Invoice email:`, error);
-      this.logger.error(`❌ Error details:`, {
-        name: error.name,
-        message: error.message,
-        stack: error.stack,
-      });
+    return { success: true, message: `Email sent to ${recipientEmail}` };
+  } catch (error) {
+    this.logger.error(`❌ Failed to send Proforma Invoice email:`, error);
+    this.logger.error(`❌ Error details:`, {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+    });
 
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new InternalServerErrorException(`Failed to send Proforma Invoice email: ${error.message}`);
+    if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      throw error;
     }
+    throw new InternalServerErrorException(`Failed to send Proforma Invoice email: ${error.message}`);
   }
+}
 
   async getLatestBySplitOrder(splitOrderId: string): Promise<ProformaInvoice | null> {
     try {
