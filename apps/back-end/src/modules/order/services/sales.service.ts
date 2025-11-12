@@ -146,6 +146,7 @@ private dispatchOrderRepository: Repository<DispatchOrder>,
 
       // Send emails to all configured recipients
       for (const email of orderCreationEmails) {
+        
         await this.mailService.sendMail({
           to: email,
           subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
