@@ -1,4 +1,4 @@
-import { useState, useEffect,useRef} from "react";
+import { useState, useEffect, useRef } from "react";
 import Stepper from "../components/common/Stepper/Stepper";
 import { toast } from "react-toastify";
 import { useAuthStore } from "../store/auth.store";
@@ -247,13 +247,13 @@ const DispatchOrderPopup = ({
     if (dispatchOrderPopup.isOpen && subOrderData) {
       const initialLineItems: DispatchOrderLineItem[] = [];
       const processedProducts = new Set<string>();
-      
+
       // Add main products
       if (subOrderData.subOrder.products) {
         subOrderData.subOrder.products.forEach(product => {
           const displayValues = getProductDisplayValues(product);
           const uniqueKey = `${product.code}-${product.salesOrderItem || '000010'}`;
-          
+
           // Only add if not already processed
           if (!processedProducts.has(uniqueKey)) {
             initialLineItems.push({
@@ -281,7 +281,7 @@ const DispatchOrderPopup = ({
           const editedQuantity = editedApprovalQuantities[key];
           const displayQuantity = editedQuantity !== undefined ? editedQuantity : product.newQuantity;
           const uniqueKey = `${product.materialCode}-${product.salesOrderItem || '000010'}`;
-          
+
           // Only add if this product doesn't exist in main products
           if (!processedProducts.has(uniqueKey)) {
             initialLineItems.push({
@@ -312,7 +312,7 @@ const DispatchOrderPopup = ({
   const handleCheckboxChange = (item: DispatchOrderLineItem, index: number) => {
     const updatedLineItems = [...dispatchOrderPopup.lineItems];
     updatedLineItems[index].isSelected = !updatedLineItems[index].isSelected;
-    
+
     setDispatchOrderPopup(prev => ({
       ...prev,
       lineItems: updatedLineItems
@@ -326,7 +326,7 @@ const DispatchOrderPopup = ({
         [item.code + (item.salesOrderItem || '')]: item.editableQuantity
       }));
     } else {
-      setSelectedItems(prev => prev.filter(selected => 
+      setSelectedItems(prev => prev.filter(selected =>
         !(selected.code === item.code && selected.salesOrderItem === item.salesOrderItem)
       ));
       setQuantities(prev => {
@@ -368,7 +368,7 @@ const DispatchOrderPopup = ({
     }, 0);
   };
 
-  
+
 
   const handleCreateDispatch = async () => {
     if (selectedItems.length === 0) {
@@ -389,7 +389,7 @@ const DispatchOrderPopup = ({
 
     try {
       setIsCreating(true);
-      
+
       // Create payload for multiple dispatch orders
       const dispatchPayload = {
         soNumber: subOrderData?.subOrder.id,
@@ -404,7 +404,7 @@ const DispatchOrderPopup = ({
       };
 
       console.log("Creating dispatch order with payload:", dispatchPayload);
-      
+
       // Call your backend service
       let d = await createDo(subOrderData?.subOrder.id || '', selected, dispatchPayload);
 
@@ -416,7 +416,7 @@ const DispatchOrderPopup = ({
 
       setCurrentStep(4);
       setDispatchOrderCreated(true);
-      
+
       // Close popup
       setDispatchOrderPopup({
         isOpen: false,
@@ -461,10 +461,10 @@ const DispatchOrderPopup = ({
           zIndex: 40,
         }}
       />
-      
+
       {/* Popup Content - UPDATED: Appears from right side */}
       <div className="fixed inset-0 z-50 flex justify-end">
-        <div 
+        <div
           className="bg-white rounded-l-lg p-6 w-11/12 max-w-4xl h-full overflow-y-auto transform transition-transform duration-300 ease-in-out"
           style={{
             boxShadow: "-4px 0 16px rgba(0, 0, 0, 0.1)"
@@ -479,7 +479,7 @@ const DispatchOrderPopup = ({
               ×
             </button>
           </div>
-          
+
           <p className="text-sm text-gray-600 mb-4">
             Select line items and specify quantities for dispatch order creation
           </p>
@@ -508,7 +508,7 @@ const DispatchOrderPopup = ({
                     <th className="border border-gray-300 px-4 py-2 text-left">Available Qty</th>
                     <th className="border border-gray-300 px-4 py-2 text-left">Dispatch Qty</th>
                     <th className="border border-gray-300 px-4 py-2 text-left">Price/Wp</th>
-              
+
                   </tr>
                 </thead>
                 <tbody>
@@ -541,7 +541,7 @@ const DispatchOrderPopup = ({
                         )}
                       </td>
                       <td className="border border-gray-300 px-4 py-2">₹{item.pricePerWp}</td>
-                  
+
                     </tr>
                   ))}
                 </tbody>
@@ -560,11 +560,10 @@ const DispatchOrderPopup = ({
             <button
               onClick={handleCreateDispatch}
               disabled={selectedItems.length === 0 || !selected || isCreating}
-              className={`px-4 py-2 rounded text-white ${
-                selectedItems.length === 0 || !selected || isCreating
+              className={`px-4 py-2 rounded text-white ${selectedItems.length === 0 || !selected || isCreating
                   ? "bg-gray-400 cursor-not-allowed"
                   : "bg-blue-600 hover:bg-blue-700"
-              }`}
+                }`}
             >
               {isCreating ? "Creating..." : "Create Dispatch Order"}
             </button>
@@ -576,6 +575,9 @@ const DispatchOrderPopup = ({
 };
 
 export default function SubOrderFullDetails() {
+
+ // In your SubOrderFullDetails component, update the useProformaInvoiceStore usage
+const { invoices, fetchInvoicesBySplitOrder, loading: invoicesLoading, error: invoicesError } = useProformaInvoiceStore();
   const [isPriceEditMode, setIsPriceEditMode] = useState(false);
   const { uploadFile, uploading, extractedData, updateExtractedData } = useDocumentStore();
   const [isEditing, setIsEditing] = useState(false);
@@ -653,45 +655,47 @@ export default function SubOrderFullDetails() {
   const { createInvoice } = useProformaInvoiceStore();
   const [showProformaPopup, setShowProformaPopup] = useState(false);
   const [customerPO, setCustomerPO] = useState('');
-const [poDate, setPoDate] = useState('');
+  const [poDate, setPoDate] = useState('');
+  const [hasExistingProformaInvoice, setHasExistingProformaInvoice] = useState(false);
+  const [existingPOData, setExistingPOData] = useState<{ customerPO: string; poDate: string } | null>(null);
 
   const [dispatchOrderPopup, setDispatchOrderPopup] = useState<DispatchOrderPopupState>({
-  isOpen: false,
-  lineItems: [],
-  selectedItems: []
-});
+    isOpen: false,
+    lineItems: [],
+    selectedItems: []
+  });
 
-const dispatchOrders = useSalesStore((state) => state.dispatchOrders);
-const loadingDispatchOrders = useSalesStore((state) => state.loadingDispatchOrders);
-const fetchDispatchOrders = useSalesStore((state) => state.fetchDispatchOrders);
+  const dispatchOrders = useSalesStore((state) => state.dispatchOrders);
+  const loadingDispatchOrders = useSalesStore((state) => state.loadingDispatchOrders);
+  const fetchDispatchOrders = useSalesStore((state) => state.fetchDispatchOrders);
 
-const INCOTERMS_OPTIONS = [
-  { value: 'EXW', label: 'EXW - Ex Works' },
-  { value: 'FOB', label: 'FOB - Free On Board' },
-  { value: 'CIF', label: 'CIF - Cost, Insurance & Freight' },
-  { value: 'DDP', label: 'DDP - Delivered Duty Paid' },
-  { value: 'DAP', label: 'DAP - Delivered At Place' },
-  { value: 'DAT', label: 'DAT - Delivered At Terminal' },
-  { value: 'CPT', label: 'CPT - Carriage Paid To' },
-  { value: 'CIP', label: 'CIP - Carriage and Insurance Paid To' },
-  { value: 'FCA', label: 'FCA - Free Carrier' },
-  { value: 'FAS', label: 'FAS - Free Alongside Ship' },
-  { value: 'CFR', label: 'CFR - Cost and Freight' }
-];
+  const INCOTERMS_OPTIONS = [
+    { value: 'EXW', label: 'EXW - Ex Works' },
+    { value: 'FOB', label: 'FOB - Free On Board' },
+    { value: 'CIF', label: 'CIF - Cost, Insurance & Freight' },
+    { value: 'DDP', label: 'DDP - Delivered Duty Paid' },
+    { value: 'DAP', label: 'DAP - Delivered At Place' },
+    { value: 'DAT', label: 'DAT - Delivered At Terminal' },
+    { value: 'CPT', label: 'CPT - Carriage Paid To' },
+    { value: 'CIP', label: 'CIP - Carriage and Insurance Paid To' },
+    { value: 'FCA', label: 'FCA - Free Carrier' },
+    { value: 'FAS', label: 'FAS - Free Alongside Ship' },
+    { value: 'CFR', label: 'CFR - Cost and Freight' }
+  ];
 
-const SHIP_FROM_OPTIONS = [
-  { value: '1001', label: '1001 - Falta Manufacturing Unit' },
-  { value: '1015', label: '1015 - TamilNadu Manufacturing Unit' },
-  { value: '1017', label: '1017 - TamilNadu Manufacturing Unit' },
-  { value: '1025', label: '1025 - FALTA ODM 6 UNIT' },
-  { value: '1026', label: '1026 - CHENNAI ODM 7 UNIT' },
-  { value: '1027', label: '1027 - FALTA ODM 8 UNIT' }
-];
-const [shipToOptions, setShipToOptions] = useState<any[]>([]);
-const [loadingShipTo, setLoadingShipTo] = useState(false);
-const [currentSubOrder, setCurrentSubOrder] = useState<any>(null);
-const [accountInfo, setAccountInfo] = useState<any>(null);
-const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
+  const SHIP_FROM_OPTIONS = [
+    { value: '1001', label: '1001 - Falta Manufacturing Unit' },
+    { value: '1015', label: '1015 - TamilNadu Manufacturing Unit' },
+    { value: '1017', label: '1017 - TamilNadu Manufacturing Unit' },
+    { value: '1025', label: '1025 - FALTA ODM 6 UNIT' },
+    { value: '1026', label: '1026 - CHENNAI ODM 7 UNIT' },
+    { value: '1027', label: '1027 - FALTA ODM 8 UNIT' }
+  ];
+  const [shipToOptions, setShipToOptions] = useState<any[]>([]);
+  const [loadingShipTo, setLoadingShipTo] = useState(false);
+  const [currentSubOrder, setCurrentSubOrder] = useState<any>(null);
+  const [accountInfo, setAccountInfo] = useState<any>(null);
+  const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
 
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
 
@@ -703,262 +707,325 @@ const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
     navigate('/bom/' + material_id);
   };
 
-// Proforma Invoice Popup Component - UPDATED: Fixed input focus issue
-const ProformaInvoicePopup = ({ 
-  isOpen, 
-  onClose, 
-  onGenerate,
-  customerPO,
-  setCustomerPO,
-  poDate,
-  setPoDate 
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  onGenerate: () => void;
-  customerPO: string;
-  setCustomerPO: (value: string) => void;
-  poDate: string;
-  setPoDate: (value: string) => void;
-}) => {
-  const popupRef = useRef<HTMLDivElement>(null);
+// Fetch proforma invoices when splitId is available
+useEffect(() => {
+  const fetchProformaInvoices = async () => {
+    console.log('Fetching invoices for splitId:', splitId);
+    if (splitId) {
+      try {
+        await fetchInvoicesBySplitOrder(splitId);
+        console.log('Invoices fetched successfully');
+      } catch (error) {
+        console.error('Error fetching invoices:', error);
+      }
+    }
+  };
+  
+  fetchProformaInvoices();
+}, [splitId, fetchInvoicesBySplitOrder]);
 
-  // Handle click outside to close
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (popupRef.current && !popupRef.current.contains(event.target as Node)) {
-        onClose();
+// Debug effect to log invoices
+useEffect(() => {
+  console.log('Current invoices in SubOrderFullDetails:', invoices);
+      if (invoices && invoices.length > 0) {
+        setHasExistingProformaInvoice(true);
+        // Get PO data from the first version
+        const firstVersion = invoices.reduce((earliest, current) =>
+          current.version < earliest.version ? current : earliest
+        );
+
+        if (firstVersion.invoiceData?.billingDetails) {
+          setExistingPOData({
+            customerPO: firstVersion.invoiceData.billingDetails.customerPO,
+            poDate: firstVersion.invoiceData.billingDetails.poDate
+          });
+        }
+      } else {
+        setHasExistingProformaInvoice(false);
+        setExistingPOData(null);
+      }
+}, [invoices]);
+
+
+
+  // Proforma Invoice Popup Component - UPDATED: Fixed input focus issue
+  const ProformaInvoicePopup = ({
+    isOpen,
+    onClose,
+    onGenerate,
+    customerPO,
+    setCustomerPO,
+    poDate,
+    setPoDate,
+    isFirstVersion,
+    existingPOData
+  }: {
+    isOpen: boolean;
+    onClose: () => void;
+    onGenerate: () => void;
+    customerPO: string;
+    setCustomerPO: (value: string) => void;
+    poDate: string;
+    setPoDate: (value: string) => void;
+    isFirstVersion: boolean;
+    existingPOData: { customerPO: string; poDate: string } | null;
+  }) => {
+    const popupRef = useRef<HTMLDivElement>(null);
+
+    // Handle click outside to close
+    useEffect(() => {
+      const handleClickOutside = (event: MouseEvent) => {
+        if (popupRef.current && !popupRef.current.contains(event.target as Node)) {
+          onClose();
+        }
+      };
+
+      if (isOpen) {
+        document.addEventListener('mousedown', handleClickOutside);
+      }
+
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }, [isOpen, onClose]);
+
+    // Focus management
+    useEffect(() => {
+      if (isOpen && popupRef.current) {
+        // Focus on first input when popup opens
+        const firstInput = popupRef.current.querySelector('input');
+        if (firstInput) {
+          setTimeout(() => firstInput.focus(), 100);
+        }
+      }
+    }, [isOpen]);
+
+    const handleGenerate = () => {
+      onGenerate();
+    };
+
+    const handleInputChange = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      setter(e.target.value);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+      // Prevent event propagation for input keys
+      if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
+        e.stopPropagation();
       }
     };
 
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    if (!isOpen) return null;
 
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen, onClose]);
-
-  // Focus management
-  useEffect(() => {
-    if (isOpen && popupRef.current) {
-      // Focus on first input when popup opens
-      const firstInput = popupRef.current.querySelector('input');
-      if (firstInput) {
-        setTimeout(() => firstInput.focus(), 100);
-      }
-    }
-  }, [isOpen]);
-
-  const handleGenerate = () => {
-    if (!customerPO.trim() || !poDate) {
-      toast.error("Please fill in both Customer PO and PO Date");
-      return;
-    }
-    onGenerate();
-  };
-
-  const handleInputChange = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setter(e.target.value);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    // Prevent event propagation for input keys
-    if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') {
-      e.stopPropagation();
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <>
-      {/* Overlay Background */}
-      <div
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "rgba(0, 0, 0, 0.3)",
-          transition: "opacity 0.3s ease",
-          zIndex: 50,
-        }}
-        onClick={onClose} // Close when clicking on overlay
-      />
-      
-      {/* Popup Content */}
-      <div className="fixed inset-0 z-50 flex justify-end">
-        <div 
-          ref={popupRef}
-          className="bg-white rounded-l-lg p-6 w-11/12 max-w-md h-full overflow-y-auto transform transition-transform duration-300 ease-in-out"
+    return (
+      <>
+        {/* Overlay Background */}
+        <div
           style={{
-            boxShadow: "-4px 0 16px rgba(0, 0, 0, 0.1)"
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.3)",
+            transition: "opacity 0.3s ease",
+            zIndex: 50,
           }}
-          onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside popup
-        >
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-semibold">Generate Proforma Invoice</h2>
-            <button
-              onClick={onClose}
-              className="text-gray-500 hover:text-gray-700 text-2xl font-light bg-transparent border-none cursor-pointer"
-              type="button"
-            >
-              ×
-            </button>
-          </div>
-          
-          <p className="text-sm text-gray-600 mb-4">
-            Please enter Customer Purchase Order details
-          </p>
+          onClick={onClose}
+        />
 
-          {/* Customer PO Input */}
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Customer PO Number *
-            </label>
-            <input
-              type="text"
-              value={customerPO}
-              onChange={handleInputChange(setCustomerPO)}
-              onKeyDown={handleKeyDown}
-              placeholder="Enter Customer PO Number"
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              required
-              autoFocus
-            />
-          </div>
+        {/* Popup Content */}
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            ref={popupRef}
+            className="bg-white rounded-l-lg p-6 w-11/12 max-w-md h-full overflow-y-auto transform transition-transform duration-300 ease-in-out"
+            style={{
+              boxShadow: "-4px 0 16px rgba(0, 0, 0, 0.1)"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold">Generate Proforma Invoice</h2>
+              <button
+                onClick={onClose}
+                className="text-gray-500 hover:text-gray-700 text-2xl font-light bg-transparent border-none cursor-pointer"
+                type="button"
+              >
+                ×
+              </button>
+            </div>
 
-          {/* PO Date Input */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              PO Date *
-            </label>
-            <input
-              type="date"
-              value={poDate}
-              onChange={handleInputChange(setPoDate)}
-              onKeyDown={handleKeyDown}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              required
-            />
-          </div>
+            <p className="text-sm text-gray-600 mb-4">
+              {isFirstVersion
+                ? "Please enter Customer Purchase Order details"
+                : "Generating new version of Proforma Invoice with existing PO details"}
+            </p>
 
-          {/* Buttons */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 transition-colors"
-              type="button"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleGenerate}
-              disabled={!customerPO.trim() || !poDate}
-              className={`px-4 py-2 rounded text-white transition-colors ${
-                !customerPO.trim() || !poDate
-                  ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-blue-600 hover:bg-blue-700"
-              }`}
-              type="button"
-            >
-              Generate Proforma Invoice
-            </button>
+            {/* Conditionally show inputs only for first version */}
+            {isFirstVersion ? (
+              <>
+                {/* Customer PO Input */}
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Customer PO Number *
+                  </label>
+                  <input
+                    type="text"
+                    value={customerPO}
+                    onChange={handleInputChange(setCustomerPO)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Enter Customer PO Number"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    required
+                    autoFocus
+                  />
+                </div>
+
+                {/* PO Date Input */}
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    PO Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={poDate}
+                    onChange={handleInputChange(setPoDate)}
+                    onKeyDown={handleKeyDown}
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    required
+                  />
+                </div>
+              </>
+            ) : (
+              /* Show existing PO info for subsequent versions */
+              <div className="mb-6 p-4 bg-blue-50 rounded-md">
+                <h3 className="font-medium text-blue-800 mb-2">Using Existing PO Details</h3>
+                <div className="space-y-2 text-sm">
+                  <div>
+                    <span className="font-medium">Customer PO:</span> {customerPO}
+                  </div>
+                  <div>
+                    <span className="font-medium">PO Date:</span> {poDate}
+                  </div>
+                  <p className="text-blue-600 text-xs mt-2">
+                    PO details are carried over from the first Proforma Invoice version.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Buttons */}
+            <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+              <button
+                onClick={onClose}
+                className="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 transition-colors"
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleGenerate}
+                disabled={isFirstVersion && (!customerPO.trim() || !poDate)}
+                className={`px-4 py-2 rounded text-white transition-colors ${(isFirstVersion && (!customerPO.trim() || !poDate))
+                    ? "bg-gray-400 cursor-not-allowed"
+                    : "bg-blue-600 hover:bg-blue-700"
+                  }`}
+                type="button"
+              >
+                {isFirstVersion ? "Generate Proforma Invoice" : "Generate New Version"}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </>
-  );
-};
-
-  useEffect(() => {
-  const fetchAccountInformation = async () => {
-    if (!selectedOrder?.opportunity?.opportunity_id) return;
-    
-    const isLocalEnv = process.env.NODE_ENV === 'development';
-    
-    if (isLocalEnv) {
-      // Use dummy data for local development
-      setAccountInfo({
-        salesOffices: [{ value: 'AA2', label: 'AA2 - Local Office' }],
-        salesGroups: [{ value: 'AA1', label: 'AA1 - Local Group' }],
-        soldToParties: [],
-        billToParties: [
-          {
-            value: subOrderData?.delivery.shipTo || '1003738',
-            label: subOrderData?.delivery.shipTo || '1003738',
-            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
-          }
-        ],
-        shipToParties: [
-          {
-            value: subOrderData?.delivery.shipTo || '1003738',
-            label: subOrderData?.delivery.shipTo || '1003738',
-            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development",
-            street: "New Dhan Mandi Road, Near Syndicate",
-            city: "SREE GANGA NAGAR",
-            country: "IN",
-            postalCode: "335001",
-            telephone: "000-000-0000",
-            email: "dummy@example.com",
-            salesGroup: "AA1",
-            salesOffice: "AA2"
-          }
-        ],
-        paymentTerms: [],
-        salesPerson: selectedOrder?.opportunity?.opportunity_owner || ""
-      });
-      return;
-    }
-
-    try {
-      setLoadingAccountInfo(true);
-      // Fetch account information using opportunity ID (same as OrderDetails)
-      const response = await getAccountInformation(selectedOrder.opportunity.opportunity_id);
-      
-      if (response?.data) {
-        setAccountInfo(response.data);
-        
-        // Also update shipToOptions from the account info
-        if (response.data.shipToParties) {
-          const options = response.data.shipToParties.map((party: any) => ({
-            value: party.value,
-            label: party.label,
-            fullAddress: party.fullAddress,
-            street: party.street,
-            city: party.city,
-            country: party.country,
-            postalCode: party.postalCode,
-            telephone: party.telephone,
-            email: party.email,
-            salesGroup: party.salesGroup,
-            salesOffice: party.salesOffice
-          }));
-          setShipToOptions(options);
-        }
-      }
-    } catch (error) {
-      console.error('Failed to fetch account information:', error);
-      // Fallback to current values
-      setShipToOptions([
-        {
-          value: subOrderData?.delivery.shipTo || '1003738',
-          label: subOrderData?.delivery.shipTo || '1003738',
-          fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Address not available"
-        }
-      ]);
-    } finally {
-      setLoadingAccountInfo(false);
-    }
+      </>
+    );
   };
 
-  if (selectedOrder?.opportunity?.opportunity_id) {
-    fetchAccountInformation();
-  }
-}, [selectedOrder?.opportunity?.opportunity_id, subOrderData, currentSubOrder]);
+  useEffect(() => {
+    const fetchAccountInformation = async () => {
+      if (!selectedOrder?.opportunity?.opportunity_id) return;
+
+      const isLocalEnv = process.env.NODE_ENV === 'development';
+
+      if (isLocalEnv) {
+        // Use dummy data for local development
+        setAccountInfo({
+          salesOffices: [{ value: 'AA2', label: 'AA2 - Local Office' }],
+          salesGroups: [{ value: 'AA1', label: 'AA1 - Local Group' }],
+          soldToParties: [],
+          billToParties: [
+            {
+              value: subOrderData?.delivery.shipTo || '1003738',
+              label: subOrderData?.delivery.shipTo || '1003738',
+              fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
+            }
+          ],
+          shipToParties: [
+            {
+              value: subOrderData?.delivery.shipTo || '1003738',
+              label: subOrderData?.delivery.shipTo || '1003738',
+              fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development",
+              street: "New Dhan Mandi Road, Near Syndicate",
+              city: "SREE GANGA NAGAR",
+              country: "IN",
+              postalCode: "335001",
+              telephone: "000-000-0000",
+              email: "dummy@example.com",
+              salesGroup: "AA1",
+              salesOffice: "AA2"
+            }
+          ],
+          paymentTerms: [],
+          salesPerson: selectedOrder?.opportunity?.opportunity_owner || ""
+        });
+        return;
+      }
+
+      try {
+        setLoadingAccountInfo(true);
+        // Fetch account information using opportunity ID (same as OrderDetails)
+        const response = await getAccountInformation(selectedOrder.opportunity.opportunity_id);
+
+        if (response?.data) {
+          setAccountInfo(response.data);
+
+          // Also update shipToOptions from the account info
+          if (response.data.shipToParties) {
+            const options = response.data.shipToParties.map((party: any) => ({
+              value: party.value,
+              label: party.label,
+              fullAddress: party.fullAddress,
+              street: party.street,
+              city: party.city,
+              country: party.country,
+              postalCode: party.postalCode,
+              telephone: party.telephone,
+              email: party.email,
+              salesGroup: party.salesGroup,
+              salesOffice: party.salesOffice
+            }));
+            setShipToOptions(options);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch account information:', error);
+        // Fallback to current values
+        setShipToOptions([
+          {
+            value: subOrderData?.delivery.shipTo || '1003738',
+            label: subOrderData?.delivery.shipTo || '1003738',
+            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Address not available"
+          }
+        ]);
+      } finally {
+        setLoadingAccountInfo(false);
+      }
+    };
+
+    if (selectedOrder?.opportunity?.opportunity_id) {
+      fetchAccountInformation();
+    }
+  }, [selectedOrder?.opportunity?.opportunity_id, subOrderData, currentSubOrder]);
 
   function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData {
     const materials = sub.materials || master.lineItems || [];
@@ -1060,82 +1127,82 @@ const ProformaInvoicePopup = ({
     setMasterOrderTotalvalue(subOrderData.masterOrder.totalValue.toLocaleString("en-IN"));
     setLatestApprovedValuesMap(newMap);
   };
- 
+
   useEffect(() => {
-  const fetchShipToOptions = async () => {
-    if (!subOrderData?.delivery?.shipTo) return;
-    
-    const isLocalEnv = process.env.NODE_ENV === 'development';
-    
-    if (isLocalEnv) {
-      // Use dummy data for local development
-      setShipToOptions([
-        {
-          value: subOrderData.delivery.shipTo,
-          label: subOrderData.delivery.shipTo,
-          fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
-        }
-      ]);
-      return;
-    }
+    const fetchShipToOptions = async () => {
+      if (!subOrderData?.delivery?.shipTo) return;
 
-    try {
-      setLoadingShipTo(true);
-      // Fetch account information for shipTo parties
-      const accountInfo = await getAccountInformation(subOrderData.delivery.shipTo);
-      
-      if (accountInfo?.data) {
-        const options = accountInfo.data.shipToParties?.map((party: any) => ({
-          value: party.value,
-          label: party.label,
-          fullAddress: party.fullAddress,
-          street: party.street,
-          city: party.city,
-          country: party.country,
-          postalCode: party.postalCode,
-          telephone: party.telephone,
-          email: party.email,
-          salesGroup: party.salesGroup,
-          salesOffice: party.salesOffice
-        })) || [];
-        
-        setShipToOptions(options);
+      const isLocalEnv = process.env.NODE_ENV === 'development';
+
+      if (isLocalEnv) {
+        // Use dummy data for local development
+        setShipToOptions([
+          {
+            value: subOrderData.delivery.shipTo,
+            label: subOrderData.delivery.shipTo,
+            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
+          }
+        ]);
+        return;
       }
-    } catch (error) {
-      console.error('Failed to fetch shipTo options:', error);
-      // Fallback to current value
-      setShipToOptions([
-        {
-          value: subOrderData.delivery.shipTo,
-          label: subOrderData.delivery.shipTo,
-          fullAddress: "Address not available"
-        }
-      ]);
-    } finally {
-      setLoadingShipTo(false);
-    }
-  };
 
-  if (subOrderData) {
-    fetchShipToOptions();
-  }
-}, [subOrderData, currentSubOrder]);
+      try {
+        setLoadingShipTo(true);
+        // Fetch account information for shipTo parties
+        const accountInfo = await getAccountInformation(subOrderData.delivery.shipTo);
+
+        if (accountInfo?.data) {
+          const options = accountInfo.data.shipToParties?.map((party: any) => ({
+            value: party.value,
+            label: party.label,
+            fullAddress: party.fullAddress,
+            street: party.street,
+            city: party.city,
+            country: party.country,
+            postalCode: party.postalCode,
+            telephone: party.telephone,
+            email: party.email,
+            salesGroup: party.salesGroup,
+            salesOffice: party.salesOffice
+          })) || [];
+
+          setShipToOptions(options);
+        }
+      } catch (error) {
+        console.error('Failed to fetch shipTo options:', error);
+        // Fallback to current value
+        setShipToOptions([
+          {
+            value: subOrderData.delivery.shipTo,
+            label: subOrderData.delivery.shipTo,
+            fullAddress: "Address not available"
+          }
+        ]);
+      } finally {
+        setLoadingShipTo(false);
+      }
+    };
+
+    if (subOrderData) {
+      fetchShipToOptions();
+    }
+  }, [subOrderData, currentSubOrder]);
   useEffect(() => {
     updateLatestApprovedValues();
   }, [approvals, subOrderData]);
 
   useEffect(() => {
-  if (splitId) {
-    fetchDispatchOrders(splitId);
-  }
-}, [splitId, fetchDispatchOrders]);
+    if (splitId) {
+      fetchDispatchOrders(splitId);
+    }
+  }, [splitId, fetchDispatchOrders]);
 
-// Add this function to refresh dispatch orders after creating a new one
-const refreshDispatchOrders = () => {
-  if (splitId) {
-    fetchDispatchOrders(splitId);
-  }
-};
+  // Add this function to refresh dispatch orders after creating a new one
+  const refreshDispatchOrders = () => {
+    if (splitId) {
+      fetchDispatchOrders(splitId);
+    }
+  };
 
 
 
@@ -1165,169 +1232,181 @@ const refreshDispatchOrders = () => {
     console.log('Current editData products:', editData?.subOrder.products);
   }, [editData?.subOrder.products]);
 
-const handleGenerateProformaInvoice = async () => {
-  try {
-    // Validate inputs
-    if (!customerPO.trim() || !poDate) {
-      toast.error("Please fill in both Customer PO and PO Date");
-      return;
-    }
+  const handleGenerateProformaInvoice = async () => {
+    try {
 
-    // Collect all product details from both main section and approval sections
-    const allProductDetails = [];
+      let finalCustomerPO = customerPO;
+      let finalPODate = poDate;
 
-    // 1. Add products from main section
-    if (editData?.subOrder.products) {
-      editData.subOrder.products
-        .filter(p => !p.isRemoved)
-        .forEach(product => {
-          const displayValues = getProductDisplayValues(product);
-          
+
+      if (hasExistingProformaInvoice && existingPOData) {
+        finalCustomerPO = existingPOData.customerPO;
+        finalPODate = existingPOData.poDate;
+      } else {
+        // For first version, validate inputs
+
+      }
+
+      // Collect all product details from both main section and approval sections
+      const allProductDetails = [];
+
+      // 1. Add products from main section
+      if (editData?.subOrder.products) {
+        editData.subOrder.products
+          .filter(p => !p.isRemoved)
+          .forEach(product => {
+            const displayValues = getProductDisplayValues(product);
+
+            // Convert pricePerWp to number if it's a string
+            const pricePerWp = typeof displayValues.pricePerWp === 'string'
+              ? parseFloat(displayValues.pricePerWp)
+              : displayValues.pricePerWp;
+
+            allProductDetails.push({
+              materialCode: product.code,
+              materialDescription: product.name || selectedOrder.lineItems[0]?.material_description || '',
+              wattPeak: product.wattPeak || selectedOrder.lineItems[0]?.wattPeak || '',
+              quantity: displayValues.quantity,
+              pricePerWp: pricePerWp,
+              totalValue: displayValues.totalValue,
+              salesOrderItem: product.salesOrderItem || "000010",
+              reason: product.reason,
+              isNew: product.isNew,
+              CRDD: product.CRDD || subOrderData?.masterOrder.crdd
+            });
+          });
+      }
+
+      // 2. Add products from approval sections
+      approvalGroups.forEach((group, groupIndex) => {
+        group.products.forEach((product, productIndex) => {
+          const key = `${groupIndex}-${productIndex}`;
+          const editedQuantity = editedApprovalQuantities[key];
+          const editedPrice = editedApprovalPrices[key];
+
           // Convert pricePerWp to number if it's a string
-          const pricePerWp = typeof displayValues.pricePerWp === 'string' 
-            ? parseFloat(displayValues.pricePerWp) 
-            : displayValues.pricePerWp;
+          const pricePerWp = editedPrice !== undefined
+            ? (typeof editedPrice === 'string' ? parseFloat(editedPrice) : editedPrice)
+            : (typeof product.pricePerWp === 'string' ? parseFloat(product.pricePerWp) : product.pricePerWp);
 
           allProductDetails.push({
-            materialCode: product.code,
-            materialDescription: product.name || selectedOrder.lineItems[0]?.material_description || '',
-            wattPeak: product.wattPeak || selectedOrder.lineItems[0]?.wattPeak || '',
-            quantity: displayValues.quantity,
+            materialCode: product.materialCode,
+            materialDescription: product.materialDescription || '',
+            wattPeak: product.wattPeak || '',
+            quantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
             pricePerWp: pricePerWp,
-            totalValue: displayValues.totalValue,
+            totalValue: product.total,
             salesOrderItem: product.salesOrderItem || "000010",
-            reason: product.reason,
+            reason: product.reason || approvalReasons[key] || approvalQtyReasons[key],
             isNew: product.isNew,
-            CRDD: product.CRDD || subOrderData?.masterOrder.crdd
+            CRDD: product.crdd || subOrderData?.masterOrder.crdd,
+            source: 'approval_section'
           });
         });
-    }
-
-    // 2. Add products from approval sections
-    approvalGroups.forEach((group, groupIndex) => {
-      group.products.forEach((product, productIndex) => {
-        const key = `${groupIndex}-${productIndex}`;
-        const editedQuantity = editedApprovalQuantities[key];
-        const editedPrice = editedApprovalPrices[key];
-        
-        // Convert pricePerWp to number if it's a string
-        const pricePerWp = editedPrice !== undefined 
-          ? (typeof editedPrice === 'string' ? parseFloat(editedPrice) : editedPrice)
-          : (typeof product.pricePerWp === 'string' ? parseFloat(product.pricePerWp) : product.pricePerWp);
-
-        allProductDetails.push({
-          materialCode: product.materialCode,
-          materialDescription: product.materialDescription || '',
-          wattPeak: product.wattPeak || '',
-          quantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
-          pricePerWp: pricePerWp,
-          totalValue: product.total,
-          salesOrderItem: product.salesOrderItem || "000010",
-          reason: product.reason || approvalReasons[key] || approvalQtyReasons[key],
-          isNew: product.isNew,
-          CRDD: product.crdd || subOrderData?.masterOrder.crdd,
-          source: 'approval_section'
-        });
       });
+
+      // 3. FILTER: Remove duplicate salesOrderItems, keep only the latest one
+      const uniqueProductDetails = filterLatestSalesOrderItemsForProforma(allProductDetails);
+
+      // 4. Get shipTo party details (clean up unnecessary properties)
+      const shipToPartyDetails = accountInfo?.shipToParties?.find(
+        (party: any) => party.value === subOrderData?.delivery.shipTo
+      ) || {
+        name: subOrderData?.subOrder.customer || '',
+        street: currentSubOrder?.accountInfo?.shipToFullAddress || '',
+        city: '',
+        postalCode: '',
+        region: '',
+        country: 'IN',
+        telephone: '',
+        email: ''
+      };
+
+      // Clean up shipToParty - remove unnecessary properties
+      const cleanShipToParty = {
+        name: shipToPartyDetails.name,
+        street: shipToPartyDetails.street,
+        city: shipToPartyDetails.city,
+        postalCode: shipToPartyDetails.postalCode,
+        region: shipToPartyDetails.region,
+        country: shipToPartyDetails.country,
+        telephone: shipToPartyDetails.telephone,
+        email: shipToPartyDetails.email
+      };
+
+      // Remove soldToPartyDetails and soldToParty since backend handles it
+      const payload = {
+        opportunityId: null,
+        splitOrderId: splitId,
+        invoiceData: {}, // Keep existing structure
+        productDetails: uniqueProductDetails,
+        shipToParty: cleanShipToParty,
+        customerPO: finalCustomerPO, // Add Customer PO
+        poDate: finalPODate, // Add PO Date
+        // REMOVED: soldToPartyDetails and soldToParty
+        createdBy: user.id,
+      };
+
+      console.log("Sending Proforma Invoice Payload:", payload);
+
+      const response = await createInvoice(payload);
+
+      if (response) {
+        console.log("Created Invoice:", response);
+        toast.success("Proforma invoice generated successfully!");
+
+        // Close the popup and reset form
+        if (!hasExistingProformaInvoice) {
+          setShowProformaPopup(false);
+          setCustomerPO('');
+          setPoDate('');
+        } else {
+          // For subsequent versions, just close the popup but don't reset
+          setShowProformaPopup(false);
+        }
+
+        navigate(`/performa-invoice/${response.id}`);
+      }
+    } catch (error) {
+      console.error("❌ Failed to create Proforma Invoice:", error);
+      toast.error("Failed to generate proforma invoice");
+    }
+  };
+
+  // NEW: Function to filter only the latest salesOrderItem for proforma invoice
+  const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
+    // Group by salesOrderItem and materialCode combination
+    const productMap = new Map();
+
+    products.forEach(product => {
+      const key = `${product.salesOrderItem}-${product.materialCode}`;
+
+      // If we haven't seen this combination, or if this product is newer (has edits or from approval section)
+      if (!productMap.has(key)) {
+        productMap.set(key, product);
+      } else {
+        const existingProduct = productMap.get(key);
+
+        // Priority: products with edits > products from approval section > main section
+        const currentHasEdits = product.source === 'approval_section' ||
+          (product.editedQuantity !== undefined) ||
+          (product.editedPrice !== undefined);
+
+        const existingHasEdits = existingProduct.source === 'approval_section' ||
+          (existingProduct.editedQuantity !== undefined) ||
+          (existingProduct.editedPrice !== undefined);
+
+        if (currentHasEdits && !existingHasEdits) {
+          productMap.set(key, product);
+        } else if (product.source === 'approval_section' && existingProduct.source !== 'approval_section') {
+          productMap.set(key, product);
+        }
+        // Otherwise keep the existing one
+      }
     });
 
-    // 3. FILTER: Remove duplicate salesOrderItems, keep only the latest one
-    const uniqueProductDetails = filterLatestSalesOrderItemsForProforma(allProductDetails);
-
-    // 4. Get shipTo party details (clean up unnecessary properties)
-    const shipToPartyDetails = accountInfo?.shipToParties?.find(
-      (party: any) => party.value === subOrderData?.delivery.shipTo
-    ) || {
-      name: subOrderData?.subOrder.customer || '',
-      street: currentSubOrder?.accountInfo?.shipToFullAddress || '',
-      city: '',
-      postalCode: '',
-      region: '',
-      country: 'IN',
-      telephone: '',
-      email: ''
-    };
-
-    // Clean up shipToParty - remove unnecessary properties
-    const cleanShipToParty = {
-      name: shipToPartyDetails.name,
-      street: shipToPartyDetails.street,
-      city: shipToPartyDetails.city,
-      postalCode: shipToPartyDetails.postalCode,
-      region: shipToPartyDetails.region,
-      country: shipToPartyDetails.country,
-      telephone: shipToPartyDetails.telephone,
-      email: shipToPartyDetails.email
-    };
-
-    // Remove soldToPartyDetails and soldToParty since backend handles it
-    const payload = {
-      opportunityId: null,
-      splitOrderId: splitId,
-      invoiceData: {}, // Keep existing structure
-      productDetails: uniqueProductDetails,
-      shipToParty: cleanShipToParty,
-      customerPO: customerPO, // Add Customer PO
-      poDate: poDate, // Add PO Date
-      // REMOVED: soldToPartyDetails and soldToParty
-      createdBy: user.id,
-    };
-
-    console.log("Sending Proforma Invoice Payload:", payload);
-
-    const response = await createInvoice(payload);
-
-    if (response) {
-      console.log("Created Invoice:", response);
-      toast.success("Proforma invoice generated successfully!");
-      
-      // Close the popup and reset form
-      setShowProformaPopup(false);
-      setCustomerPO('');
-      setPoDate('');
-      
-      navigate(`/performa-invoice/${response.id}`);
-    }
-  } catch (error) {
-    console.error("❌ Failed to create Proforma Invoice:", error);
-    toast.error("Failed to generate proforma invoice");
-  }
-};
-
-// NEW: Function to filter only the latest salesOrderItem for proforma invoice
-const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
-  // Group by salesOrderItem and materialCode combination
-  const productMap = new Map();
-
-  products.forEach(product => {
-    const key = `${product.salesOrderItem}-${product.materialCode}`;
-    
-    // If we haven't seen this combination, or if this product is newer (has edits or from approval section)
-    if (!productMap.has(key)) {
-      productMap.set(key, product);
-    } else {
-      const existingProduct = productMap.get(key);
-      
-      // Priority: products with edits > products from approval section > main section
-      const currentHasEdits = product.source === 'approval_section' || 
-        (product.editedQuantity !== undefined) || 
-        (product.editedPrice !== undefined);
-      
-      const existingHasEdits = existingProduct.source === 'approval_section' || 
-        (existingProduct.editedQuantity !== undefined) || 
-        (existingProduct.editedPrice !== undefined);
-      
-      if (currentHasEdits && !existingHasEdits) {
-        productMap.set(key, product);
-      } else if (product.source === 'approval_section' && existingProduct.source !== 'approval_section') {
-        productMap.set(key, product);
-      }
-      // Otherwise keep the existing one
-    }
-  });
-
-  return Array.from(productMap.values());
-};
+    return Array.from(productMap.values());
+  };
 
 
   const validateLineItemChanges = (): boolean => {
@@ -1404,7 +1483,7 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
       }
 
       const soldToPartyId = subOrderData.delivery.shipTo;
-      console.log('sales subOrderData',subOrderData)
+      console.log('sales subOrderData', subOrderData)
       setLoadingLedger(true);
       try {
         const data = await approvalService.getLedgerBalance(soldToPartyId);
@@ -3849,8 +3928,16 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
             ) : (
               <div className="flex gap-x-2">
 
-<button
-  onClick={() => setShowProformaPopup(true)}
+              <button
+  onClick={() => {
+    // If there are existing invoices, directly generate without showing popup
+    if (hasExistingProformaInvoice) {
+      handleGenerateProformaInvoice();
+    } else {
+      // If no invoices exist, show the popup to collect PO details
+      setShowProformaPopup(true);
+    }
+  }}
   className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
 >
   Generate Performa Invoice
@@ -4022,7 +4109,7 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
             </div>
           )}
         </div>
- 
+
 
         <div className="mb-6">
           {Object.entries(
@@ -5100,183 +5187,183 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
 
 
       {/* Delivery Details */}
-  <div className="bg-white p-4 rounded-md shadow-sm">
-  <div className="flex justify-between items-center mb-4">
-    <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
-  </div>
+      <div className="bg-white p-4 rounded-md shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-medium text-[#0080F7]">Delivery Details</h3>
+        </div>
 
-  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
-    {/* Incoterm Dropdown */}
-    <div>
-      <div className="text-[#3D404A] font-normal mb-2">Incoterm</div>
-      <div>
-        {isEditing ? (
-          <Dropdown
-            options={INCOTERMS_OPTIONS}
-            value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
-            onChange={(value) => handleDeliveryInputChange('incoterm', value)}
-            placeholder="Select Incoterm"
-            disabled={hasPendingDeliveryApproval()}
-            searchable={true}
-          />
-        ) : (
-          <div className="p-2 border border-transparent">
-            {getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}
-          </div>
-        )}
-        {deliveryValidationErrors.incoterm && (
-          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
-        )}
-      </div>
-    </div>
-
-    {/* Ship From Dropdown */}
-    <div>
-      <div className="text-[#3D404A] font-normal mb-2">Ship From</div>
-      <div>
-        {isEditing ? (
-          <Dropdown
-            options={SHIP_FROM_OPTIONS}
-            value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
-            onChange={(value) => handleDeliveryInputChange('shipFrom', value)}
-            placeholder="Select Ship From"
-            disabled={hasPendingDeliveryApproval()}
-            searchable={true}
-          />
-        ) : (
-          <div className="p-2 border border-transparent">
-            {SHIP_FROM_OPTIONS.find(opt => opt.value === (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom))?.label || 
-             getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}
-          </div>
-        )}
-        {deliveryValidationErrors.shipFrom && (
-          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
-        )}
-      </div>
-    </div>
-
-    {/* Ship To Dropdow */}
-    <div>
-      <div className="text-[#3D404A] font-normal mb-2">Ship To</div>
-      <div>
-        {isEditing ? (
-          <MultiLineSelect
-            options={shipToOptions}
-            value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
-            onChange={(value) => handleDeliveryInputChange('shipTo', value)}
-            placeholder={loadingShipTo ? "Loading..." : "Select Ship To"}
-            disabled={hasPendingDeliveryApproval() || loadingShipTo}
-          />
-        ) : (
-          <div className="p-2 border border-transparent">
-            <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
-            <div className="text-xs text-gray-600 mt-1">
-              {currentSubOrder?.accountInfo?.shipToFullAddress}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+          {/* Incoterm Dropdown */}
+          <div>
+            <div className="text-[#3D404A] font-normal mb-2">Incoterm</div>
+            <div>
+              {isEditing ? (
+                <Dropdown
+                  options={INCOTERMS_OPTIONS}
+                  value={deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : (getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm)}
+                  onChange={(value) => handleDeliveryInputChange('incoterm', value)}
+                  placeholder="Select Incoterm"
+                  disabled={hasPendingDeliveryApproval()}
+                  searchable={true}
+                />
+              ) : (
+                <div className="p-2 border border-transparent">
+                  {getLatestApprovedDeliveryValues()?.incoterm || subOrderData.delivery.incoterm}
+                </div>
+              )}
+              {deliveryValidationErrors.incoterm && (
+                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.incoterm}</div>
+              )}
             </div>
           </div>
-        )}
-        {deliveryValidationErrors.shipTo && (
-          <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
-        )}
-      </div>
-    </div>
-  </div>
 
-</div>
+          {/* Ship From Dropdown */}
+          <div>
+            <div className="text-[#3D404A] font-normal mb-2">Ship From</div>
+            <div>
+              {isEditing ? (
+                <Dropdown
+                  options={SHIP_FROM_OPTIONS}
+                  value={deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom)}
+                  onChange={(value) => handleDeliveryInputChange('shipFrom', value)}
+                  placeholder="Select Ship From"
+                  disabled={hasPendingDeliveryApproval()}
+                  searchable={true}
+                />
+              ) : (
+                <div className="p-2 border border-transparent">
+                  {SHIP_FROM_OPTIONS.find(opt => opt.value === (getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom))?.label ||
+                    getLatestApprovedDeliveryValues()?.shipFrom || subOrderData.delivery.shipFrom}
+                </div>
+              )}
+              {deliveryValidationErrors.shipFrom && (
+                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipFrom}</div>
+              )}
+            </div>
+          </div>
+
+          {/* Ship To Dropdow */}
+          <div>
+            <div className="text-[#3D404A] font-normal mb-2">Ship To</div>
+            <div>
+              {isEditing ? (
+                <MultiLineSelect
+                  options={shipToOptions}
+                  value={deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : (getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo)}
+                  onChange={(value) => handleDeliveryInputChange('shipTo', value)}
+                  placeholder={loadingShipTo ? "Loading..." : "Select Ship To"}
+                  disabled={hasPendingDeliveryApproval() || loadingShipTo}
+                />
+              ) : (
+                <div className="p-2 border border-transparent">
+                  <div>{getLatestApprovedDeliveryValues()?.shipTo || subOrderData.delivery.shipTo}</div>
+                  <div className="text-xs text-gray-600 mt-1">
+                    {currentSubOrder?.accountInfo?.shipToFullAddress}
+                  </div>
+                </div>
+              )}
+              {deliveryValidationErrors.shipTo && (
+                <div className="text-red-500 text-xs mt-1">{deliveryValidationErrors.shipTo}</div>
+              )}
+            </div>
+          </div>
+        </div>
+
+      </div>
 
       {/* Dispatch Orders Section */}
-<div className="bg-white p-4 rounded-md shadow-sm">
-  <div className="flex justify-between items-center mb-4">
-    <h3 className="font-medium text-[#0080F7]">Dispatch Orders</h3>
-    <button 
-      onClick={refreshDispatchOrders}
-      className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-      disabled={loadingDispatchOrders}
-    >
-      {loadingDispatchOrders ? 'Refreshing...' : 'Refresh'}
-    </button>
-  </div>
-
-  {loadingDispatchOrders ? (
-    <div className="text-center py-4">
-      <svg className="animate-spin h-6 w-6 text-blue-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-      </svg>
-      <p className="text-sm text-gray-500 mt-2">Loading dispatch orders...</p>
-    </div>
-  ) : dispatchOrders?.length === 0 ? (
-    <div className="text-center py-6 text-gray-500">
-      No dispatch orders created yet
-    </div>
-  ) : (
-    <div className="space-y-4">
-      {dispatchOrders?.map((order) => (
-        <div key={order.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-            <div>
-              <div className="text-[#3D404A] font-normal">Dispatch Order No</div>
-              <div className="text-[#3D404A] font-medium">{order.dispatchOrderNo}</div>
-            </div>
-            
-            <div>
-              <div className="text-[#3D404A] font-normal">Quantity</div>
-              <div className="text-[#3D404A] font-medium">{order.quantity}</div>
-            </div>
-            
-            <div>
-              <div className="text-[#3D404A] font-normal">Created Date</div>
-              <div className="text-[#3D404A] font-medium">
-                {new Date(order.createdAt).toLocaleDateString('en-GB')}
-              </div>
-            </div>
-            
-            <div>
-              <div className="text-[#3D404A] font-normal">Status</div>
-              <div className="text-[#3D404A] font-medium text-green-600">Created</div>
-            </div>
-          </div>
-          
-          {/* Display dispatch details if available */}
-          {order.details && order.details.length > 0 && (
-            <div className="mt-3 pt-3 border-t border-gray-200">
-              <div className="text-[#3D404A] font-normal mb-2">Dispatch Details:</div>
-              {order.details.map((detail, index) => (
-                <div key={index} className="text-xs text-gray-600 bg-gray-50 p-2 rounded mb-1">
-                  {detail.type === 'MULTIPLE_ITEMS' ? (
-                    <div>
-                      <strong>Multiple Items Dispatch</strong>
-                      <div>Total Quantity: {detail.totalQuantity}</div>
-                      <div>Shipment Route: {detail.shipmentRoute}</div>
-                      {detail.lineItems && (
-                        <div className="mt-1">
-                          Line Items:
-                          <ul className="list-disc list-inside ml-2">
-                            {detail.lineItems.map((item, itemIndex) => (
-                              <li key={itemIndex}>
-                                {item.materialCode} - {item.quantity} units
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div>
-                      <strong>Full Order Dispatch</strong>
-                      <div>Total Quantity: {detail.totalQuantity}</div>
-                      <div>Shipment Route: {detail.shipmentRoute}</div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+      <div className="bg-white p-4 rounded-md shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-medium text-[#0080F7]">Dispatch Orders</h3>
+          <button
+            onClick={refreshDispatchOrders}
+            className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
+            disabled={loadingDispatchOrders}
+          >
+            {loadingDispatchOrders ? 'Refreshing...' : 'Refresh'}
+          </button>
         </div>
-      ))}
-    </div>
-  )}
-</div>
+
+        {loadingDispatchOrders ? (
+          <div className="text-center py-4">
+            <svg className="animate-spin h-6 w-6 text-blue-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <p className="text-sm text-gray-500 mt-2">Loading dispatch orders...</p>
+          </div>
+        ) : dispatchOrders?.length === 0 ? (
+          <div className="text-center py-6 text-gray-500">
+            No dispatch orders created yet
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {dispatchOrders?.map((order) => (
+              <div key={order.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+                  <div>
+                    <div className="text-[#3D404A] font-normal">Dispatch Order No</div>
+                    <div className="text-[#3D404A] font-medium">{order.dispatchOrderNo}</div>
+                  </div>
+
+                  <div>
+                    <div className="text-[#3D404A] font-normal">Quantity</div>
+                    <div className="text-[#3D404A] font-medium">{order.quantity}</div>
+                  </div>
+
+                  <div>
+                    <div className="text-[#3D404A] font-normal">Created Date</div>
+                    <div className="text-[#3D404A] font-medium">
+                      {new Date(order.createdAt).toLocaleDateString('en-GB')}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[#3D404A] font-normal">Status</div>
+                    <div className="text-[#3D404A] font-medium text-green-600">Created</div>
+                  </div>
+                </div>
+
+                {/* Display dispatch details if available */}
+                {order.details && order.details.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-gray-200">
+                    <div className="text-[#3D404A] font-normal mb-2">Dispatch Details:</div>
+                    {order.details.map((detail, index) => (
+                      <div key={index} className="text-xs text-gray-600 bg-gray-50 p-2 rounded mb-1">
+                        {detail.type === 'MULTIPLE_ITEMS' ? (
+                          <div>
+                            <strong>Multiple Items Dispatch</strong>
+                            <div>Total Quantity: {detail.totalQuantity}</div>
+                            <div>Shipment Route: {detail.shipmentRoute}</div>
+                            {detail.lineItems && (
+                              <div className="mt-1">
+                                Line Items:
+                                <ul className="list-disc list-inside ml-2">
+                                  {detail.lineItems.map((item, itemIndex) => (
+                                    <li key={itemIndex}>
+                                      {item.materialCode} - {item.quantity} units
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div>
+                            <strong>Full Order Dispatch</strong>
+                            <div>Total Quantity: {detail.totalQuantity}</div>
+                            <div>Shipment Route: {detail.shipmentRoute}</div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
@@ -5289,7 +5376,7 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
           <div>
             <div className="text-[#3D404A] font-normal">Billed To</div>
             <div>{subOrderData.payment.billedTo}</div>
-             <div>{currentSubOrder.accountInfo?.shipToFullAddress}</div>
+            <div>{currentSubOrder.accountInfo?.shipToFullAddress}</div>
           </div>
 
           <div className="py-1">
@@ -5622,14 +5709,14 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
 
 
       <div className="flex flex-row justify-end items-start p-4 mr-0 gap-6">
-{hasApprovedPayment  && !isEditing && !hasAnyPendingApprovals() && (
-  <button
-    onClick={() => setDispatchOrderPopup(prev => ({ ...prev, isOpen: true }))}
-    className="px-4 py-2 text-sm rounded bg-[#0080F7] text-white hover:bg-blue-700"
-  >
-    Create Dispatch Order
-  </button>
-)}
+        {hasApprovedPayment && !isEditing && !hasAnyPendingApprovals() && (
+          <button
+            onClick={() => setDispatchOrderPopup(prev => ({ ...prev, isOpen: true }))}
+            className="px-4 py-2 text-sm rounded bg-[#0080F7] text-white hover:bg-blue-700"
+          >
+            Create Dispatch Order
+          </button>
+        )}
         {(!dispatchOrderCreated) && (
           <div className="flex flex-col gap-2">
             <button
@@ -5709,23 +5796,27 @@ const filterLatestSalesOrderItemsForProforma = (products: any[]) => {
         )}
       </div>
 
-      {/* Proforma Invoice Popup */}
-<ProformaInvoicePopup
-  isOpen={showProformaPopup}
-  onClose={() => {
-    setShowProformaPopup(false);
-    setCustomerPO('');
-    setPoDate('');
-  }}
-  onGenerate={handleGenerateProformaInvoice}
-  customerPO={customerPO}
-  setCustomerPO={setCustomerPO}
-  poDate={poDate}
-  setPoDate={setPoDate}
-/>
 
+      <ProformaInvoicePopup
+        isOpen={showProformaPopup}
+        onClose={() => {
+          setShowProformaPopup(false);
+          // Only reset if it's the first version
+          if (!hasExistingProformaInvoice) {
+            setCustomerPO('');
+            setPoDate('');
+          }
+        }}
+        onGenerate={handleGenerateProformaInvoice}
+        customerPO={hasExistingProformaInvoice ? (existingPOData?.customerPO || '') : customerPO}
+        setCustomerPO={hasExistingProformaInvoice ? () => { } : setCustomerPO} // No-op for subsequent versions
+        poDate={hasExistingProformaInvoice ? (existingPOData?.poDate || '') : poDate}
+        setPoDate={hasExistingProformaInvoice ? () => { } : setPoDate} // No-op for subsequent versions
+        isFirstVersion={!hasExistingProformaInvoice} // Pass whether this is the first version
+        existingPOData={existingPOData}
+      />
       {/* Dispatch Order Popup */}
-   <DispatchOrderPopup
+      <DispatchOrderPopup
         dispatchOrderPopup={dispatchOrderPopup}
         setDispatchOrderPopup={setDispatchOrderPopup}
         subOrderData={subOrderData}
