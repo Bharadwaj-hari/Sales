@@ -291,9 +291,9 @@ export const ProformaInvoiceTemplate = `
                             <span class="contact-value">{{company.email}}</span>
                             <span class="contact-label">Web:</span>
                             <span class="contact-value">{{company.web}}</span>
-                            <span class="contact-label">CN No:</span>
+                            <span class="contact-label">CIN No:</span>
                             <span class="contact-value">{{company.cnNo}}</span>
-                            <span class="contact-label">GSTN PAN:</span>
+                            <span class="contact-label">PAN No.:</span>
                             <span class="contact-value">{{company.gstnPanNo}}</span>
                             <span class="contact-label">Our GSTIN:</span>
                             <span class="contact-value">{{company.ourGstIN}}</span>
@@ -320,7 +320,7 @@ export const ProformaInvoiceTemplate = `
                     <div class="detail-text">{{soldTo.address}}</div>
                 </div>
                 <div class="detail-column">
-                    <div class="section-title">Customer's PAN</div>
+                    <div class="section-title">Customer's Service Tax No.</div>
                     <div class="detail-text">{{soldTo.pan}}</div>
                     <div class="detail-text">{{soldTo.gstn}}</div>
                 </div>
