@@ -602,7 +602,11 @@ const AddressCard: React.FC<{
           <input
             className="p-2 border rounded w-full"
             value={address.gstNumber || ""}
-            onChange={(e) => updateField({ gstNumber: e.target.value })}
+            onChange={(e) => {
+              
+              updateField({ gstNumber: e.target.value,region:address.gstNumber.length>=2? e.target.value.slice(0,2):" " });
+              // address.gstNumber.length>=2 && updateField({ region: e.target.value.slice(0,2) })
+            }}
             disabled={!isEditable}
           />
         </div>
