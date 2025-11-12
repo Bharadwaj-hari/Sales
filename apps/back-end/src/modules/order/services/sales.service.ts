@@ -123,7 +123,7 @@ private dispatchOrderRepository: Repository<DispatchOrder>,
   }
 
 
- private async sendOrderCreationEmail(orderData: {
+private async sendOrderCreationEmail(orderData: {
     orderNo: string;
     customerName: string;
     orderDate: string;
@@ -138,28 +138,29 @@ private dispatchOrderRepository: Repository<DispatchOrder>,
     try {
       // Get dynamic email configuration for "Order Creation"
       const orderCreationEmails = await this.emailConfigService.getEmailsForAction('Order Creation');
-      
+
       if (orderCreationEmails.length === 0) {
         console.warn('⚠️ No email configuration found for Order Creation action');
         return;
       }
 
-      // Send emails to all configured recipients
-      for (const email of orderCreationEmails) {
-        
+      // Send emails to all configured recipients with team-specific context
+      for (const entry of orderCreationEmails) {
+        // Since getEmailsForAction returns { email, teamName } for Order Creation
+        const { email, teamName } = entry as { email: string; teamName: string };
+
         await this.mailService.sendMail({
           to: email,
           subject: `New Order Created – ${orderData.orderNo} – ${orderData.customerName} – Capacity (${orderData.capacity}MW)`,
           template: 'order-created',
           dynamicData: {
             ...orderData,
-            actionRequiredLabel: 'New Order Notification',
-            recipientType: 'Team Member'
+            actionRequiredLabel: `New Order Notification for ${teamName}`, // Use team name
+            recipientType: teamName, // Pass team name as recipientType
           },
         });
-        console.log(`📩 Sent order creation email to: ${email}`);
+        console.log(`📩 Sent order creation email to: ${email} for team: ${teamName}`);
       }
-
       console.log(`✅ Order creation emails sent successfully for order ${orderData.orderNo} to ${orderCreationEmails.length} recipients`);
     } catch (error) {
       console.error('❌ Failed to send order creation emails:', error);
