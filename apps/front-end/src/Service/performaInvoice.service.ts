@@ -41,8 +41,8 @@ const ProformaInvoiceService = {
     return res;
   },
 
-  async sendMail(invoiceId: string, toEmail: string) {
-    const payload = { invoiceId, toEmail };
+  async sendMail(invoiceId: string) {
+    const payload = { invoiceId };
     const res = await api.post(PROFORMA_API_ENDPOINTS.SEND_MAIL, payload);
     return res;
   },
