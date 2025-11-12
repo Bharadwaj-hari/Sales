@@ -34,6 +34,7 @@ const ProformaInvoiceList: React.FC<ProformaInvoiceListProps> = ({
   const location = useLocation();
   const splitOrderId = location.state?.splitOrderId;
   const { signedUrl, fetchSignedUrl } = useDocumentStore();
+  console.log('splitOrderId',splitOrderId);
 
   const [userEmailMap, setUserEmailMap] = useState<UserEmailMap>({});
   const [loadingUsers, setLoadingUsers] = useState(false);
