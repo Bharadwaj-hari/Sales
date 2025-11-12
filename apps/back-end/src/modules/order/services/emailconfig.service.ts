@@ -114,10 +114,7 @@ async createOrUpdateConfig(dto: CreateEmailConfigDto) {
   }
 }
 
-
-
-  // ✅ Helper to get all emails for a given action
-  async getEmailsForAction(action: string): Promise<string[]> {
+async getEmailsForAction(action: string): Promise<Array<{ email: string; teamName: string } | string>> {
     const config = await this.emailConfigRepo.findOne({
       where: { action },
       relations: ['levels', 'levels.users', 'teamEmails'],
@@ -125,10 +122,21 @@ async createOrUpdateConfig(dto: CreateEmailConfigDto) {
 
     if (!config) return [];
 
-    const levelEmails = config.levels?.flatMap((l) => l.users.map((u) => u.email)) || [];
-    const teamEmails = config.teamEmails?.flatMap((t) => t.emails) || [];
-
-    return [...new Set([...levelEmails, ...teamEmails])];
+    if (action === 'Order Creation') {
+      // Return array of { email, teamName } objects
+      const teamEmails = config.teamEmails?.flatMap((team) =>
+        team.emails.map((email) => ({
+          email,
+          teamName: team.teamName,
+        })),
+      ) || [];
+      return teamEmails;
+    } else {
+      // For other actions, return deduplicated list of emails
+      const levelEmails = config.levels?.flatMap((l) => l.users.map((u) => u.email)) || [];
+      const teamEmails = config.teamEmails?.flatMap((t) => t.emails) || [];
+      return [...new Set([...levelEmails, ...teamEmails])];
+    }
   }
 
 
