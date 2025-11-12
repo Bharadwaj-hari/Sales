@@ -604,7 +604,7 @@ const AddressCard: React.FC<{
             value={address.gstNumber || ""}
             onChange={(e) => {
               
-              updateField({ gstNumber: e.target.value,region:address.gstNumber.length>=2? e.target.value.slice(0,2):" " });
+              updateField({ gstNumber: e.target.value,region:e.target.value.length>=2 ? e.target.value.slice(0,2):" " });
               // address.gstNumber.length>=2 && updateField({ region: e.target.value.slice(0,2) })
             }}
             disabled={!isEditable}
