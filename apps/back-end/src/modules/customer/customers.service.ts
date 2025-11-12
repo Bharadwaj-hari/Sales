@@ -24,67 +24,67 @@ export class CustomersService {
     private customersRepository: Repository<Customer>,
     @InjectRepository(Approval)
     private approvalRepository: Repository<Approval>,
-    private storageService: StorageService
-  ) { }
+    private storageService: StorageService,
+  ) {}
 
-// Alternative approach if the above doesn't work
-async create(createCustomerDto: any) {
-  const { metadata, id } = createCustomerDto;
-  
-  // If id is provided, this is an update to existing customer
-  if (id) {
-    console.log('Updating existing customer with ID:', id);
-    return await this.update(id, createCustomerDto);
-  }
+  // Alternative approach if the above doesn't work
+  async create(createCustomerDto: any) {
+    const { metadata, id } = createCustomerDto;
 
-  // Generate customer ID for new customer
-  const latestCustomer = await this.customersRepository.findOne({
-    where: {},
-    order: { customerId: 'DESC' },
-  });
+    // If id is provided, this is an update to existing customer
+    if (id) {
+      console.log('Updating existing customer with ID:', id);
+      return await this.update(id, createCustomerDto);
+    }
 
-  let nextId = '00016501';
-  if (latestCustomer) {
-    const lastId = parseInt(latestCustomer.customerId);
-    nextId = (lastId + 1).toString().padStart(8, '0');
-  }
-
-  // Create and save customer in one operation
-  const customerData = {
-    ...createCustomerDto,
-    customerId: nextId,
-  };
-
-  const queryResult = await this.customersRepository
-    .createQueryBuilder()
-    .insert()
-    .into(Customer)
-    .values(customerData)
-    .returning('*') // This ensures we get the saved entity
-    .execute();
-
-  // Extract the saved customer from the result
-  const savedCustomer = queryResult.raw[0];
-  console.log('Customer created with ID:', savedCustomer.id);
-
-  // Create approval only if status is not draft
-  if (createCustomerDto.status != 'draft') {
-    await this.approvalRepository.save({
-      customerId: savedCustomer.id,
-      requestType: "CUSTOMER_CREATE",
-      requestStatus: "PENDING",
-      details: {
-        ...metadata,
-        ...createCustomerDto,
-        id: savedCustomer.id,
-        customerId: savedCustomer.customerId
-      },
-      status: 'pending',
+    // Generate customer ID for new customer
+    const latestCustomer = await this.customersRepository.findOne({
+      where: {},
+      order: { customerId: 'DESC' },
     });
-  }
 
-  return savedCustomer;
-}
+    let nextId = '00016501';
+    if (latestCustomer) {
+      const lastId = parseInt(latestCustomer.customerId);
+      nextId = (lastId + 1).toString().padStart(8, '0');
+    }
+
+    // Create and save customer in one operation
+    const customerData = {
+      ...createCustomerDto,
+      customerId: nextId,
+    };
+
+    const queryResult = await this.customersRepository
+      .createQueryBuilder()
+      .insert()
+      .into(Customer)
+      .values(customerData)
+      .returning('*') // This ensures we get the saved entity
+      .execute();
+
+    // Extract the saved customer from the result
+    const savedCustomer = queryResult.raw[0];
+    console.log('Customer created with ID:', savedCustomer.id);
+
+    // Create approval only if status is not draft
+    if (createCustomerDto.status != 'draft') {
+      await this.approvalRepository.save({
+        customerId: savedCustomer.id,
+        requestType: 'CUSTOMER_CREATE',
+        requestStatus: 'PENDING',
+        details: {
+          ...metadata,
+          ...createCustomerDto,
+          id: savedCustomer.id,
+          customerId: savedCustomer.customerId,
+        },
+        status: 'pending',
+      });
+    }
+
+    return savedCustomer;
+  }
 
   async findAll(query: CustomerQueryDto): Promise<PaginatedResponse<Customer>> {
     const {
@@ -98,7 +98,7 @@ async create(createCustomerDto: any) {
       sortOrder,
     } = query;
 
-    const skip = (page - 1) * pageSize;
+    const skip = (page - 2) * pageSize;
 
     const queryBuilder = this.customersRepository
       .createQueryBuilder('customer')
@@ -112,22 +112,28 @@ async create(createCustomerDto: any) {
     if (search) {
       queryBuilder.andWhere(
         '(customer.customerName ILIKE :search OR customer.email ILIKE :search OR customer.contactNo ILIKE :search)',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
 
     // Filter by application type from metadata
     if (applicationType) {
-      queryBuilder.andWhere('customer.metadata->>\'applicationType\' = :applicationType', {
-        applicationType,
-      });
+      queryBuilder.andWhere(
+        "customer.metadata->>'applicationType' = :applicationType",
+        {
+          applicationType,
+        },
+      );
     }
 
     // Filter by application status from metadata
     if (applicationStatus) {
-      queryBuilder.andWhere('customer.metadata->>\'applicationStatus\' = :applicationStatus', {
-        applicationStatus,
-      });
+      queryBuilder.andWhere(
+        "customer.metadata->>'applicationStatus' = :applicationStatus",
+        {
+          applicationStatus,
+        },
+      );
     }
 
     // Apply sorting
@@ -151,11 +157,9 @@ async create(createCustomerDto: any) {
     };
   }
 
-
   async getSignedUrl(path: any) {
-    
-    let data= await this.storageService.getSignedUrl(path.path);
-    return data.path
+    let data = await this.storageService.getSignedUrl(path.path);
+    return data.path;
   }
   async findOne(id: string): Promise<Customer> {
     const customer = await this.customersRepository.findOne({ where: { id } });
@@ -165,7 +169,10 @@ async create(createCustomerDto: any) {
     return customer;
   }
 
-  async update(id: string, updateCustomerDto: Partial<Customer>): Promise<Customer> {
+  async update(
+    id: string,
+    updateCustomerDto: Partial<Customer>,
+  ): Promise<Customer> {
     const customer = await this.findOne(id);
 
     // Handle metadata updates - merge existing metadata with new metadata
@@ -176,18 +183,42 @@ async create(createCustomerDto: any) {
       };
     }
 
-    const updatedCustomer = this.customersRepository.merge(customer, updateCustomerDto);
-    return await this.customersRepository.save(updatedCustomer);
+    const updatedCustomer = {
+      ...customer,
+      ...updateCustomerDto,
+    };
+
+    if (updatedCustomer.status != 'draft') {
+      await this.approvalRepository.save({
+        customerId: updatedCustomer.id,
+        requestType: 'CUSTOMER_CREATE',
+        requestStatus: 'PENDING',
+        details: {
+          ...updatedCustomer.metadata,
+          ...customer,
+          id: updatedCustomer.id,
+          customerId: updatedCustomer.customerId,
+        },
+        status: 'pending',
+      });
+    }
+
+    return await this.customersRepository.save({
+      ...updatedCustomer,
+    });
   }
 
   async remove(id: string): Promise<void> {
     const customer = await this.findOne(id);
     await this.customersRepository.remove(customer);
   }
-  async save(data:any){
-     return await this.customersRepository.save(data)
+  async save(data: any) {
+    return await this.customersRepository.save(data);
   }
-  async updateMetadata(id: string, metadata: Record<string, any>): Promise<Customer> {
+  async updateMetadata(
+    id: string,
+    metadata: Record<string, any>,
+  ): Promise<Customer> {
     const customer = await this.findOne(id);
 
     // Merge existing metadata with new metadata
@@ -196,18 +227,17 @@ async create(createCustomerDto: any) {
       ...metadata,
     };
 
-    if(customer.status!='draft'){
-    this.approvalRepository.save({
-      customerId: metadata.id || "1",
-      requestType: "CUSTOMER_CREATE",
-      requestStatus: "PENDING",
-      customer:metadata.accountHolderName,
+    if (customer.status != 'draft') {
+      this.approvalRepository.save({
+        customerId: metadata.id || '1',
+        requestType: 'CUSTOMER_CREATE',
+        requestStatus: 'PENDING',
+        customer: metadata.accountHolderName,
 
-      requestedBy: metadata.salesPerson,
-      details: {...metadata,...customer},
-      status: 'pending'
-
-    })
+        requestedBy: metadata.salesPerson,
+        details: { ...metadata, ...customer },
+        status: 'pending',
+      });
     }
 
     return await this.customersRepository.save(customer);
@@ -218,7 +248,7 @@ async create(createCustomerDto: any) {
     action: string,
     status: string,
     changedBy: string,
-    notes?: string
+    notes?: string,
   ): Promise<Customer> {
     const customer = await this.findOne(id);
 
@@ -245,7 +275,8 @@ async create(createCustomerDto: any) {
 
     // Keep only last 50 entries to prevent unlimited growth
     if (customer.metadata.applicationHistory.length > 50) {
-      customer.metadata.applicationHistory = customer.metadata.applicationHistory.slice(0, 50);
+      customer.metadata.applicationHistory =
+        customer.metadata.applicationHistory.slice(0, 50);
     }
 
     return await this.customersRepository.save(customer);
@@ -254,7 +285,7 @@ async create(createCustomerDto: any) {
   async submitApplication(
     id: string,
     applicationType: string,
-    applicationData: Partial<Record<string, any>> = {}
+    applicationData: Partial<Record<string, any>> = {},
   ): Promise<Customer> {
     const customer = await this.findOne(id);
 
@@ -267,16 +298,13 @@ async create(createCustomerDto: any) {
     };
 
     await this.approvalRepository.save({
-      customerId: metadata.id || "1",
-      requestType: "CUSTOMER_CREATE",
-      requestStatus: "PENDING",
+      customerId: metadata.id || '1',
+      requestType: 'CUSTOMER_CREATE',
+      requestStatus: 'PENDING',
       requestedBy: metadata.salesPerson,
       details: metadata,
-      status: 'pending'
-
-    })
-
-
+      status: 'pending',
+    });
 
     return await this.updateMetadata(id, metadata);
   }
@@ -285,7 +313,7 @@ async create(createCustomerDto: any) {
     id: string,
     applicationStatus: string,
     notes?: string,
-    changedBy: string = 'system'
+    changedBy: string = 'system',
   ): Promise<Customer> {
     const customer = await this.findOne(id);
 
@@ -312,7 +340,7 @@ async create(createCustomerDto: any) {
       `Application ${applicationStatus}`,
       applicationStatus,
       changedBy,
-      notes
+      notes,
     );
 
     return updatedCustomer;
@@ -345,17 +373,16 @@ async create(createCustomerDto: any) {
       [CustomerStatus.APPROVED]: 0,
       [CustomerStatus.DECLINED]: 0,
       [CustomerStatus.PENDING]: 0,
-      [CustomerStatus.DRAFT]: 0
-      
+      [CustomerStatus.DRAFT]: 0,
     };
 
     const applicationStatusResult: Record<string, number> = {};
 
-    customerStatusCounts.forEach(item => {
+    customerStatusCounts.forEach((item) => {
       customerStatusResult[item.status] = parseInt(item.count);
     });
 
-    applicationStatusCounts.forEach(item => {
+    applicationStatusCounts.forEach((item) => {
       applicationStatusResult[item.status] = parseInt(item.count);
     });
 
@@ -365,7 +392,9 @@ async create(createCustomerDto: any) {
     };
   }
 
-  async getCustomersWithApplications(query: CustomerQueryDto): Promise<PaginatedResponse<Customer>> {
+  async getCustomersWithApplications(
+    query: CustomerQueryDto,
+  ): Promise<PaginatedResponse<Customer>> {
     // Only return customers that have application data
     const modifiedQuery = {
       ...query,
@@ -376,9 +405,11 @@ async create(createCustomerDto: any) {
   }
 
   async uploadFile(file: Express.Multer.File): Promise<any> {
-    const result = await this.storageService.uploadFile('customer', file.originalname, file);
+    const result = await this.storageService.uploadFile(
+      'customer',
+      file.originalname,
+      file,
+    );
     return result;
   }
-
-
 }
