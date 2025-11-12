@@ -8,7 +8,7 @@ interface ProformaInvoiceStore {
   fetchInvoiceById: (id: string) => Promise<void>;
   fetchInvoicesBySplitOrder: (splitOrderId: string) => Promise<void>; 
   createInvoice: (payload: any) => Promise<ProformaInvoice | null>;
-  sendInvoiceMail: (invoiceId: string, toEmail: string) => Promise<any>;
+  sendInvoiceMail: (invoiceId: string) => Promise<any>;
   setInvoice: (invoice: ProformaInvoice) => void;
   setInvoices: (invoices: ProformaInvoice[]) => void;
 }
@@ -53,9 +53,9 @@ export const useProformaInvoiceStore = create<ProformaInvoiceStore>((set) => ({
     }
   },
 
-  sendInvoiceMail: async (invoiceId: string, toEmail: string) => {
+  sendInvoiceMail: async (invoiceId: string) => {
   try {
-    const result = await ProformaInvoiceService.sendMail(invoiceId, toEmail);
+    const result = await ProformaInvoiceService.sendMail(invoiceId);
     console.log("Mail sent successfully:", result);
     return result;
   } catch (error) {
