@@ -202,7 +202,7 @@ const ProFormaInvoice: React.FC = () => {
       return;
     }
     try {
-      const result = await sendInvoiceMail(invoiceId, email);
+      const result = await sendInvoiceMail(invoiceId);
       console.log("Email response:", result);
     } catch (error) {
       alert("Failed to send Performa Invoice. Please try again.");
