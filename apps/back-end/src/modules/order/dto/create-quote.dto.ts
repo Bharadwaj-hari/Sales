@@ -39,6 +39,16 @@ export class CreateQuoteDto {
 
   @IsString()
   @IsOptional()
+  customer_purchase_order_number?: string;
+
+
+  @IsString()
+  @IsOptional()
+  purchase_order_date?: string;
+
+
+  @IsString()
+  @IsOptional()
   payment_term?: string;
 
   @IsDateString()

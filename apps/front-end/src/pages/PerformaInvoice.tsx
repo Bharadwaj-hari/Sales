@@ -250,9 +250,9 @@ const ProFormaInvoice: React.FC = () => {
                           <span className="break-all text-[#0080F7] text-left">{invoiceData?.company?.email}</span>
                           <span className="font-medium text-left">Web:</span>
                           <span className="break-all text-left">{invoiceData?.company?.web}</span>
-                          <span className="font-medium text-left">CN No:</span>
+                          <span className="font-medium text-left">CIN No:</span>
                           <span className="break-all text-left">{invoiceData?.company?.cnNo}</span>
-                          <span className="font-medium text-left">GSTN PAN:</span>
+                          <span className="font-medium text-left">PAN No.:</span>
                           <span className="break-all text-left">{invoiceData?.company?.gstnPanNo}</span>
                           <span className="font-medium text-left">Our GSTIN:</span>
                           <span className="break-all text-left">{invoiceData?.company?.ourGstIN}</span>
@@ -293,7 +293,7 @@ const ProFormaInvoice: React.FC = () => {
 
                   {/* Section 2: Customer's PAN & GSTN */}
                   <div className="px-6">
-                    <h3 className="font-semibold text-gray-700 text-sm mb-2">Customer's PAN</h3>
+                    <h3 className="font-semibold text-gray-700 text-sm mb-2">Customer's Service Tax No.</h3>
                     <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo?.pan}</p>
                     <p className="text-[#3D404A] text-xs">{invoiceData?.soldTo?.gstn}</p>
                   </div>

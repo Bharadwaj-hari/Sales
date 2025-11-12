@@ -42,6 +42,12 @@ export class Quote {
    @Column({ nullable: true })
   payment_term: string;
 
+  @Column({ nullable: true })
+  customer_purchase_order_number: string;
+
+    @Column({ nullable: true })
+  purchase_order_date: string;
+
   // Dates
   @Column({ type: 'date', nullable: true })
   document_date: Date;
