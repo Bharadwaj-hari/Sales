@@ -5337,7 +5337,7 @@ export default function SubOrderFullDetails() {
                   </div>
                 </div>
 
-                {/* Display dispatch details if available - IMPROVED FORMATTING */}
+                {/* Display dispatch details if available - IMPROVED FORMATTING 
                 {order.details && order.details.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-gray-200">
                     {order.details.map((detail, index) => (
@@ -5398,7 +5398,7 @@ export default function SubOrderFullDetails() {
                       </div>
                     ))}
                   </div>
-                )}
+                )}*/}
               </div>
             ))}
           </div>
