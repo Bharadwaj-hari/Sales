@@ -112,15 +112,29 @@ export class SalesController {
     }
 
 
-     @Post('/createDo/:soNumber')
-    async createDo(@Param('soNumber') soNumber:string,@Body() dto:any){
-             try{
-                      return {success:true,data:await this.salesService.createDoNumber(soNumber,dto.shipmentRoute)}
-             }catch(ex){
-                  console.log(ex);
-                return {success:false,data:"unable to get so details"}
-             }
-    }
+   @Post('/createDo/:soNumber')
+async createDo(@Param('soNumber') soNumber:string, @Body() dto:any){
+  try{
+    console.log('📦 Received DO creation request:', {
+      soNumber,
+      shipmentRoute: dto.shipmentRoute,
+      dispatchPayload: dto.dispatchPayload,
+      fullPayload: dto
+    });
+    
+    return {
+      success: true,
+      data: await this.salesService.createDoNumber(
+        soNumber, 
+        dto.shipmentRoute, 
+        dto // Pass the entire dto object as dispatchPayload
+      )
+    };
+  } catch(ex) {
+    console.log('❌ Error creating DO:', ex);
+    return {success: false, data: "unable to create dispatch order"}
+  }
+}
 
     @Get('dispatch-orders/:splitOrderId')
 async getDispatchOrders(@Param('splitOrderId') splitOrderId: string) {

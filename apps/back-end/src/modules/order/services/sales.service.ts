@@ -650,204 +650,7 @@ async getDataOfUserFromSap(opportunityId: string) {
 
 // In your createDoNumber method, update the DO creation calls:
 
-async createDoNumber(soNumber: string, shipmentRoute: string, dispatchPayload?: any) {
-  try {
-    const foundSalesOrder = await getSoDetails(soNumber);
-    const SalesOrder = soNumber;
-    const ShippingPoint = '1015';
 
-    // Try to update SO details, but continue even if it fails
-    try {
-      await updateSoDetailsR2R3(SalesOrder, ' ');
-      console.log('✅ SO Release completed');
-    } catch (releaseError) {
-      console.warn('⚠️ SO Release failed, but continuing with DO creation:', releaseError.message);
-      // Continue with DO creation even if release fails
-    }
-
-    if (dispatchPayload && dispatchPayload.type === 'MULTIPLE') {
-      // Handle multiple line items dispatch
-      const { lineItems, totalQuantity } = dispatchPayload.dispatchPayload;
-      
-      console.log('🔄 Creating multiple dispatch orders for:', lineItems);
-      console.log('📦 Total dispatch quantity:', totalQuantity);
-
-           let SalesItem = '';
-      let DeliveryQty = '';
-      let SalesUnit = '';
-      let ShipmentRoute = '';
-
-      // Handle multiple sales items with route + qty
-      lineItems.forEach((item, index) => {
-        const salesItemKey = item.salesOrderItem || "000010";
-        const dispatchQuantity = item.quantity || "0";
-        const route = item.shipmentRoute || shipmentRoute || "IN0001";
-
-        SalesItem += `${salesItemKey},`;
-        DeliveryQty += `${dispatchQuantity},`;
-        SalesUnit += `EA,`;
-        ShipmentRoute += `${route},`;
-      });
-
-      // Clean up trailing commas
-      SalesItem = SalesItem.replace(/,$/, '');
-      DeliveryQty = DeliveryQty.replace(/,$/, '');
-      SalesUnit = SalesUnit.replace(/,$/, '');
-      ShipmentRoute = ShipmentRoute.replace(/,$/, '');
-
-      const data = {
-        d: {
-          SalesOrder,
-          SalesItem,
-          ShippingPoint,
-          DeliveryQty,
-          SalesUnit,
-          ShipmentRoute,
-        },
-      };
-
-      console.log('📤 Multiple Dispatch SAP Payload:', JSON.stringify(data, null, 2));
-
-
-      // ✅ Create DO in SAP for multiple items
-      const response = await createDoFromSAP(data);
-      console.log('✅ SAP Multiple DO Creation Response:', response);
-
-      const dispatchNumber = response?.d?.DeliveryDocument || null;
-
-      // ✅ Mark split order as DO created
-      await this.dataSource
-        .getRepository(OrderSplit)
-        .update({ soNumber }, { isDoCreated: true });
-
-      // ✅ Save dispatch order in DB with details about the multiple items
-      if (dispatchNumber) {
-        const splitOrder = await this.dataSource
-          .getRepository(OrderSplit)
-          .findOne({ where: { soNumber } });
-
-        const dispatchEntity = this.dispatchOrderRepository.create({
-          dispatchOrderNo: dispatchNumber,
-          quantity: totalQuantity,
-          details: [
-            {
-              type: 'MULTIPLE_ITEMS',
-              lineItems: lineItems.map(item => ({
-                materialCode: item.materialCode,
-                salesOrderItem: item.salesOrderItem,
-                quantity: item.quantity,
-                originalQuantity: item.originalQuantity
-              })),
-              totalQuantity: totalQuantity,
-              shipmentRoute: shipmentRoute,
-              createdAt: new Date().toISOString()
-            }
-          ],
-          orderSplit: splitOrder,
-        });
-
-        await this.dispatchOrderRepository.save(dispatchEntity);
-        console.log(`🚚 Multiple Item Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}`);
-      }
-
-      return {
-        success: true,
-        dispatchNumber,
-        message: dispatchNumber
-          ? `Dispatch Order ${dispatchNumber} created successfully for ${lineItems.length} line items`
-          : 'Multiple item dispatch created, but no number returned from SAP',
-        dispatchedItems: lineItems.length,
-        totalDispatchedQuantity: totalQuantity
-      };
-
-    } else {
-      // Existing single dispatch order logic (full order dispatch)
-      let DeliveryQty = '';
-      let SalesItem = '';
-      let SalesUnit = '';
-
-      foundSalesOrder.d.to_Item.results.forEach((item) => {
-        if (item.RequestedQuantity) {
-          DeliveryQty += item.RequestedQuantity + ',';
-        }
-        if (item.SalesOrderItem) {
-          SalesItem += item.SalesOrderItem + ',';
-        }
-        SalesUnit += 'EA,';
-      });
-
-      // Remove trailing commas
-      DeliveryQty = DeliveryQty.replace(/,$/, '');
-      SalesItem = SalesItem.replace(/,$/, '');
-      SalesUnit = SalesUnit.replace(/,$/, '');
-
-      const data = {
-        d: {
-          SalesOrder,
-          SalesItem,
-          ShippingPoint,
-          DeliveryQty,
-          SalesUnit,
-          ShipmentRoute: shipmentRoute,
-        },
-      };
-
-      console.log('📤 Single Dispatch SAP Payload:', data);
-
-      // ✅ Create DO in SAP for full order
-      const response = await createDoFromSAP(data);
-      console.log('✅ SAP Single DO Creation Response:', response);
-
-      const dispatchNumber = response?.d?.DeliveryDocument || null;
-
-      // ✅ Mark split order as DO created
-      await this.dataSource
-        .getRepository(OrderSplit)
-        .update({ soNumber }, { isDoCreated: true });
-
-      // ✅ Save dispatch order in DB
-      if (dispatchNumber) {
-        const splitOrder = await this.dataSource
-          .getRepository(OrderSplit)
-          .findOne({ where: { soNumber } });
-
-        // Calculate total quantity for single dispatch
-        const totalQuantity = foundSalesOrder.d.to_Item.results.reduce((sum, item) => {
-          return sum + (item.RequestedQuantity || 0);
-        }, 0);
-
-        const dispatchEntity = this.dispatchOrderRepository.create({
-          dispatchOrderNo: dispatchNumber,
-          quantity: totalQuantity,
-          details: [
-            {
-              type: 'FULL_ORDER',
-              totalQuantity: totalQuantity,
-              shipmentRoute: shipmentRoute,
-              createdAt: new Date().toISOString()
-            }
-          ],
-          orderSplit: splitOrder,
-        });
-
-        await this.dispatchOrderRepository.save(dispatchEntity);
-        console.log(`🚚 Full Order Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}`);
-      }
-
-      return {
-        success: true,
-        dispatchNumber,
-        message: dispatchNumber
-          ? `Dispatch Order ${dispatchNumber} created successfully for full order`
-          : 'Full order dispatch created, but no number returned from SAP',
-      };
-    }
-
-  } catch (error) {
-    console.error('❌ Error creating Dispatch Order:', error);
-    throw error;
-  }
-}
   // In sales.service.ts - add this method
 // In sales.service.ts - fix the syncApprovalStatusToQuote method
 async syncApprovalStatusToQuote(approvalId: number): Promise<void> {
@@ -889,21 +692,256 @@ async syncApprovalStatusToQuote(approvalId: number): Promise<void> {
 }
 
 
+// sales.service.ts
+async createDoNumber(soNumber: string, shipmentRoute: string, dispatchPayload?: any) {
+  console.log('dispatchPayload',dispatchPayload);
+  try {
+    const foundSalesOrder = await getSoDetails(soNumber);
+    const SalesOrder = soNumber;
+    const ShippingPoint = '1015';
+
+    // Try to update SO details, but continue even if it fails
+    try {
+      await updateSoDetailsR2R3(SalesOrder, ' ');
+      console.log('✅ SO Release completed');
+    } catch (releaseError) {
+      console.warn('⚠️ SO Release failed, but continuing with DO creation:', releaseError.message);
+      console.error('SO Release Error Details:', JSON.stringify(releaseError, null, 2));
+    }
+
+    if (dispatchPayload && dispatchPayload.type === 'MULTIPLE') {
+      // Handle multiple line items dispatch
+      const { lineItems, totalQuantity } = dispatchPayload.dispatchPayload;
+      console.log('🔄 Creating multiple dispatch orders for:', lineItems);
+      console.log('📦 Total dispatch quantity:', totalQuantity);
+
+      let SalesItem = '';
+      let DeliveryQty = '';
+      let SalesUnit = '';
+       const ShipmentRoute = 
+    shipmentRoute || 
+    (lineItems.length > 0 && lineItems[0].shipmentRoute) || 
+    'IN0001';
+
+      lineItems.forEach((item: any) => {
+        const salesItemKey = item.salesOrderItem || '000010';
+        const dispatchQuantity = item.quantity || '0';
+        const route = item.shipmentRoute || shipmentRoute || 'IN0001';
+        SalesItem += `${salesItemKey},`;
+        DeliveryQty += `${dispatchQuantity},`;
+        SalesUnit += `EA,`;
+      });
+
+      // Clean up trailing commas
+      SalesItem = SalesItem.replace(/,$/, '');
+      DeliveryQty = DeliveryQty.replace(/,$/, '');
+      SalesUnit = SalesUnit.replace(/,$/, '');
+
+      const data = {
+        d: {
+          SalesOrder,
+          SalesItem,
+          ShippingPoint,
+          DeliveryQty,
+          SalesUnit,
+          ShipmentRoute,
+        },
+      };
+
+      console.log('📤 Multiple Dispatch SAP Payload:', JSON.stringify(data, null, 2));
+
+      // Create DO in SAP for multiple items
+      const response = await createDoFromSAP(data);
+      console.log('✅ SAP Multiple DO Creation Response:', response);
+
+      const dispatchNumber = response?.d?.DeliveryDocument || null;
+      // Extract SAP creation date from response XML if available
+      const sapCreatedAt = response?.entry?.updated
+        ? new Date(response.entry.updated)
+        : new Date();
+
+      // Mark split order as DO created
+      await this.dataSource
+        .getRepository(OrderSplit)
+        .update({ soNumber }, { isDoCreated: true });
+
+      // Save dispatch order in DB with SAP creation date
+      if (dispatchNumber) {
+        const splitOrder = await this.dataSource
+          .getRepository(OrderSplit)
+          .findOne({ where: { soNumber } });
+
+        if (!splitOrder) {
+          throw new NotFoundException(`Split Order with SO ${soNumber} not found`);
+        }
+
+        const dispatchEntity = this.dispatchOrderRepository.create({
+          dispatchOrderNo: dispatchNumber,
+          quantity: totalQuantity, // Already a numeric value from dispatchPayload
+          sapCreatedAt,
+          details: [
+            {
+              type: 'MULTIPLE_ITEMS',
+              lineItems: lineItems.map((item: any) => ({
+                materialCode: item.materialCode,
+                salesOrderItem: item.salesOrderItem,
+                quantity: item.quantity,
+                originalQuantity: item.originalQuantity,
+              })),
+              totalQuantity: totalQuantity,
+              shipmentRoute: shipmentRoute,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          orderSplit: splitOrder,
+        });
+
+        await this.dispatchOrderRepository.save(dispatchEntity);
+        console.log(`🚚 Multiple Item Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}, SAP Created At: ${sapCreatedAt}`);
+      }
+
+      return {
+        success: true,
+        dispatchNumber,
+        sapCreatedAt: sapCreatedAt.toISOString(),
+        message: dispatchNumber
+          ? `Dispatch Order ${dispatchNumber} created successfully for ${lineItems.length} line items`
+          : 'Multiple item dispatch created, but no number returned from SAP',
+        dispatchedItems: lineItems.length,
+        totalDispatchedQuantity: totalQuantity,
+      };
+    } else {
+      // Single dispatch order logic (full order dispatch)
+      let DeliveryQty = '';
+      let SalesItem = '';
+      let SalesUnit = '';
+
+      // Calculate total quantity as a number
+      const totalQuantity = foundSalesOrder.d.to_Item.results.reduce(
+        (sum: number, item: any) => {
+          const qty = parseFloat(item.RequestedQuantity || '0');
+          return sum + (isNaN(qty) ? 0 : qty);
+        },
+        0,
+      );
+
+      foundSalesOrder.d.to_Item.results.forEach((item: any) => {
+        if (item.RequestedQuantity) {
+          DeliveryQty += `${item.RequestedQuantity},`;
+        }
+        if (item.SalesOrderItem) {
+          SalesItem += `${item.SalesOrderItem},`;
+        }
+        SalesUnit += 'EA,';
+      });
+
+      // Remove trailing commas
+      DeliveryQty = DeliveryQty.replace(/,$/, '');
+      SalesItem = SalesItem.replace(/,$/, '');
+      SalesUnit = SalesUnit.replace(/,$/, '');
+
+      const data = {
+        d: {
+          SalesOrder,
+          SalesItem,
+          ShippingPoint,
+          DeliveryQty,
+          SalesUnit,
+          ShipmentRoute: shipmentRoute,
+        },
+      };
+
+      console.log('📤 Single Dispatch SAP Payload:', data);
+
+      // Create DO in SAP for full order
+      const response = await createDoFromSAP(data);
+      console.log('✅ SAP Single DO Creation Response:', response);
+
+      const dispatchNumber = response?.d?.DeliveryDocument || null;
+      // Extract SAP creation date from response XML
+      const sapCreatedAt = response?.entry?.updated
+        ? new Date(response.entry.updated)
+        : new Date();
+
+      // Mark split order as DO created
+      await this.dataSource
+        .getRepository(OrderSplit)
+        .update({ soNumber }, { isDoCreated: true });
+
+      // Save dispatch order in DB
+      if (dispatchNumber) {
+        const splitOrder = await this.dataSource
+          .getRepository(OrderSplit)
+          .findOne({ where: { soNumber } });
+
+        if (!splitOrder) {
+          throw new NotFoundException(`Split Order with SO ${soNumber} not found`);
+        }
+
+        const dispatchEntity = this.dispatchOrderRepository.create({
+          dispatchOrderNo: dispatchNumber,
+          quantity: totalQuantity, // Use numeric totalQuantity
+          sapCreatedAt,
+          details: [
+            {
+              type: 'FULL_ORDER',
+              totalQuantity: totalQuantity, // Use numeric value
+              shipmentRoute: shipmentRoute,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          orderSplit: splitOrder,
+        });
+
+        await this.dispatchOrderRepository.save(dispatchEntity);
+        console.log(`🚚 Full Order Dispatch Order saved: DO ${dispatchNumber} for SO ${soNumber}, SAP Created At: ${sapCreatedAt}`);
+      }
+
+      return {
+        success: true,
+        dispatchNumber,
+        sapCreatedAt: sapCreatedAt.toISOString(),
+        message: dispatchNumber
+          ? `Dispatch Order ${dispatchNumber} created successfully for full order`
+          : 'Full order dispatch created, but no number returned from SAP',
+        totalQuantity, // Include for reference
+      };
+    }
+  } catch (error) {
+    console.error('❌ Error creating Dispatch Order:', error);
+    throw error;
+  }
+}
 async getDispatchOrdersBySplitOrderId(splitOrderId: string | number) {
   try {
+    console.log('🔍 Fetching Dispatch Orders for splitOrderId:', splitOrderId);
+
     const dispatchOrders = await this.dispatchOrderRepository.find({
       where: { orderSplit: { id: String(splitOrderId) } },
       relations: ['orderSplit'],
       order: { createdAt: 'DESC' },
     });
-console.log('splitOrderId',splitOrderId);
-  console.log('dispatchOrders',dispatchOrders);
 
-    return dispatchOrders;
+    console.log('📋 Found Dispatch Orders:', JSON.stringify(dispatchOrders, null, 2));
+
+    // Return a cleaned-up mapped response
+    return dispatchOrders.map((dispatchOrder) => ({
+      id: dispatchOrder.id,
+      dispatchOrderNo: dispatchOrder.dispatchOrderNo,
+      quantity: dispatchOrder.quantity,
+      details: dispatchOrder.details,
+      createdAt: dispatchOrder.createdAt,
+      sapCreatedAt: dispatchOrder.sapCreatedAt,
+      orderSplit: {
+        id: dispatchOrder.orderSplit?.id,
+        soNumber: dispatchOrder.orderSplit?.soNumber,
+        isDoCreated: dispatchOrder.orderSplit?.isDoCreated,
+      },
+    }));
   } catch (error) {
     console.error(
-      `[getDispatchOrdersBySplitOrderId] Error fetching dispatch orders for ${splitOrderId}:`,
-      error,
+      `[getDispatchOrdersBySplitOrderId] ❌ Error fetching dispatch orders for ${splitOrderId}:`,
+      error
     );
     throw error;
   }
