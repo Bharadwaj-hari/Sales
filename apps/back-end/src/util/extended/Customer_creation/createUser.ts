@@ -450,7 +450,7 @@ async function linkPartnersToSoldToParty(
     creditLimit: '0.01',
     currency: details.metadata?.currency,
     limitValidDate: details.metadata?.localInformation.validDate,
-    limitRule: details.metadata?.rule,
+    limitRule: details.metadata?.creditRule,
   });
 
   return results;
