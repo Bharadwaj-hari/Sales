@@ -145,6 +145,81 @@
         ]
     },
     {
+        "role": "Approver",
+        "access": [
+            {
+                "frontEndRoute": "/Approvals",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/approvals/price-change/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/approvals/line-item/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+            {
+                "frontEndRoute": "/approvals/line-item-update/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+              {
+                "frontEndRoute": "/approvals/line-item-update/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            }
+            ,
+              {
+                "frontEndRoute": "/approvals/payment/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+              {
+                "frontEndRoute": "/approvals/exception/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },{
+                "frontEndRoute": "/approvals/main-order/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+              {
+                "frontEndRoute": "/approvals/delivery-change/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+             {
+                "frontEndRoute": "/approvals/customer/:id",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            }
+        ]
+    },
+    {
         "role": "Sales Personnel",
         "access": [
             {
