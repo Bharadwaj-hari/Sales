@@ -96,7 +96,7 @@ export const getDispatchOrdersBySplitOrderId = async (splitOrderId: string | num
   try {
     const response = await api.get(`${SALES_API.GET_DISPATCH_ORDERS}${splitOrderId}`);
     console.log('dispatch response',response);
-    return response;
+    return response.data;
   } catch (error) {
     console.error('Error fetching dispatch orders:', error);
     throw error;
