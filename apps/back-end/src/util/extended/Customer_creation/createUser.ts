@@ -524,7 +524,7 @@ function prepareShipToPayload(details: any, address: any, index: number): any {
 // =============================
 function prepareSoldToPayload(details: any, primaryAddress: any): any {
   const taxCategories = getTaxClassifications(details.taxSettings);
-  const transportZone = getTransportZone(primaryAddress.gstNo.slice(0, 2));
+  const transportZone = getTransportZone(primaryAddress.region);
 
   return {
     customerName: details.customerName || 'VIki',

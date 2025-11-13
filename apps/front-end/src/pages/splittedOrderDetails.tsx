@@ -375,10 +375,12 @@ const DispatchOrderPopup = ({
       toast.error("Please select at least one line item");
       return;
     }
+
     if (!selected) {
       toast.error("Please select a shipment route");
       return;
     }
+
     const totalDispatchQuantity = calculateTotalQuantity();
     if (totalDispatchQuantity <= 0) {
       toast.error("Total dispatch quantity must be greater than 0");
@@ -388,23 +390,16 @@ const DispatchOrderPopup = ({
     try {
       setIsCreating(true);
 
-      // Create payload for multiple dispatch orders - FIXED: Use quantities state for dispatch quantities
+      // Create payload for multiple dispatch orders
       const dispatchPayload = {
         soNumber: subOrderData?.subOrder.id,
         shipmentRoute: selected,
-        lineItems: selectedItems.map(item => {
-          const key = item.code + (item.salesOrderItem || '');
-          const dispatchQuantity = quantities[key] || item.editableQuantity;
-
-          return {
-            materialCode: item.code,
-            salesOrderItem: item.salesOrderItem || "000010",
-            quantity: dispatchQuantity, // This is now the dispatch quantity entered by user
-            originalQuantity: item.originalQuantity, // Available quantity
-            availableQuantity: item.editableQuantity, // Available quantity for reference
-            dispatchQuantity: dispatchQuantity // Explicit dispatch quantity field
-          };
-        }),
+        lineItems: selectedItems.map(item => ({
+          materialCode: item.code,
+          salesOrderItem: item.salesOrderItem || "000010",
+          quantity: quantities[item.code + (item.salesOrderItem || '')] || item.editableQuantity,
+          originalQuantity: item.originalQuantity
+        })),
         totalQuantity: totalDispatchQuantity
       };
 
@@ -412,6 +407,7 @@ const DispatchOrderPopup = ({
 
       // Call your backend service
       let d = await createDo(subOrderData?.subOrder.id || '', selected, dispatchPayload);
+
 
       await addActivityComment(
         "Dispatch Order Created",
@@ -430,6 +426,7 @@ const DispatchOrderPopup = ({
 
       toast.success(`Dispatch order created successfully for ${selectedItems.length} line items!`);
       setIsCreating(false);
+
     } catch (error) {
       console.error("Error creating dispatch order:", error);
       toast.error("Failed to create dispatch order");
@@ -564,8 +561,8 @@ const DispatchOrderPopup = ({
               onClick={handleCreateDispatch}
               disabled={selectedItems.length === 0 || !selected || isCreating}
               className={`px-4 py-2 rounded text-white ${selectedItems.length === 0 || !selected || isCreating
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-blue-600 hover:bg-blue-700"
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-700"
                 }`}
             >
               {isCreating ? "Creating..." : "Create Dispatch Order"}
@@ -579,8 +576,8 @@ const DispatchOrderPopup = ({
 
 export default function SubOrderFullDetails() {
 
-  // In your SubOrderFullDetails component, update the useProformaInvoiceStore usage
-  const { invoices, fetchInvoicesBySplitOrder, loading: invoicesLoading, error: invoicesError } = useProformaInvoiceStore();
+ // In your SubOrderFullDetails component, update the useProformaInvoiceStore usage
+const { invoices, fetchInvoicesBySplitOrder, loading: invoicesLoading, error: invoicesError } = useProformaInvoiceStore();
   const [isPriceEditMode, setIsPriceEditMode] = useState(false);
   const { uploadFile, uploading, extractedData, updateExtractedData } = useDocumentStore();
   const [isEditing, setIsEditing] = useState(false);
@@ -710,44 +707,44 @@ export default function SubOrderFullDetails() {
     navigate('/bom/' + material_id);
   };
 
-  // Fetch proforma invoices when splitId is available
-  useEffect(() => {
-    const fetchProformaInvoices = async () => {
-      console.log('Fetching invoices for splitId:', splitId);
-      if (splitId) {
-        try {
-          await fetchInvoicesBySplitOrder(splitId);
-          console.log('Invoices fetched successfully');
-        } catch (error) {
-          console.error('Error fetching invoices:', error);
-        }
+// Fetch proforma invoices when splitId is available
+useEffect(() => {
+  const fetchProformaInvoices = async () => {
+    console.log('Fetching invoices for splitId:', splitId);
+    if (splitId) {
+      try {
+        await fetchInvoicesBySplitOrder(splitId);
+        console.log('Invoices fetched successfully');
+      } catch (error) {
+        console.error('Error fetching invoices:', error);
       }
-    };
-
-    fetchProformaInvoices();
-  }, [splitId, fetchInvoicesBySplitOrder]);
-
-  // Debug effect to log invoices
-  useEffect(() => {
-    console.log('Current invoices in SubOrderFullDetails:', invoices);
-    if (invoices && invoices.length > 0) {
-      setHasExistingProformaInvoice(true);
-      // Get PO data from the first version
-      const firstVersion = invoices.reduce((earliest, current) =>
-        current.version < earliest.version ? current : earliest
-      );
-
-      if (firstVersion.invoiceData?.billingDetails) {
-        setExistingPOData({
-          customerPO: firstVersion.invoiceData.billingDetails.customerPO,
-          poDate: firstVersion.invoiceData.billingDetails.poDate
-        });
-      }
-    } else {
-      setHasExistingProformaInvoice(false);
-      setExistingPOData(null);
     }
-  }, [invoices]);
+  };
+  
+  fetchProformaInvoices();
+}, [splitId, fetchInvoicesBySplitOrder]);
+
+// Debug effect to log invoices
+useEffect(() => {
+  console.log('Current invoices in SubOrderFullDetails:', invoices);
+      if (invoices && invoices.length > 0) {
+        setHasExistingProformaInvoice(true);
+        // Get PO data from the first version
+        const firstVersion = invoices.reduce((earliest, current) =>
+          current.version < earliest.version ? current : earliest
+        );
+
+        if (firstVersion.invoiceData?.billingDetails) {
+          setExistingPOData({
+            customerPO: firstVersion.invoiceData.billingDetails.customerPO,
+            poDate: firstVersion.invoiceData.billingDetails.poDate
+          });
+        }
+      } else {
+        setHasExistingProformaInvoice(false);
+        setExistingPOData(null);
+      }
+}, [invoices]);
 
 
 
@@ -930,8 +927,8 @@ export default function SubOrderFullDetails() {
                 onClick={handleGenerate}
                 disabled={isFirstVersion && (!customerPO.trim() || !poDate)}
                 className={`px-4 py-2 rounded text-white transition-colors ${(isFirstVersion && (!customerPO.trim() || !poDate))
-                  ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-blue-600 hover:bg-blue-700"
+                    ? "bg-gray-400 cursor-not-allowed"
+                    : "bg-blue-600 hover:bg-blue-700"
                   }`}
                 type="button"
               >
@@ -1196,18 +1193,9 @@ export default function SubOrderFullDetails() {
 
   useEffect(() => {
     if (splitId) {
-      console.log("🔄 Fetching dispatch orders for Split ID:", splitId);
-
-      fetchDispatchOrders(splitId)
-        .then((dispatchOrders) => {
-          console.log("📦 Dispatch Orders fetched:", dispatchOrders);
-        })
-        .catch((error) => {
-          console.error("❌ Error fetching dispatch orders:", error);
-        });
+      fetchDispatchOrders(splitId);
     }
   }, [splitId, fetchDispatchOrders]);
-
 
   // Add this function to refresh dispatch orders after creating a new one
   const refreshDispatchOrders = () => {
@@ -3940,20 +3928,20 @@ export default function SubOrderFullDetails() {
             ) : (
               <div className="flex gap-x-2">
 
-                <button
-                  onClick={() => {
-                    // If there are existing invoices, directly generate without showing popup
-                    if (hasExistingProformaInvoice) {
-                      handleGenerateProformaInvoice();
-                    } else {
-                      // If no invoices exist, show the popup to collect PO details
-                      setShowProformaPopup(true);
-                    }
-                  }}
-                  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
-                >
-                  Generate Performa Invoice
-                </button>
+              <button
+  onClick={() => {
+    // If there are existing invoices, directly generate without showing popup
+    if (hasExistingProformaInvoice) {
+      handleGenerateProformaInvoice();
+    } else {
+      // If no invoices exist, show the popup to collect PO details
+      setShowProformaPopup(true);
+    }
+  }}
+  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+>
+  Generate Performa Invoice
+</button>
                 <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                   Edit
                 </button>
@@ -5312,8 +5300,7 @@ export default function SubOrderFullDetails() {
           <div className="space-y-4">
             {dispatchOrders?.map((order) => (
               <div key={order.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
-                {/* Main Dispatch Order Information */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm mb-3">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
                   <div>
                     <div className="text-[#3D404A] font-normal">Dispatch Order No</div>
                     <div className="text-[#3D404A] font-medium">{order.dispatchOrderNo}</div>
@@ -5337,73 +5324,47 @@ export default function SubOrderFullDetails() {
                   </div>
                 </div>
 
-                {/* Display dispatch details if available - IMPROVED FORMATTING 
+                {/* Display dispatch details if available */}
                 {order.details && order.details.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-gray-200">
+                    <div className="text-[#3D404A] font-normal mb-2">Dispatch Details:</div>
                     {order.details.map((detail, index) => (
-                      <div key={index} className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-3">
+                      <div key={index} className="text-xs text-gray-600 bg-gray-50 p-2 rounded mb-1">
                         {detail.type === 'MULTIPLE_ITEMS' ? (
-                          <div className="space-y-2">
-                          
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm ml-4">
-                             
-                              <div>
-                                <span className="text-gray-600">Shipment Route:</span>
-                                <span className="font-medium ml-2">{detail.shipmentRoute}</span>
-                              </div>
-                            </div>
-
-                            {detail.lineItems && detail.lineItems.length > 0 && (
-                              <div className="ml-4 mt-2">
-                                <div className="bg-white rounded border border-gray-200 p-2">
-                                  <table className="w-full text-sm">
-                                    <thead>
-                                      <tr className="border-b border-gray-200">
-                                        <th className="text-left py-1 px-2 text-gray-600 font-normal">Material Code</th>
-                                        <th className="text-left py-1 px-2 text-gray-600 font-normal">Units</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {detail.lineItems.map((item, itemIndex) => (
-                                        <tr key={itemIndex} className="border-b border-gray-100 last:border-b-0">
-                                          <td className="py-1 px-2 font-medium">{item.materialCode}</td>
-                                          <td className="py-1 px-2">{item.quantity} units</td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                </div>
+                          <div>
+                            <strong>Multiple Items Dispatch</strong>
+                            <div>Total Quantity: {detail.totalQuantity}</div>
+                            <div>Shipment Route: {detail.shipmentRoute}</div>
+                            {detail.lineItems && (
+                              <div className="mt-1">
+                                Line Items:
+                                <ul className="list-disc list-inside ml-2">
+                                  {detail.lineItems.map((item, itemIndex) => (
+                                    <li key={itemIndex}>
+                                      {item.materialCode} - {item.quantity} units
+                                    </li>
+                                  ))}
+                                </ul>
                               </div>
                             )}
                           </div>
                         ) : (
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                              <strong className="text-green-800">Full Order Dispatch</strong>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm ml-4">
-                              <div>
-                                <span className="text-gray-600">Total Quantity:</span>
-                                <span className="font-medium ml-2">{detail.totalQuantity}</span>
-                              </div>
-                              <div>
-                                <span className="text-gray-600">Shipment Route:</span>
-                                <span className="font-medium ml-2">{detail.shipmentRoute}</span>
-                              </div>
-                            </div>
+                          <div>
+                            <strong>Full Order Dispatch</strong>
+                            <div>Total Quantity: {detail.totalQuantity}</div>
+                            <div>Shipment Route: {detail.shipmentRoute}</div>
                           </div>
                         )}
                       </div>
                     ))}
                   </div>
-                )}*/}
+                )}
               </div>
             ))}
           </div>
         )}
       </div>
+
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <h3 className="font-medium text-[#0080F7] mb-4">Payment Details</h3>
