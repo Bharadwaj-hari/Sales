@@ -450,7 +450,7 @@ async function linkPartnersToSoldToParty(
     creditLimit: '0.01',
     currency: details.metadata?.currency,
     limitValidDate: details.metadata?.localInformation.validDate,
-    limitRule: details.metadata?.rule,
+    limitRule: details.metadata?.creditRule,
   });
 
   return results;
@@ -463,7 +463,7 @@ function prepareShipToPayload(details: any, address: any, index: number): any {
   const taxCategories = getTaxClassifications(
     address.taxSettings || details.taxSettings,
   );
-  const transportZone = getTransportZone(details?.gstNo.slice(0, 2));
+  const transportZone = getTransportZone(address.region);
 
   return {
     customerName: `${details.customerName} - ${address.type} ${index + 1}`,

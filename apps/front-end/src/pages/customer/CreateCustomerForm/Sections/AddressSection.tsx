@@ -602,7 +602,11 @@ const AddressCard: React.FC<{
           <input
             className="p-2 border rounded w-full"
             value={address.gstNumber || ""}
-            onChange={(e) => updateField({ gstNumber: e.target.value })}
+            onChange={(e) => {
+              
+              updateField({ gstNumber: e.target.value });
+               
+            }}
             disabled={!isEditable}
           />
         </div>
@@ -731,19 +735,26 @@ const AddressSection: React.FC<Props> = ({
     () => setMetadata("addresses", addresses),
     [addresses, setMetadata],
   );
-  useEffect(() => {
-    if (Array.isArray(metadata?.addresses)) {
-      setAddresses(metadata.addresses);
-      const newFields: Record<string, string[]> = {};
-      metadata.addresses.forEach((a: any) => {
-        if (a?.id)
-          newFields[a.id] = addressFileFields[a.id] || [
-            `${a.type}_intransitCertificate_${a.id}`,
-          ];
-      });
-      setAddressFileFields((prev) => ({ ...newFields, ...prev }));
-    }
-  }, [metadata?.addresses]);
+  
+ useEffect(() => {
+  if (!Array.isArray(metadata?.addresses)) return;
+
+  const incoming = metadata.addresses;
+  const current = addresses;
+
+  // Deep compare (or use JSON.stringify for simplicity)
+  if (JSON.stringify(incoming) === JSON.stringify(current)) return;
+
+  const normalized = incoming.map((a: any) => ({
+    ...a,
+    transportationZone: a.transportationZone || "",
+    taxDetails: a.taxDetails || { tcsApplicable: false, tdsApplicable: false },
+    gstCertificates: a.gstCertificates || [],
+    intransitCertificates: a.intransitCertificates || [],
+  }));
+
+  setAddresses(normalized);
+}, [metadata?.addresses]);
 
   const addAddress = (type: "billing" | "shipping") => {
     const newAddress: Address = {
@@ -771,7 +782,10 @@ const AddressSection: React.FC<Props> = ({
   };
 
   const updateAddress = (id: string, updated: Address) => {
-    setAddresses((prev) => prev.map((a) => (a.id === id ? updated : a)));
+
+    setAddresses((prev) => prev.map((a) => (a.id === id ? 
+      
+      {...updated,region:updated?.gstNumber?.slice(0,2)}: {...a,region:a?.gstNumber?.slice(0,2)})));
   };
 
   const removeAddress = (id: string) => {
