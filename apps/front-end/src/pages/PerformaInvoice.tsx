@@ -95,16 +95,82 @@ const ProFormaInvoice: React.FC = () => {
     }).format(amount);
   };
 
-  const numberToWords = (num: number): string => {
-    if (num === 152462419.00) {
-      return "Rupees Fifteen Crore Twenty Four Lakh Sixty Two Thousand Four Hundred Nineteen Only";
-    }
-    if (num === 138849703.00) {
-      return "Rupees Thirteen Crore Eighty Eight Lakh Forty Nine Thousand Seven Hundred Three Only";
-    }
-    return `Rupees ${formatCurrency(num)} Only`;
-  };
+ const numberToWords = (num: number): string => {
+  // Handle your specific cases
+  if (num === 152462419.00) {
+    return "Rupees Fifteen Crore Twenty Four Lakh Sixty Two Thousand Four Hundred Nineteen Only";
+  }
+  if (num === 138849703.00) {
+    return "Rupees Thirteen Crore Eighty Eight Lakh Forty Nine Thousand Seven Hundred Three Only";
+  }
+  
+  // For other numbers, use a proper converter
+  return convertToIndianNumberWords(num);
+};
 
+const convertToIndianNumberWords = (num: number): string => {
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+  const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  
+  const convertBelowHundred = (n: number): string => {
+    if (n < 10) return ones[n];
+    if (n < 20) return teens[n - 10];
+    return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? " " + ones[n % 10] : "");
+  };
+  
+  const convertBelowThousand = (n: number): string => {
+    if (n < 100) return convertBelowHundred(n);
+    return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 !== 0 ? " and " + convertBelowHundred(n % 100) : "");
+  };
+  
+  const convert = (n: number): string => {
+    if (n === 0) return "Zero";
+    
+    let result = "";
+    
+    // Crores
+    if (n >= 10000000) {
+      const crores = Math.floor(n / 10000000);
+      result += convert(crores) + " Crore ";
+      n %= 10000000;
+    }
+    
+    // Lakhs
+    if (n >= 100000) {
+      const lakhs = Math.floor(n / 100000);
+      result += convertBelowThousand(lakhs) + " Lakh ";
+      n %= 100000;
+    }
+    
+    // Thousands
+    if (n >= 1000) {
+      const thousands = Math.floor(n / 1000);
+      result += convertBelowThousand(thousands) + " Thousand ";
+      n %= 1000;
+    }
+    
+    // Hundreds and below
+    if (n > 0) {
+      if (result !== "") result += "and ";
+      result += convertBelowThousand(n);
+    }
+    
+    return result.trim();
+  };
+  
+  // Handle decimal part
+  const wholePart = Math.floor(num);
+  const decimalPart = Math.round((num - wholePart) * 100);
+  
+  let words = convert(wholePart);
+  
+  if (decimalPart > 0) {
+    words += ` and ${convert(decimalPart)} Paise`;
+  }
+  
+  return `Rupees ${words} Only`;
+};
   // Get products from productDetails or fallback to items
   const getProducts = () => {
     if (invoiceData?.productDetails && invoiceData.productDetails.length > 0) {
@@ -429,12 +495,12 @@ const ProFormaInvoice: React.FC = () => {
                   {numberToWords(calculatedTotals.grandTotal)}
                 </p>
               </div>
-              <div className="flex items-start gap-2">
+              {/**<div className="flex items-start gap-2">
                 <p className="text-sm font-semibold text-gray-700 whitespace-nowrap">Amount in Words (Balance):</p>
                 <p className="text-sm font-semibold text-gray-700">
                   {numberToWords(calculatedTotals.balanceAmount)}
                 </p>
-              </div>
+              </div> */}
             </div>
 
             {/* Terms and Conditions Section */}

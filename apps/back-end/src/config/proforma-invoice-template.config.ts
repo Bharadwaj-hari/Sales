@@ -431,10 +431,13 @@ export const ProformaInvoiceTemplate = `
                 <span class="words-label">Grand Total Amount in Words:</span>
                 <span class="words-value">{{numberToWords totals.grandTotal}}</span>
             </div>
-            <div class="words-row">
+            <!--
+                        <div class="words-row">
                 <span class="words-label">Amount in Words (Balance):</span>
                 <span class="words-value">{{numberToWords totals.balanceAmount}}</span>
             </div>
+            -->
+
         </div>
 
         <!-- Terms and Conditions -->

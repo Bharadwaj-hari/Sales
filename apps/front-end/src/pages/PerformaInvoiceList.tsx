@@ -59,7 +59,7 @@ const ProformaInvoiceList: React.FC<ProformaInvoiceListProps> = ({
 
   // Create user email mapping when users are loaded
   useEffect(() => {
-    if (users.length > 0) {
+    if (users?.length > 0) {
       const emailMap: UserEmailMap = {};
       users.forEach(user => {
         emailMap[user.id] = user.email || 'Unknown User';
