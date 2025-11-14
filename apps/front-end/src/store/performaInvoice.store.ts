@@ -11,6 +11,7 @@ interface ProformaInvoiceStore {
   sendInvoiceMail: (invoiceId: string) => Promise<any>;
   setInvoice: (invoice: ProformaInvoice) => void;
   setInvoices: (invoices: ProformaInvoice[]) => void;
+   downloadInvoice: (invoiceId: string) => Promise<Blob>;
 }
 
 export const useProformaInvoiceStore = create<ProformaInvoiceStore>((set) => ({
@@ -63,6 +64,17 @@ export const useProformaInvoiceStore = create<ProformaInvoiceStore>((set) => ({
     throw error;
   }
 },
+
+downloadInvoice: async (invoiceId: string) => {
+  try {
+    const blob = await ProformaInvoiceService.downloadInvoice(invoiceId);
+    return blob;
+  } catch (error) {
+    console.error("Download failed:", error);
+    throw error;
+  }
+},
+
 
 
   setInvoice: (invoice: ProformaInvoice) => set({ invoice }),

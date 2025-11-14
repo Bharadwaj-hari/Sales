@@ -29,7 +29,7 @@ const ProformaInvoiceList: React.FC<ProformaInvoiceListProps> = ({
   onViewClick,
   onDownloadClick
 }) => {
-  const { invoices, fetchInvoicesBySplitOrder, loading, error } = useProformaInvoiceStore();
+  const { invoices, fetchInvoicesBySplitOrder, loading, error ,downloadInvoice} = useProformaInvoiceStore();
   const { users, actions: { getAllUsers } } = useUserStore();
   const location = useLocation();
   const splitOrderId = location.state?.splitOrderId;
@@ -126,51 +126,25 @@ const handleViewClick = async (invoice: any) => {
 };
 
 
+
 const handleDownloadClick = async (invoice: ProformaInvoice) => {
   try {
-    // Use the correct endpoint with the invoice ID
-    const downloadUrl = `http://localhost:3002/proforma-invoice/${invoice.id}/download`;
+    const blob = await downloadInvoice(invoice.id);
 
-    const response = await fetch(downloadUrl, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/pdf",
-      },
-    });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error("Invoice not found");
-      }
-      throw new Error("Failed to download invoice");
-    }
-
-    const blob = await response.blob();
     const url = window.URL.createObjectURL(blob);
 
-    // Create temporary link to trigger download
     const link = document.createElement("a");
     link.href = url;
-    
-    // Extract filename from response headers or create one
-    const contentDisposition = response.headers.get('content-disposition');
+
     let filename = `Proforma_Invoice_${invoice.id}_v${invoice.version}.pdf`;
-    
-    if (contentDisposition) {
-      const filenameMatch = contentDisposition.match(/filename="(.+)"/);
-      if (filenameMatch) {
-        filename = filenameMatch[1];
-      }
-    }
-    
     link.download = filename;
+
     document.body.appendChild(link);
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
-  } catch (err) {
+  } catch (err: any) {
     console.error("Error downloading invoice:", err);
-    // You can add a toast notification here
     alert(`Download failed: ${err.message}`);
   }
 };

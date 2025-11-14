@@ -46,6 +46,17 @@ const ProformaInvoiceService = {
     const res = await api.post(PROFORMA_API_ENDPOINTS.SEND_MAIL, payload);
     return res;
   },
+
+  async downloadInvoice(invoiceId: string): Promise<Blob> {
+  const url = `/proforma-invoice/${invoiceId}/download`;
+
+  const res = await api.get(url, {
+    responseType: "blob", // important
+  });
+
+  return res;
+}
+
 };
 
 export default ProformaInvoiceService;
