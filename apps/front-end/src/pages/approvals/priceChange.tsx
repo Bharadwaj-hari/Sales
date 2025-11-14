@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { useApprovalStore } from "../../store/approval.store";
 import { useActivityStore } from "../../store/activity.store";
 import { useAuthStore } from "../../store/auth.store";
+import PriceBreakupPopup, { PriceBreakupData } from '../PriceBreakupPopup';
 
 
 interface LineItemApprovalProps {
@@ -70,6 +71,58 @@ const PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
   const [approved, setApproved] = useState(false);
   const [rejected, setRejected] = useState(false);
   const [masterOrderTotalvalue, setMasterOrderTotalvalue] = useState('');
+  const [showPriceBreakup, setShowPriceBreakup] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [priceBreakups, setPriceBreakups] = useState<PriceBreakupData[]>([]);
+
+    const handlePriceBreakupClick = (product: any) => {
+    setSelectedProduct(product);
+    setShowPriceBreakup(true);
+  };
+
+  // Function to save Price Breakup data
+  const handleSavePriceBreakup = async (data: PriceBreakupData) => {
+    try {
+      // Here you would typically save to your backend
+      console.log('Saving price breakup:', data);
+      
+      // For now, we'll just update local state
+      const existingIndex = priceBreakups.findIndex(pb => 
+        pb.salesOrderNumber === data.salesOrderNumber && 
+        pb.productModule === data.productModule
+      );
+
+      if (existingIndex >= 0) {
+        // Update existing
+        const updated = [...priceBreakups];
+        updated[existingIndex] = data;
+        setPriceBreakups(updated);
+      } else {
+        // Add new
+        setPriceBreakups(prev => [...prev, data]);
+      }
+
+      // You can also add an activity comment
+      await addActivityComment(
+        "Price Breakup Updated",
+        `Price breakup updated for product ${data.productModule} in order ${data.salesOrderNumber}`
+      );
+
+      // Show success message
+      alert('Price breakup saved successfully!');
+    } catch (error) {
+      console.error('Error saving price breakup:', error);
+      alert('Failed to save price breakup');
+    }
+  };
+
+  // Function to check if a product has existing price breakup
+  const getExistingPriceBreakup = (product: any) => {
+    return priceBreakups.find(pb => 
+      pb.salesOrderNumber === soNumber && 
+      pb.productModule === product.materialCode
+    );
+  };
 
   const addActivityComment = async (activityName: string, comment: string) => {
     try {
@@ -378,29 +431,46 @@ const PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
               <th className="px-4 py-2 text-sm text-gray-600 text-center">New Total (₹)</th>
               <th className="px-4 py-2 text-sm text-gray-600 text-center">Difference</th>
               <th className="px-4 py-2 text-sm text-gray-600 text-center">Reason for change</th>
+               <th className="px-4 py-2 text-sm text-gray-600 text-center">Price Breakup</th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-gray-200">
-            {selectedApproval?.details?.changedProducts?.map((product, index) => (
-              <tr key={index}>
-                <td className="py-2 px-3 text-center">{product.materialCode}</td>
-                <td className="py-2 px-3 text-center">{product.materialDescription}</td>
-                <td className="py-2 px-3 text-center">{product.newQuantity}</td>
-                <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
-                <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
-                <td className="py-2 px-3 text-center">₹{product.oldTotal}</td>
-                <td className="py-2 px-3 text-center">₹{product.newTotal}</td>
-                <td className="py-2 px-3 text-center font-semibold">
-                  ₹{Math.abs((product.newTotal) - (product.oldTotal))}
-                </td>
-
-                <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
-              </tr>
-            ))}
-
-            {/* Grand Total Row */}
-
+           <tbody className="divide-y divide-gray-200">
+            {selectedApproval?.details?.changedProducts?.map((product, index) => {
+              const existingBreakup = getExistingPriceBreakup(product);
+              
+              return (
+                <tr key={index}>
+                  <td className="py-2 px-3 text-center">{product.materialCode}</td>
+                  <td className="py-2 px-3 text-center">{product.materialDescription}</td>
+                  <td className="py-2 px-3 text-center">{product.newQuantity}</td>
+                  <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
+                  <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
+                  <td className="py-2 px-3 text-center">₹{product.oldTotal}</td>
+                  <td className="py-2 px-3 text-center">₹{product.newTotal}</td>
+                  <td className="py-2 px-3 text-center font-semibold">
+                    ₹{Math.abs((product.newTotal) - (product.oldTotal))}
+                  </td>
+                  <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
+                  <td className="py-2 px-3 text-center">
+                    <button
+                      onClick={() => handlePriceBreakupClick(product)}
+                      className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 flex items-center gap-1"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01m12 .01a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      {existingBreakup ? 'View/Edit' : 'Create'}
+                    </button>
+                    {existingBreakup && (
+                      <div className="text-xs text-green-600 mt-1">
+                        ✓ Saved
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
 
           <tfoot>
@@ -453,6 +523,19 @@ const PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
             {isApproving ? "Processing..." : "Approve"}
           </button>
         </div>
+      )}
+
+       {selectedProduct && (
+        <PriceBreakupPopup
+          isOpen={showPriceBreakup}
+          onClose={() => setShowPriceBreakup(false)}
+          onSave={handleSavePriceBreakup}
+          salesOrderNumber={soNumber}
+          customerName={customer}
+          productModule={selectedProduct.materialCode}
+          confirmedSellingPrice={selectedProduct.pricePerWp * selectedProduct.newQuantity}
+          existingData={getExistingPriceBreakup(selectedProduct)}
+        />
       )}
 
     </div>
