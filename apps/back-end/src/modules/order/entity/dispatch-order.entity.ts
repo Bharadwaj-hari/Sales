@@ -22,9 +22,6 @@ export class DispatchOrder {
   @CreateDateColumn()
   createdAt: Date;
 
-  @Column({ type: 'timestamp', nullable: true })
-  sapCreatedAt: Date;
-
   // Relation to OrderSplit (each DO belongs to a split order)
   @ManyToOne(() => OrderSplit, (split) => split.dispatchOrders, { onDelete: 'CASCADE' })
   orderSplit: OrderSplit;
