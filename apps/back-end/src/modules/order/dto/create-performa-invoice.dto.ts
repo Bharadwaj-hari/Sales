@@ -85,6 +85,12 @@ export class AddressDto {
 }
 
 export class CreateProformaInvoiceDto {
+
+  @IsOptional()
+@IsString()
+invoiceId?: string;
+
+
   @IsOptional()
   @IsString()
   opportunityId: string;
@@ -104,6 +110,10 @@ export class CreateProformaInvoiceDto {
   @IsOptional()
   @IsArray()
   productDetails?: ProductDetailDto[];
+
+    @IsOptional()
+  @IsBoolean()
+  isVersionCreation?: boolean;
 
   @IsOptional()
   shipToParty?: any;

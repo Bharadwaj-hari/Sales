@@ -24,7 +24,7 @@ export const dummy={
       "Dist_Channel": "DI",
       "Document_Currency": "INR",
       "Material": "200100053800",
-      "Material_Description": "PV MODULE SOMERA VSMH.72.535.05-35M_DCR",
+      "Material_Description": "PV MODULE SOMERA VSMH.72.380.05-35M_DCR",
       "Price_List_Type": "01",
       "Sales_Org": "IN01",
       "Unit_of_Measure": "W",

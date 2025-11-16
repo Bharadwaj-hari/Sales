@@ -380,7 +380,9 @@ const convertToIndianNumberWords = (num: number): string => {
                   <div className="absolute left-3/4 top-0 bottom-0 border-l border-[#9E9E9E] -translate-x-1/2"></div>
 
                   {/* Section 4: PO Details */}
-                 <div className="pl-6">
+   
+
+<div className="pl-6">
   <div className="space-y-2 text-xs">
     <div className="flex justify-between items-center">
       <span className="font-semibold text-gray-700 whitespace-nowrap">Cust. PO:</span>
@@ -400,14 +402,14 @@ const convertToIndianNumberWords = (num: number): string => {
     <div className="flex justify-between items-center">
       <span className="font-semibold text-gray-700 whitespace-nowrap">PI No.:</span>
       <span className="text-gray-600 ml-2 text-right">
-        {invoiceData?.billingDetails?.billingNo || invoiceId}
+        {invoiceData?.id|| `${invoice?.id}`}
       </span>
     </div>
     <div className="flex justify-between items-center">
       <span className="font-semibold text-gray-700 whitespace-nowrap">PI Date:</span>
       <span className="text-gray-600 ml-2 text-right">
-        {invoiceData?.billingDetails?.billingDate || 
-          new Date().toLocaleDateString('en-GB')
+        {invoiceData?.createdAt || 
+          (invoiceData?.createdAt ? new Date(invoiceData.createdAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'))
         }
       </span>
     </div>
