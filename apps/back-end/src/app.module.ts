@@ -24,6 +24,7 @@ import { RolesGuard } from './auth/role.guard';
 import { ActionsModule } from '../src/modules/action.module';
 import { EmailConfigModule } from './modules/emailconfig.module';
 //import { Customer } from './modules/customer/entity/customer.entity';
+import { PriceBreakupModule } from './modules/pricebreakup/pricebreakup.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { EmailConfigModule } from './modules/emailconfig.module';
      ActivityModule,
      ActionsModule,
      EmailConfigModule,
+     PriceBreakupModule,
     // ConfigurationModule,
     // SeedModule,
     /* 

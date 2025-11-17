@@ -107,6 +107,18 @@
                     "/solar-application/:id"
                 ]
             },
+
+    
+
+     {
+                "frontEndRoute": "/PriceBreakup",
+                "backEndRoute": [
+                    "/solar-application",
+                    "/solar-application/:id"
+                ]
+            },
+
+
             {
                 "frontEndRoute": "/Customers",
                 "backEndRoute": [

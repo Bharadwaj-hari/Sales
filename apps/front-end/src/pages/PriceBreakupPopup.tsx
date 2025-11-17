@@ -1,12 +1,13 @@
 // components/PriceBreakupPopup.tsx
 import React, { useState, useEffect } from 'react';
+import { usePriceBreakupStore } from "../store/priceBreakup.store";
 
 interface PriceBreakupData {
   id?: string;
   salesOrderNumber: string;
   customerName: string;
+  pricePerWp:string;
   productModule: string;
-  confirmedSellingPrice: number;
   moduleInsurance: number;
   interestOnPaymentTerms: number;
   freight: number;
@@ -27,9 +28,94 @@ interface PriceBreakupPopupProps {
   salesOrderNumber: string;
   customerName: string;
   productModule: string;
+  pricePerWp:string;
   confirmedSellingPrice: number;
   existingData?: PriceBreakupData | null;
 }
+
+// Toast Notification Component
+const ToastNotification: React.FC<{
+  message: string;
+  type: 'warning' | 'success' | 'error';
+  onClose: () => void;
+}> = ({ message, type, onClose }) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onClose();
+    }, 5000); // Auto close after 5 seconds
+
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  const bgColor = {
+    warning: 'bg-yellow-50 border-yellow-200',
+    success: 'bg-green-50 border-green-200',
+    error: 'bg-red-50 border-red-200'
+  }[type];
+
+  const textColor = {
+    warning: 'text-yellow-800',
+    success: 'text-green-800',
+    error: 'text-red-800'
+  }[type];
+
+  const iconColor = {
+    warning: 'text-yellow-400',
+    success: 'text-green-400',
+    error: 'text-red-400'
+  }[type];
+
+  const icon = {
+    warning: (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+        <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+      </svg>
+    ),
+    success: (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+      </svg>
+    ),
+    error: (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+      </svg>
+    )
+  }[type];
+
+  return (
+    <div className={`fixed top-4 right-4 z-50 border rounded-lg p-4 shadow-lg ${bgColor} animate-fade-in`}>
+      <div className="flex items-start">
+        <div className={`flex-shrink-0 ${iconColor}`}>
+          {icon}
+        </div>
+        <div className="ml-3">
+          <p className={`text-sm font-medium ${textColor}`}>
+            {message}
+          </p>
+        </div>
+        <button
+          onClick={onClose}
+          className="ml-auto flex-shrink-0 text-gray-400 hover:text-gray-600"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// Format currency for display
+const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
 
 const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
   isOpen,
@@ -38,14 +124,15 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
   salesOrderNumber,
   customerName,
   productModule,
+  pricePerWp,
   confirmedSellingPrice,
   existingData
 }) => {
   const [formData, setFormData] = useState<Omit<PriceBreakupData, 'totalAllocatedCost' | 'createdBy'>>({
     salesOrderNumber: '',
+    pricePerWp:'',
     customerName: '',
     productModule: '',
-    confirmedSellingPrice: 0,
     moduleInsurance: 0,
     interestOnPaymentTerms: 0,
     freight: 0,
@@ -56,6 +143,8 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
   });
 
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const [toast, setToast] = useState<{ message: string; type: 'warning' | 'success' | 'error' } | null>(null);
+  const { createBreakup, updateBreakup } = usePriceBreakupStore();
 
   // Calculate total allocated cost
   const totalAllocatedCost = React.useMemo(() => {
@@ -79,9 +168,9 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
       if (existingData) {
         setFormData({
           salesOrderNumber: existingData.salesOrderNumber,
+          pricePerWp:existingData.pricePerWp,
           customerName: existingData.customerName,
           productModule: existingData.productModule,
-          confirmedSellingPrice: existingData.confirmedSellingPrice,
           moduleInsurance: existingData.moduleInsurance,
           interestOnPaymentTerms: existingData.interestOnPaymentTerms,
           freight: existingData.freight,
@@ -94,8 +183,8 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
         setFormData({
           salesOrderNumber,
           customerName,
+          pricePerWp,
           productModule,
-          confirmedSellingPrice,
           moduleInsurance: 0,
           interestOnPaymentTerms: 0,
           freight: 0,
@@ -107,7 +196,11 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
       }
       setErrors({});
     }
-  }, [isOpen, existingData, salesOrderNumber, customerName, productModule, confirmedSellingPrice]);
+  }, [isOpen, existingData, salesOrderNumber, customerName, productModule,pricePerWp]);
+
+  const showToast = (message: string, type: 'warning' | 'success' | 'error') => {
+    setToast({ message, type });
+  };
 
   const handleInputChange = (field: keyof typeof formData, value: string) => {
     const numericValue = field === 'salesOrderNumber' || field === 'customerName' || field === 'productModule'
@@ -151,37 +244,62 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
 
     // Validate that total allocated cost doesn't exceed confirmed selling price
     if (exceedsConfirmedPrice) {
-      newErrors.totalAllocatedCost = `Total allocated cost (₹${totalAllocatedCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) cannot exceed the confirmed selling price (₹${confirmedSellingPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+      newErrors.totalAllocatedCost = `Total allocated cost (₹${totalAllocatedCost.toLocaleString('en-IN')}) exceeds confirmed selling price (₹${confirmedSellingPrice.toLocaleString('en-IN')})`;
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
-    if (!validateForm()) {
-      return;
+  const handleSave = async () => {
+    if (!validateForm()) return;
+
+    // Show warning toast if cost exceeds selling price but still allow saving
+    if (exceedsConfirmedPrice) {
+      showToast(
+        `Warning: Total allocated cost exceeds confirmed selling price by ₹${(totalAllocatedCost - confirmedSellingPrice).toLocaleString('en-IN')}`,
+        'warning'
+      );
+    } else {
+      showToast(
+        existingData ? 'Price breakup updated successfully!' : 'Price breakup saved successfully!',
+        'success'
+      );
     }
 
-    const saveData: PriceBreakupData = {
+    const payload = {
       ...formData,
+        pricePerWp: String(formData.pricePerWp),
       totalAllocatedCost,
-      createdBy: 'Current User', // This should come from your auth context
-      createdAt: existingData?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      ...(existingData?.id && { id: existingData.id })
+      createdBy: "Current User",
     };
 
-    onSave(saveData);
-    onClose();
+    try {
+      if (existingData?.id) {
+        await updateBreakup(existingData.id, payload);
+      } else {
+        await createBreakup(payload);
+      }
+
+      // Call the onSave callback
+      onSave(payload);
+
+      // Close popup after a short delay to show the toast
+      setTimeout(() => {
+        onClose();
+      }, 2000);
+    } catch (error) {
+      showToast('Failed to save price breakup', 'error');
+      console.error('Error saving price breakup:', error);
+    }
   };
 
   const handleReset = () => {
     setFormData({
       salesOrderNumber,
       customerName,
+      pricePerWp,
       productModule,
-      confirmedSellingPrice,
       moduleInsurance: 0,
       interestOnPaymentTerms: 0,
       freight: 0,
@@ -197,7 +315,7 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
 
   return (
     <>
-      {/* Overlay Background - Matching ProformaInvoice popup style */}
+      {/* Overlay Background */}
       <div
         style={{
           position: "fixed",
@@ -211,6 +329,15 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
         }}
         onClick={onClose}
       />
+
+      {/* Toast Notification */}
+      {toast && (
+        <ToastNotification
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
 
       {/* Side Popup */}
       <div className="fixed inset-0 z-50 flex justify-end">
@@ -227,7 +354,7 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b pb-2">
                   <h3 className="text-lg font-semibold text-gray-900">
-                    Cost Breakdown
+                    Cost BreakUp
                   </h3>
                   <button
                     onClick={onClose}
@@ -237,42 +364,37 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
                   </button>
                 </div>
 
-                {/* Display-only information */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">
-                      Sales Order Number
-                    </label>
-                    <div className="text-sm text-gray-900 font-medium">{salesOrderNumber}</div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">
-                      Customer Name
-                    </label>
-                    <div className="text-sm text-gray-900 font-medium">{customerName}</div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">
-                      Product / Module
-                    </label>
-                    <div className="text-sm text-gray-900 font-medium">{productModule}</div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">
-                      Confirmed Selling Price
-                    </label>
-                    <div className="text-sm text-gray-900 font-medium">
-                      ₹{confirmedSellingPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
-                  </div>
-                </div>
+<div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+      <label className="block text-sm font-medium text-blue-700 mb-1">
+        Product
+      </label>
+      <div className="text-lg font-semibold text-blue-900">
+        {productModule}
+      </div>
+    </div>
+    
+    <div>
+      <label className="block text-sm font-medium text-blue-700 mb-1">
+        Price per Wp
+      </label> {/* Updated label */}
+      <div className="text-lg font-semibold text-blue-900">
+ ₹{formData.pricePerWp || pricePerWp}
+      </div>
+     
+    </div>
+  </div>
+  
+ 
+</div>
               </div>
 
               {/* Cost Breakdown Inputs */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-gray-900 border-b pb-2">
-                  Cost Components
-                </h3>
+                <h4 className="text-md font-semibold text-gray-700">
+                  Cost Breakdown Details
+                </h4>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -382,12 +504,10 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
                 }`}>
                   ₹{totalAllocatedCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
-                <p className="text-sm text-gray-600 mb-2">
-                  Sum of all cost components
-                </p>
+               
                 {exceedsConfirmedPrice && (
-                  <p className="text-sm text-red-600 font-medium">
-                    ⚠️ Exceeds confirmed selling price by ₹{(totalAllocatedCost - confirmedSellingPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <p className="text-sm text-red-600 font-medium mt-2">
+                    Exceeds by: ₹{(totalAllocatedCost - confirmedSellingPrice).toLocaleString('en-IN')}
                   </p>
                 )}
               </div>
@@ -405,24 +525,6 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
                       </span>
                       <p className="text-sm text-red-700 mt-1">
                         {errors.totalAllocatedCost}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {existingData && (
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                  <div className="flex items-start">
-                    <svg className="w-5 h-5 text-yellow-600 mr-3 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                    </svg>
-                    <div>
-                      <span className="text-sm font-medium text-yellow-800">
-                        Editing existing price breakup
-                      </span>
-                      <p className="text-sm text-yellow-700 mt-1">
-                        Last updated: {existingData.updatedAt ? new Date(existingData.updatedAt).toLocaleString() : 'N/A'}
                       </p>
                     </div>
                   </div>
@@ -450,12 +552,7 @@ const PriceBreakupPopup: React.FC<PriceBreakupPopupProps> = ({
                 </button>
                 <button
                   onClick={handleSave}
-                  disabled={exceedsConfirmedPrice}
-                  className={`px-6 py-3 text-base rounded-lg transition-colors font-medium shadow-sm ${
-                    exceedsConfirmedPrice
-                      ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
-                      : 'bg-blue-600 text-white hover:bg-blue-700'
-                  }`}
+                  className="px-6 py-3 text-base bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium shadow-sm"
                 >
                   {existingData ? 'Update Price Breakup' : 'Save Price Breakup'}
                 </button>

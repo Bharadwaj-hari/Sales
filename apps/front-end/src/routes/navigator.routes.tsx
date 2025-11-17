@@ -144,6 +144,12 @@ const navigations: Route[] = [
         label: <span style={fontStyle}>Email Configuration</span>,
         icon: <Email />,
     },
+    {
+        key: "6",
+        path: "/PriceBreakup",
+        label: <span style={fontStyle}>Price Breakup</span>,
+         icon: <UserCheck2Icon />,
+    },
 
 
     

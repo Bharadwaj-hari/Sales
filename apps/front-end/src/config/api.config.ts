@@ -90,3 +90,11 @@ export const ACTIVITY_API_ENDPOINTS = {
   GET_ACTIVITIES_BY_RELATION: (relationId: string) =>
     `${ACTIVITY_BASE_URL}/relation/${relationId}`, 
 };
+
+export const PRICE_BREAKUP_API = {
+  CREATE: "/price-breakup",
+  GET_ALL: "/price-breakup",
+  GET_ONE: (id: string) => `/price-breakup/${id}`,
+  UPDATE: (id: string) => `/price-breakup/${id}`,
+  DELETE: (id: string) => `/price-breakup/${id}`,
+};

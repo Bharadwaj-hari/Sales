@@ -14,7 +14,7 @@ async function bootstrap() {
   }));
   app.enableCors({
     origin: process.env.CORS_ORIGIN.split(","), // Frontend URL
-    methods: 'GET,POST,PUT,DELETE', // Allowed HTTP methods
+    methods: 'GET,POST,PUT,PATCH,DELETE', // Allowed HTTP methods
     allowedHeaders: 'Content-Type, Authorization', // Allowed headers
     credentials: true, // Allow cookies or credentials to be sent
   });

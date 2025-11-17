@@ -420,58 +420,56 @@ const PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
 
       <div className="bg-white p-6 rounded-lg shadow-md">
         <table className="w-full border-collapse">
-          <thead>
-            <tr className="divide-x divide-gray-300">
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Code</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Description</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">Quantity</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Price</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">New Price</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Total (₹)</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">New Total (₹)</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">Difference</th>
-              <th className="px-4 py-2 text-sm text-gray-600 text-center">Reason for change</th>
-               <th className="px-4 py-2 text-sm text-gray-600 text-center">Price Breakup</th>
-            </tr>
-          </thead>
+        
+<thead>
+  <tr className="divide-x divide-gray-300">
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Code</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Material Description</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Quantity</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Price per WP</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">New Price per WP</th> {/* Updated header */}
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Old Total (₹)</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">New Total (₹)</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Difference</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Reason for change</th>
+    <th className="px-4 py-2 text-sm text-gray-600 text-center">Price Breakup</th>
+  </tr>
+</thead>
 
-           <tbody className="divide-y divide-gray-200">
-            {selectedApproval?.details?.changedProducts?.map((product, index) => {
-              const existingBreakup = getExistingPriceBreakup(product);
-              
-              return (
-                <tr key={index}>
-                  <td className="py-2 px-3 text-center">{product.materialCode}</td>
-                  <td className="py-2 px-3 text-center">{product.materialDescription}</td>
-                  <td className="py-2 px-3 text-center">{product.newQuantity}</td>
-                  <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
-                  <td className="py-2 px-3 text-center">₹{product.pricePerWp}</td>
-                  <td className="py-2 px-3 text-center">₹{product.oldTotal}</td>
-                  <td className="py-2 px-3 text-center">₹{product.newTotal}</td>
-                  <td className="py-2 px-3 text-center font-semibold">
-                    ₹{Math.abs((product.newTotal) - (product.oldTotal))}
-                  </td>
-                  <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
-                  <td className="py-2 px-3 text-center">
-                    <button
-                      onClick={() => handlePriceBreakupClick(product)}
-                      className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 flex items-center gap-1"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01m12 .01a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      {existingBreakup ? 'View/Edit' : 'Create'}
-                    </button>
-                    {existingBreakup && (
-                      <div className="text-xs text-green-600 mt-1">
-                        ✓ Saved
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
+<tbody className="divide-y divide-gray-200">
+  {selectedApproval?.details?.changedProducts?.map((product, index) => {
+    const existingBreakup = getExistingPriceBreakup(product);
+    
+    return (
+      <tr key={index}>
+        <td className="py-2 px-3 text-center">{product.materialCode}</td>
+        <td className="py-2 px-3 text-center">{product.materialDescription}</td>
+        <td className="py-2 px-3 text-center">{product.newQuantity}</td>
+        <td className="py-2 px-3 text-center">₹{product.oldPricePerWp}</td>
+        <td className="py-2 px-3 text-center">₹{product.newPricePerWp || product.pricePerWp}</td> {/* Ensure new price is used */}
+        <td className="py-2 px-3 text-center">₹{product.oldTotal}</td>
+        <td className="py-2 px-3 text-center">₹{product.newTotal}</td>
+        <td className="py-2 px-3 text-center font-semibold">
+          ₹{Math.abs((product.newTotal) - (product.oldTotal))}
+        </td>
+        <td className="py-2 px-3 text-center">{product.reason || "—"}</td>
+        <td className="py-2 px-3 text-center">
+          <button
+            onClick={() => handlePriceBreakupClick(product)}
+            className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 flex items-center gap-1"
+          >
+            {existingBreakup ? 'View/Edit' : 'Add'}
+          </button>
+          {existingBreakup && (
+            <div className="text-xs text-green-600 mt-1">
+              ✓ Saved
+            </div>
+          )}
+        </td>
+      </tr>
+    );
+  })}
+</tbody>
 
           <tfoot>
             <tr className=" border-t-2 border-gray-300 font-semibold">
@@ -525,18 +523,19 @@ const PriceChangeApproval: React.FC<LineItemApprovalProps> = ({
         </div>
       )}
 
-       {selectedProduct && (
-        <PriceBreakupPopup
-          isOpen={showPriceBreakup}
-          onClose={() => setShowPriceBreakup(false)}
-          onSave={handleSavePriceBreakup}
-          salesOrderNumber={soNumber}
-          customerName={customer}
-          productModule={selectedProduct.materialCode}
-          confirmedSellingPrice={selectedProduct.pricePerWp * selectedProduct.newQuantity}
-          existingData={getExistingPriceBreakup(selectedProduct)}
-        />
-      )}
+     {selectedProduct && (
+  <PriceBreakupPopup
+    isOpen={showPriceBreakup}
+    onClose={() => setShowPriceBreakup(false)}
+    onSave={handleSavePriceBreakup}
+    salesOrderNumber={soNumber}
+    customerName={customer}
+    productModule={selectedProduct.materialCode}
+    pricePerWp={selectedProduct.newPricePerWp || selectedProduct.pricePerWp} // Ensure new price is passed
+    confirmedSellingPrice={(selectedProduct.newPricePerWp || selectedProduct.pricePerWp) * selectedProduct.newQuantity}
+    existingData={getExistingPriceBreakup(selectedProduct)}
+  />
+)}
 
     </div>
   );

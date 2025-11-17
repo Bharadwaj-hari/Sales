@@ -8,6 +8,7 @@ import { useDocumentStore } from "../../store/document.store";
 import { useActivityStore } from "../../store/activity.store";
 import { useAuthStore } from "../../store/auth.store";
 import Stepper from '../../components/common/Stepper/Stepper';
+import PriceBreakupPopup, { PriceBreakupData } from '../PriceBreakupPopup';
 
 interface PaymentApprovalProps {
   approvalId: string;
@@ -24,6 +25,37 @@ interface PaymentApprovalProps {
   validFrom: string;
   validTo: string;
 }
+
+// Format currency for display (for total values)
+const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+// NEW: Format price per WP with exact decimals
+const formatExactPrice = (price: number | string): string => {
+  if (typeof price === 'string') {
+    // Handle string prices like "12.0000"
+    const num = parseFloat(price);
+    return `₹${num.toFixed(2)}`; // Show exactly 2 decimal places
+  }
+  
+  // Handle number prices like 24.5
+  return `₹${price.toFixed(2)}`; // This will show 24.50 instead of rounding to 25
+};
+
+// NEW: Format number with exact decimals (without currency symbol)
+const formatExactNumber = (value: number | string): string => {
+  if (typeof value === 'string') {
+    const num = parseFloat(value);
+    return num.toFixed(2);
+  }
+  return value.toFixed(2);
+};
 
 const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
   const { id: approvalId } = useParams<{ id: string }>();
@@ -67,6 +99,14 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
   // ✅ Use derived status from selectedApproval instead of local state
   const status = selectedApproval?.status || 'Pending';
 
+  // Get currentLineItems from approval details
+  const currentLineItems = selectedApproval?.details?.subOrder?.currentLineItems || [];
+
+  // Price Breakup Popup State
+  const [showPriceBreakup, setShowPriceBreakup] = useState(false);
+  const [selectedLineItem, setSelectedLineItem] = useState<any>(null);
+  const [priceBreakups, setPriceBreakups] = useState<PriceBreakupData[]>([]);
+
   const formatDateToYYYYMMDD = (dateStr: string) => {
     const date = new Date(dateStr);
     const year = date.getFullYear();
@@ -78,6 +118,56 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
   const formatLcAmount = (amount: string | number) => {
     const num = typeof amount === 'string' ? parseFloat(amount) : amount;
     return Math.round(num).toString();
+  };
+
+  // Handle Price Breakup Button Click
+  const handlePriceBreakupClick = (lineItem: any) => {
+    setSelectedLineItem(lineItem);
+    setShowPriceBreakup(true);
+  };
+
+  // Handle Price Breakup Save
+  const handleSavePriceBreakup = async (data: PriceBreakupData) => {
+    try {
+      // Here you would typically save to your backend
+      console.log('Saving price breakup:', data);
+      
+      // For now, we'll just update local state
+      const existingIndex = priceBreakups.findIndex(pb => 
+        pb.salesOrderNumber === data.salesOrderNumber && 
+        pb.productModule === data.productModule
+      );
+
+      if (existingIndex >= 0) {
+        // Update existing
+        const updated = [...priceBreakups];
+        updated[existingIndex] = data;
+        setPriceBreakups(updated);
+      } else {
+        // Add new
+        setPriceBreakups(prev => [...prev, data]);
+      }
+
+      // You can also add an activity comment
+      await addActivityComment(
+        "Price Breakup Updated",
+        `Price breakup updated for product ${data.productModule} in order ${data.salesOrderNumber}`
+      );
+
+      // Show success message
+      alert('Price breakup saved successfully!');
+    } catch (error) {
+      console.error('Error saving price breakup:', error);
+      alert('Failed to save price breakup');
+    }
+  };
+
+  // Check if a line item has existing price breakup
+  const getExistingPriceBreakup = (lineItem: any) => {
+    return priceBreakups.find(pb => 
+      pb.salesOrderNumber === orderId && 
+      pb.productModule === lineItem.materialCode
+    );
   };
 
   const handleApprove = async () => {
@@ -454,8 +544,110 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
           </div>
         </div>
 
+        {/* NEW: Current Line Items Table */}
+        {currentLineItems.length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-[16px] font-semibold text-[#0080F7] mb-4">
+              Current Line Items
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse border border-gray-300 min-w-[800px]">
+                <thead>
+                  <tr className="bg-gray-50">
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Sales Order Item
+                    </th>
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Material Code
+                    </th>
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Material Description
+                    </th>
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Watt Peak
+                    </th>
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Quantity
+                    </th>
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Price Per Wp
+                    </th>
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Total Value
+                    </th>
+                    <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+              
+              
+<tbody>
+  {currentLineItems.map((item, index) => {
+    const existingBreakup = getExistingPriceBreakup(item);
+    
+    return (
+      <tr key={index} className="hover:bg-gray-50">
+        <td className="border border-gray-300 px-4 py-2 text-sm">
+          {item.salesOrderItem || 'N/A'}
+        </td>
+        <td className="border border-gray-300 px-4 py-2 text-sm">
+          {item.materialCode}
+        </td>
+        <td className="border border-gray-300 px-4 py-2 text-sm">
+          {item.materialDescription || 'N/A'}
+        </td>
+        <td className="border border-gray-300 px-4 py-2 text-sm">
+          {item.wattPeak || 'N/A'}
+        </td>
+        <td className="border border-gray-300 px-4 py-2 text-sm text-right">
+          {item.quantity}
+        </td>
+        <td className="border border-gray-300 px-4 py-2 text-sm text-right">
+          {item.pricePerWp !== null && item.pricePerWp !== undefined 
+            ? formatExactPrice(item.pricePerWp) // Use exact price formatting
+            : 'N/A'
+          }
+        </td>
+        <td className="border border-gray-300 px-4 py-2 text-sm text-right font-medium">
+          {formatCurrency(item.totalValue)}
+        </td>
+        <td className="border border-gray-300 px-4 py-2 text-sm text-center">
+          <button
+            onClick={() => handlePriceBreakupClick(item)}
+            className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 flex items-center gap-1 mx-auto"
+          >
+            {existingBreakup ? 'View/Edit' : 'Add'}
+          </button>
+          {existingBreakup && (
+            <div className="text-xs text-green-600 mt-1">
+              ✓ Saved
+            </div>
+          )}
+        </td>
+      </tr>
+    );
+  })}
+</tbody>
+                {/* Optional: Add a summary row */}
+                <tfoot>
+                  <tr className="bg-gray-100">
+                    <td colSpan={6} className="border border-gray-300 px-4 py-2 text-sm font-medium text-right">
+                      Total:
+                    </td>
+                    <td className="border border-gray-300 px-4 py-2 text-sm font-medium text-right">
+                      {formatCurrency(currentLineItems.reduce((sum, item) => sum + (item.totalValue || 0), 0))}
+                    </td>
+                    <td className="border border-gray-300 px-4 py-2 text-sm"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* Comment Section */}
-        <h2 className="text-lg font-semibold text-[#3D404A]-600 mb-3 pb-2">
+        <h2 className="text-lg font-semibold text-[#3D404A]-600 mb-3 pb-2 mt-6">
           Comment
         </h2>
         <textarea
@@ -493,27 +685,21 @@ const PaymentApproval: React.FC<PaymentApprovalProps> = () => {
             </button>
           </div>
         )}
-
-        {/* ✅ ADDED: Show message when approval is rejected 
-        {(status === 'REJECTED' || status === 'Declined') && (
-          <div className="flex justify-center p-4 mt-6">
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-md max-w-md text-center">
-              <p className="font-medium">This payment approval has been rejected.</p>
-              <p className="text-sm mt-1">No further actions can be taken.</p>
-            </div>
-          </div>
-        )}*/}
-
-        {/* ✅ ADDED: Show message when approval is fully approved 
-        {(status === 'Approved' || status === 'APPROVED') && (
-          <div className="flex justify-center p-4 mt-6">
-            <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-md max-w-md text-center">
-              <p className="font-medium">This payment approval has been fully approved.</p>
-              <p className="text-sm mt-1">No further actions required.</p>
-            </div>
-          </div>
-        )}*/}
       </div>
+
+    {selectedLineItem && (
+  <PriceBreakupPopup
+    isOpen={showPriceBreakup}
+    onClose={() => setShowPriceBreakup(false)}
+    onSave={handleSavePriceBreakup}
+    salesOrderNumber={orderId}
+    customerName={customer}
+    productModule={selectedLineItem.materialCode}
+    pricePerWp={selectedLineItem.pricePerWp} // Pass the price per WP from payment approval
+    confirmedSellingPrice={selectedLineItem.totalValue}
+    existingData={getExistingPriceBreakup(selectedLineItem)}
+  />
+)}
     </div>
   );
 };

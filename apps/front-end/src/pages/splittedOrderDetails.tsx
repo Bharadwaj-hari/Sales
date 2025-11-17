@@ -2434,6 +2434,55 @@ useEffect(() => {
     );
   };
 
+  // NEW: Function to filter only the latest salesOrderItem for payment approval
+const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
+  // Group by salesOrderItem and materialCode combination
+  const itemMap = new Map();
+
+  lineItems.forEach(item => {
+    const key = `${item.salesOrderItem}-${item.materialCode}`;
+    const existingItem = itemMap.get(key);
+
+    if (!existingItem) {
+      // First time seeing this combination
+      itemMap.set(key, item);
+    } else {
+      // Priority rules for which item to keep:
+      // 1. Items from approval section with edits
+      // 2. Items from approval section without edits  
+      // 3. Items from main section
+      
+      const currentIsFromApproval = item.source === 'approval_section_current';
+      const existingIsFromApproval = existingItem.source === 'approval_section_current';
+      
+      const currentHasEdits = item.hasEdits || 
+        (item.editedQuantity !== undefined) || 
+        (item.editedPrice !== undefined);
+      const existingHasEdits = existingItem.hasEdits || 
+        (existingItem.editedQuantity !== undefined) || 
+        (existingItem.editedPrice !== undefined);
+
+      // If current item is from approval section and existing is not, replace
+      if (currentIsFromApproval && !existingIsFromApproval) {
+        itemMap.set(key, item);
+      } 
+      // If both are from approval section, prefer the one with edits
+      else if (currentIsFromApproval && existingIsFromApproval) {
+        if (currentHasEdits && !existingHasEdits) {
+          itemMap.set(key, item);
+        }
+        // If both have edits or both don't have edits, keep the existing one
+        // (assuming it's processed in order of importance)
+      }
+      // If current is from main section and existing is from approval section, keep existing
+      // No action needed - keep the existing approval section item
+    }
+  });
+
+  console.log("Filtered line items for payment:", Array.from(itemMap.values()));
+  return Array.from(itemMap.values());
+};
+
   const handleSendAllApprovals = async () => {
     const pendingApprovalNames = getPendingApprovalNames();
 
@@ -2826,6 +2875,52 @@ useEffect(() => {
       console.log(`✅ Combined ${allPriceChanges.length} price changes into single request`);
     }
 
+    const currentDisplayLineItems = [];
+
+  // Add main section products with their display values
+  if (editData?.subOrder.products) {
+    editData.subOrder.products
+      .filter(p => !p.isRemoved)
+      .forEach(product => {
+        const displayValues = getProductDisplayValues(product);
+        currentDisplayLineItems.push({
+          materialCode: product.code,
+          materialDescription: product.name || selectedOrder.lineItems[0]?.material_description || '',
+          wattPeak: product.wattPeak || selectedOrder.lineItems[0]?.wattPeak || '',
+          quantity: displayValues.quantity,
+          pricePerWp: displayValues.pricePerWp,
+          totalValue: displayValues.totalValue,
+          salesOrderItem: product.salesOrderItem || "000010",
+          reason: product.reason,
+          isNew: product.isNew,
+          CRDD: product.CRDD || subOrderData?.masterOrder.crdd,
+          source: 'main_section_current'
+        });
+      });
+  }
+
+  // Add approval section products with their current display values
+  approvalGroups.forEach((group, groupIndex) => {
+    group.products.forEach((product, productIndex) => {
+      const key = `${groupIndex}-${productIndex}`;
+      const editedQuantity = editedApprovalQuantities[key];
+      const editedPrice = editedApprovalPrices[key];
+
+      currentDisplayLineItems.push({
+        materialCode: product.materialCode,
+        materialDescription: product.materialDescription || '',
+        wattPeak: product.wattPeak || '',
+        quantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
+        pricePerWp: editedPrice !== undefined ? editedPrice : product.pricePerWp,
+        totalValue: product.total,
+        salesOrderItem: product.salesOrderItem || "000010",
+        reason: product.reason || approvalReasons[key] || approvalQtyReasons[key],
+        isNew: product.isNew,
+        CRDD: product.crdd || subOrderData?.masterOrder.crdd,
+        source: 'approval_section_current'
+      });
+    });
+  });
     // 4. PROCESS LINE ITEM CHANGES (keep your existing line item logic)
 
     // Process payment approvals
@@ -2834,6 +2929,7 @@ useEffect(() => {
     );
 
     if (isNonEmptyObject(editExtractedData) && !hasExistingPaymentApproval) {
+        const uniqueCurrentLineItems = filterLatestSalesOrderItemsForPayment(currentDisplayLineItems);
       approvalsToSend.push({
         orderSplitId,
         requestType: "PAYMENT",
@@ -2849,6 +2945,7 @@ useEffect(() => {
             totalValue: totalAmount,
             quantity: subOrderData.subOrder.products.reduce((sum, p) => sum + p.quantity, 0),
             expectedDeliveryDate: subOrderData.subOrder.requestedDeliveryDate,
+            currentLineItems: uniqueCurrentLineItems
           },
           masterOrder: {
             opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
