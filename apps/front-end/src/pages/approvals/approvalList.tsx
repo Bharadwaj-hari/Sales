@@ -4,6 +4,7 @@ import { ServerTable } from "../../components/common/Table/ServerTable"; // Adju
 import { useNavigate } from 'react-router-dom';
 import { useApprovalStore } from '../../store/approval.store';
 
+
 const ApprovalsTable: React.FC = () => {
   const { 
     approvals, 

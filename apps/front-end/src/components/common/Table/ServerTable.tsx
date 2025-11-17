@@ -26,7 +26,7 @@ export const ServerTable: React.FC<ServerTableProps> = ({
   columns,
   data,
   total,
-  page,
+  page=1,
   pageSize,
   loading,
   onPageChange,

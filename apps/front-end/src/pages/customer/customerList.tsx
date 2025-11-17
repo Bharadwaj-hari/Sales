@@ -23,11 +23,11 @@ const CustomersPage: React.FC = () => {
      };
 
      const handlePageSizeChange = (newPageSize: number) => {
-          setQuery((prev) => ({ ...prev, pageSize: newPageSize, page: 0 }));
+          setQuery((prev) => ({ ...prev, pageSize: newPageSize, page: 1 }));
      };
 
      const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-          setQuery((prev) => ({ ...prev, search: event.target.value }));
+          setQuery((prev) => ({ ...prev, page:1,search: event.target.value }));
      };
 
      const handleStatusFilterChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
