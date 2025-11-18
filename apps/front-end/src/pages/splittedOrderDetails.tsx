@@ -23,6 +23,8 @@ import { useProformaInvoiceStore } from "../store/performaInvoice.store";
 import Redirect from '../assets/Redirect.png';
 import MultiLineSelect from '../components/common/Accordion/MultilineSelect/MultiLineSelect';
 import Dropdown from "../components/common/Accordion/MultilineSelect/Dropdown";
+import { usePDIStore } from '../store/pdi.store';
+import { MDCCUpload } from "./MDCCUpload";
 
 
 
@@ -207,7 +209,6 @@ const hasPendingApprovalsForProduct = (
 };
 // NEW: Function to check if product has pending approvals
 
-
 const DispatchOrderPopup = ({
   dispatchOrderPopup,
   setDispatchOrderPopup,
@@ -222,7 +223,10 @@ const DispatchOrderPopup = ({
   createDo,
   getProductDisplayValues,
   approvalGroups,
-  editedApprovalQuantities
+  editedApprovalQuantities,
+  splitId,
+  fetchDispatchOrders,
+  dispatchOrders // Add this prop to get dispatch orders data
 }: {
   dispatchOrderPopup: DispatchOrderPopupState;
   setDispatchOrderPopup: React.Dispatch<React.SetStateAction<DispatchOrderPopupState>>;
@@ -238,11 +242,41 @@ const DispatchOrderPopup = ({
   getProductDisplayValues: (product: Product) => any;
   approvalGroups: any[];
   editedApprovalQuantities: { [key: string]: number };
+  splitId: string;
+  fetchDispatchOrders: (splitId: string) => Promise<void>;
+  dispatchOrders: any[]; // Add this prop
 }) => {
   const [selectedItems, setSelectedItems] = useState<DispatchOrderLineItem[]>([]);
   const [quantities, setQuantities] = useState<{ [key: string]: number }>({});
 
-  // Initialize when popup opens - FIXED: Prevent duplicates
+  // Function to calculate available quantity for each line item
+  const calculateAvailableQuantity = (materialCode: string, salesOrderItem: string, originalQuantity: number): number => {
+    if (!dispatchOrders || dispatchOrders.length === 0) {
+      return originalQuantity;
+    }
+
+    let totalDispatched = 0;
+
+    // Iterate through all dispatch orders
+    dispatchOrders.forEach(order => {
+      // Check each detail in the dispatch order
+      order.details?.forEach((detail: any) => {
+        if (detail.lineItems) {
+          detail.lineItems.forEach((lineItem: any) => {
+            // Match by materialCode AND salesOrderItem
+            if (lineItem.materialCode === materialCode && lineItem.salesOrderItem === salesOrderItem) {
+              totalDispatched += lineItem.quantity;
+            }
+          });
+        }
+      });
+    });
+
+    const available = originalQuantity - totalDispatched;
+    return Math.max(0, available); // Ensure non-negative
+  };
+
+  // Initialize when popup opens - UPDATED: Include available quantity calculation
   useEffect(() => {
     if (dispatchOrderPopup.isOpen && subOrderData) {
       const initialLineItems: DispatchOrderLineItem[] = [];
@@ -256,18 +290,24 @@ const DispatchOrderPopup = ({
 
           // Only add if not already processed
           if (!processedProducts.has(uniqueKey)) {
+            const availableQuantity = calculateAvailableQuantity(
+              product.code,
+              product.salesOrderItem || '000010',
+              displayValues.quantity
+            );
+
             initialLineItems.push({
               code: product.code,
               name: product.name,
               wattPeak: product.wattPeak,
-              quantity: displayValues.quantity,
+              quantity: availableQuantity, // Use available quantity instead of total quantity
               pricePerWp: displayValues.pricePerWp,
               totalValue: displayValues.totalValue,
               salesOrderItem: product.salesOrderItem,
               materialDescription: product.materialDescription,
               isSelected: false,
-              editableQuantity: displayValues.quantity,
-              originalQuantity: displayValues.quantity
+              editableQuantity: availableQuantity, // Use available quantity for editing
+              originalQuantity: displayValues.quantity // Keep original for reference
             });
             processedProducts.add(uniqueKey);
           }
@@ -284,18 +324,24 @@ const DispatchOrderPopup = ({
 
           // Only add if this product doesn't exist in main products
           if (!processedProducts.has(uniqueKey)) {
+            const availableQuantity = calculateAvailableQuantity(
+              product.materialCode,
+              product.salesOrderItem || '000010',
+              displayQuantity
+            );
+
             initialLineItems.push({
               code: product.materialCode,
               name: product.materialDescription,
               wattPeak: product.wattPeak,
-              quantity: displayQuantity,
+              quantity: availableQuantity, // Use available quantity
               pricePerWp: product.pricePerWp,
               totalValue: product.total,
               salesOrderItem: product.salesOrderItem,
               materialDescription: product.materialDescription,
               isSelected: false,
-              editableQuantity: displayQuantity,
-              originalQuantity: product.oldQuantity || product.newQuantity
+              editableQuantity: availableQuantity, // Use available quantity for editing
+              originalQuantity: product.oldQuantity || product.newQuantity // Keep original for reference
             });
             processedProducts.add(uniqueKey);
           }
@@ -307,8 +353,9 @@ const DispatchOrderPopup = ({
         lineItems: initialLineItems
       }));
     }
-  }, [dispatchOrderPopup.isOpen, subOrderData]);
+  }, [dispatchOrderPopup.isOpen, subOrderData, dispatchOrders]); // Add dispatchOrders to dependency
 
+  // Rest of the component remains the same...
   const handleCheckboxChange = (item: DispatchOrderLineItem, index: number) => {
     const updatedLineItems = [...dispatchOrderPopup.lineItems];
     updatedLineItems[index].isSelected = !updatedLineItems[index].isSelected;
@@ -320,7 +367,7 @@ const DispatchOrderPopup = ({
 
     if (updatedLineItems[index].isSelected) {
       setSelectedItems(prev => [...prev, item]);
-      // Initialize quantity with current value
+      // Initialize quantity with current available value
       setQuantities(prev => ({
         ...prev,
         [item.code + (item.salesOrderItem || '')]: item.editableQuantity
@@ -338,6 +385,17 @@ const DispatchOrderPopup = ({
   };
 
   const handleQuantityChange = (item: DispatchOrderLineItem, newQuantity: number) => {
+    // Validate that quantity doesn't exceed available quantity
+    if (newQuantity > item.quantity) {
+      toast.error(`Cannot dispatch more than available quantity (${item.quantity})`);
+      return;
+    }
+
+    if (newQuantity < 0) {
+      toast.error("Quantity cannot be negative");
+      return;
+    }
+
     const key = item.code + (item.salesOrderItem || '');
     setQuantities(prev => ({
       ...prev,
@@ -368,8 +426,28 @@ const DispatchOrderPopup = ({
     }, 0);
   };
 
+  // Add debug function to see calculated quantities
+  const debugAvailableQuantities = () => {
+    console.log("=== AVAILABLE QUANTITIES DEBUG ===");
+    dispatchOrderPopup.lineItems.forEach(item => {
+      const available = calculateAvailableQuantity(
+        item.code,
+        item.salesOrderItem || '000010',
+        item.originalQuantity
+      );
+      console.log(`${item.code} (${item.salesOrderItem}): Original=${item.originalQuantity}, Available=${available}`);
+    });
+    console.log("=== END DEBUG ===");
+  };
 
+  // Call debug function when popup opens
+  useEffect(() => {
+    if (dispatchOrderPopup.isOpen) {
+      debugAvailableQuantities();
+    }
+  }, [dispatchOrderPopup.isOpen]);
 
+  // Rest of the component (handleCreateDispatch, handleCancel, etc.) remains the same...
   const handleCreateDispatch = async () => {
     if (selectedItems.length === 0) {
       toast.error("Please select at least one line item");
@@ -406,16 +484,27 @@ const DispatchOrderPopup = ({
       console.log("Creating dispatch order with payload:", dispatchPayload);
 
       // Call your backend service
-      let d = await createDo(subOrderData?.subOrder.id || '', selected, dispatchPayload);
+      const response = await createDo(subOrderData?.subOrder.id || '', selected, dispatchPayload);
+      console.log('dispatch response', response);
 
+      // Extract the dispatch number from the response
+      const dispatchNumber = response?.data?.dispatchNumber;
 
-      await addActivityComment(
-        "Dispatch Order Created",
-        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}. Total quantity: ${totalDispatchQuantity}`
-      );
+      // Create activity comment with DO number
+      const activityComment = dispatchNumber
+        ? `Dispatch Order ${dispatchNumber} created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}. Total quantity: ${totalDispatchQuantity}`
+        : `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected}. Total quantity: ${totalDispatchQuantity}`;
+
+      await addActivityComment("Dispatch Order Created", activityComment);
 
       setCurrentStep(4);
       setDispatchOrderCreated(true);
+
+
+      // ✅ CRITICAL: Refresh dispatch orders after creation
+      if (splitId) {
+        await fetchDispatchOrders(splitId);
+      }
 
       // Close popup
       setDispatchOrderPopup({
@@ -424,12 +513,21 @@ const DispatchOrderPopup = ({
         selectedItems: []
       });
 
-      toast.success(`Dispatch order created successfully for ${selectedItems.length} line items!`);
-      setIsCreating(false);
+      // Clear selected items and quantities
+      setSelectedItems([]);
+      setQuantities({});
+
+      // Show success message with DO number
+      if (dispatchNumber) {
+        toast.success(`Dispatch order ${dispatchNumber} created successfully for ${selectedItems.length} line items!`);
+      } else {
+        toast.success(`Dispatch order created successfully for ${selectedItems.length} line items!`);
+      }
 
     } catch (error) {
       console.error("Error creating dispatch order:", error);
       toast.error("Failed to create dispatch order");
+    } finally {
       setIsCreating(false);
     }
   };
@@ -462,7 +560,7 @@ const DispatchOrderPopup = ({
         }}
       />
 
-      {/* Popup Content - UPDATED: Appears from right side */}
+      {/* Popup Content */}
       <div className="fixed inset-0 z-50 flex justify-end">
         <div
           className="bg-white rounded-l-lg p-6 w-11/12 max-w-4xl h-full overflow-y-auto transform transition-transform duration-300 ease-in-out"
@@ -508,7 +606,6 @@ const DispatchOrderPopup = ({
                     <th className="border border-gray-300 px-4 py-2 text-left">Available Qty</th>
                     <th className="border border-gray-300 px-4 py-2 text-left">Dispatch Qty</th>
                     <th className="border border-gray-300 px-4 py-2 text-left">Price/Wp</th>
-
                   </tr>
                 </thead>
                 <tbody>
@@ -520,12 +617,18 @@ const DispatchOrderPopup = ({
                           checked={item.isSelected}
                           onChange={() => handleCheckboxChange(item, index)}
                           className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                          disabled={item.quantity === 0} // Disable if no quantity available
                         />
                       </td>
                       <td className="border border-gray-300 px-4 py-2">{item.code}</td>
                       <td className="border border-gray-300 px-4 py-2">{item.materialDescription}</td>
                       <td className="border border-gray-300 px-4 py-2">{item.wattPeak}</td>
-                      <td className="border border-gray-300 px-4 py-2">{item.quantity}</td>
+                      <td className="border border-gray-300 px-4 py-2">
+                        <span className={item.quantity === 0 ? "text-red-500 font-medium" : ""}>
+                          {item.quantity}
+                          {item.quantity === 0 && " (Out of stock)"}
+                        </span>
+                      </td>
                       <td className="border border-gray-300 px-4 py-2">
                         {item.isSelected ? (
                           <input
@@ -535,13 +638,13 @@ const DispatchOrderPopup = ({
                             value={quantities[item.code + (item.salesOrderItem || '')] || item.editableQuantity}
                             onChange={(e) => handleQuantityChange(item, Number(e.target.value))}
                             className="w-20 border border-gray-300 rounded px-2 py-1 text-sm"
+                            disabled={item.quantity === 0}
                           />
                         ) : (
                           "-"
                         )}
                       </td>
                       <td className="border border-gray-300 px-4 py-2">₹{item.pricePerWp}</td>
-
                     </tr>
                   ))}
                 </tbody>
@@ -561,8 +664,8 @@ const DispatchOrderPopup = ({
               onClick={handleCreateDispatch}
               disabled={selectedItems.length === 0 || !selected || isCreating}
               className={`px-4 py-2 rounded text-white ${selectedItems.length === 0 || !selected || isCreating
-                  ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-blue-600 hover:bg-blue-700"
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-blue-600 hover:bg-blue-700"
                 }`}
             >
               {isCreating ? "Creating..." : "Create Dispatch Order"}
@@ -576,10 +679,11 @@ const DispatchOrderPopup = ({
 
 export default function SubOrderFullDetails() {
 
- // In your SubOrderFullDetails component, update the useProformaInvoiceStore usage
-const { invoices, fetchInvoicesBySplitOrder, loading: invoicesLoading, error: invoicesError } = useProformaInvoiceStore();
+  // In your SubOrderFullDetails component, update the useProformaInvoiceStore usage
+  const { invoices, fetchInvoicesBySplitOrder, loading: invoicesLoading, error: invoicesError } = useProformaInvoiceStore();
   const [isPriceEditMode, setIsPriceEditMode] = useState(false);
   const { uploadFile, uploading, extractedData, updateExtractedData } = useDocumentStore();
+  const { requestPDI, getPDIStatus, pdiStatus, requesting, canRequest, checkCanRequest } = usePDIStore();
   const [isEditing, setIsEditing] = useState(false);
   const selectedOrder = useSalesStore((state) => state.orderSelected);
   const getSalesOrderDetails = useSalesStore((state) => state.getDataPerOrder);
@@ -668,6 +772,9 @@ const { invoices, fetchInvoicesBySplitOrder, loading: invoicesLoading, error: in
   const dispatchOrders = useSalesStore((state) => state.dispatchOrders);
   const loadingDispatchOrders = useSalesStore((state) => state.loadingDispatchOrders);
   const fetchDispatchOrders = useSalesStore((state) => state.fetchDispatchOrders);
+  const [showMDCCUpload, setShowMDCCUpload] = useState(false);
+  const [selectedCustomerEmail, setSelectedCustomerEmail] = useState('');
+
 
   const INCOTERMS_OPTIONS = [
     { value: 'EXW', label: 'EXW - Ex Works' },
@@ -707,46 +814,81 @@ const { invoices, fetchInvoicesBySplitOrder, loading: invoicesLoading, error: in
     navigate('/bom/' + material_id);
   };
 
-// Fetch proforma invoices when splitId is available
-useEffect(() => {
-  const fetchProformaInvoices = async () => {
-    console.log('Fetching invoices for splitId:', splitId);
+  // Fetch proforma invoices when splitId is available
+  useEffect(() => {
+    const fetchProformaInvoices = async () => {
+      console.log('Fetching invoices for splitId:', splitId);
+      if (splitId) {
+        try {
+          await fetchInvoicesBySplitOrder(splitId);
+          console.log('Invoices fetched successfully');
+        } catch (error) {
+          console.error('Error fetching invoices:', error);
+        }
+      }
+    };
+
+    fetchProformaInvoices();
+  }, [splitId, fetchInvoicesBySplitOrder]);
+
+  // Debug effect to log invoices
+  useEffect(() => {
+    console.log('Current invoices in SubOrderFullDetails:', invoices);
+    if (invoices && invoices.length > 0) {
+      setHasExistingProformaInvoice(true);
+      // Get PO data from the first version
+      const firstVersion = invoices.reduce((earliest, current) =>
+        current.version < earliest.version ? current : earliest
+      );
+
+      if (firstVersion.invoiceData?.billingDetails) {
+        setExistingPOData({
+          customerPO: firstVersion.invoiceData.billingDetails.customerPO,
+          poDate: firstVersion.invoiceData.billingDetails.poDate
+        });
+      }
+    } else {
+      setHasExistingProformaInvoice(false);
+      setExistingPOData(null);
+    }
+  }, [invoices]);
+
+  const refreshDispatchOrders = async () => {
     if (splitId) {
       try {
-        await fetchInvoicesBySplitOrder(splitId);
-        console.log('Invoices fetched successfully');
+        await fetchDispatchOrders(splitId);
+        console.log("Dispatch orders refreshed successfully");
       } catch (error) {
-        console.error('Error fetching invoices:', error);
+        console.error("Error refreshing dispatch orders:", error);
       }
     }
   };
-  
-  fetchProformaInvoices();
-}, [splitId, fetchInvoicesBySplitOrder]);
-
-// Debug effect to log invoices
-useEffect(() => {
-  console.log('Current invoices in SubOrderFullDetails:', invoices);
-      if (invoices && invoices.length > 0) {
-        setHasExistingProformaInvoice(true);
-        // Get PO data from the first version
-        const firstVersion = invoices.reduce((earliest, current) =>
-          current.version < earliest.version ? current : earliest
-        );
-
-        if (firstVersion.invoiceData?.billingDetails) {
-          setExistingPOData({
-            customerPO: firstVersion.invoiceData.billingDetails.customerPO,
-            poDate: firstVersion.invoiceData.billingDetails.poDate
-          });
-        }
-      } else {
-        setHasExistingProformaInvoice(false);
-        setExistingPOData(null);
-      }
-}, [invoices]);
 
 
+  useEffect(() => {
+    if (splitId) {
+      getPDIStatus(splitId);
+      checkCanRequest(splitId);
+    }
+  }, [splitId]);
+
+  const showPDIButton = currentSubOrder?.PDIRequested === false && hasApprovedPayment && canRequest;
+  const showMDCCButton = currentSubOrder?.PDIRequested === true;
+
+  const handleRequestPDI = async () => {
+    if (!splitId || !user?.id) return;
+
+    try {
+      await requestPDI(splitId, user.id);
+      // Refresh the PDI status after requesting
+      await getPDIStatus(splitId);
+      await checkCanRequest(splitId);
+      toast.success("PDI requested successfully!");
+    } catch (error) {
+      console.error("Failed to request PDI:", error);
+      toast.error("Failed to request PDI");
+    }
+  };
 
   // Proforma Invoice Popup Component - UPDATED: Fixed input focus issue
   const ProformaInvoicePopup = ({
@@ -927,8 +1069,8 @@ useEffect(() => {
                 onClick={handleGenerate}
                 disabled={isFirstVersion && (!customerPO.trim() || !poDate)}
                 className={`px-4 py-2 rounded text-white transition-colors ${(isFirstVersion && (!customerPO.trim() || !poDate))
-                    ? "bg-gray-400 cursor-not-allowed"
-                    : "bg-blue-600 hover:bg-blue-700"
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-700"
                   }`}
                 type="button"
               >
@@ -1197,12 +1339,7 @@ useEffect(() => {
     }
   }, [splitId, fetchDispatchOrders]);
 
-  // Add this function to refresh dispatch orders after creating a new one
-  const refreshDispatchOrders = () => {
-    if (splitId) {
-      fetchDispatchOrders(splitId);
-    }
-  };
+
 
 
 
@@ -1684,7 +1821,7 @@ useEffect(() => {
         }
       }
     }
-  }, [approvals, orderSplitId]);
+  }, [approvals, orderSplitId, splitId]);
 
   useEffect(() => {
     fetchPrices();
@@ -2435,53 +2572,53 @@ useEffect(() => {
   };
 
   // NEW: Function to filter only the latest salesOrderItem for payment approval
-const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
-  // Group by salesOrderItem and materialCode combination
-  const itemMap = new Map();
+  const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
+    // Group by salesOrderItem and materialCode combination
+    const itemMap = new Map();
 
-  lineItems.forEach(item => {
-    const key = `${item.salesOrderItem}-${item.materialCode}`;
-    const existingItem = itemMap.get(key);
+    lineItems.forEach(item => {
+      const key = `${item.salesOrderItem}-${item.materialCode}`;
+      const existingItem = itemMap.get(key);
 
-    if (!existingItem) {
-      // First time seeing this combination
-      itemMap.set(key, item);
-    } else {
-      // Priority rules for which item to keep:
-      // 1. Items from approval section with edits
-      // 2. Items from approval section without edits  
-      // 3. Items from main section
-      
-      const currentIsFromApproval = item.source === 'approval_section_current';
-      const existingIsFromApproval = existingItem.source === 'approval_section_current';
-      
-      const currentHasEdits = item.hasEdits || 
-        (item.editedQuantity !== undefined) || 
-        (item.editedPrice !== undefined);
-      const existingHasEdits = existingItem.hasEdits || 
-        (existingItem.editedQuantity !== undefined) || 
-        (existingItem.editedPrice !== undefined);
-
-      // If current item is from approval section and existing is not, replace
-      if (currentIsFromApproval && !existingIsFromApproval) {
+      if (!existingItem) {
+        // First time seeing this combination
         itemMap.set(key, item);
-      } 
-      // If both are from approval section, prefer the one with edits
-      else if (currentIsFromApproval && existingIsFromApproval) {
-        if (currentHasEdits && !existingHasEdits) {
+      } else {
+        // Priority rules for which item to keep:
+        // 1. Items from approval section with edits
+        // 2. Items from approval section without edits  
+        // 3. Items from main section
+
+        const currentIsFromApproval = item.source === 'approval_section_current';
+        const existingIsFromApproval = existingItem.source === 'approval_section_current';
+
+        const currentHasEdits = item.hasEdits ||
+          (item.editedQuantity !== undefined) ||
+          (item.editedPrice !== undefined);
+        const existingHasEdits = existingItem.hasEdits ||
+          (existingItem.editedQuantity !== undefined) ||
+          (existingItem.editedPrice !== undefined);
+
+        // If current item is from approval section and existing is not, replace
+        if (currentIsFromApproval && !existingIsFromApproval) {
           itemMap.set(key, item);
         }
-        // If both have edits or both don't have edits, keep the existing one
-        // (assuming it's processed in order of importance)
+        // If both are from approval section, prefer the one with edits
+        else if (currentIsFromApproval && existingIsFromApproval) {
+          if (currentHasEdits && !existingHasEdits) {
+            itemMap.set(key, item);
+          }
+          // If both have edits or both don't have edits, keep the existing one
+          // (assuming it's processed in order of importance)
+        }
+        // If current is from main section and existing is from approval section, keep existing
+        // No action needed - keep the existing approval section item
       }
-      // If current is from main section and existing is from approval section, keep existing
-      // No action needed - keep the existing approval section item
-    }
-  });
+    });
 
-  console.log("Filtered line items for payment:", Array.from(itemMap.values()));
-  return Array.from(itemMap.values());
-};
+    console.log("Filtered line items for payment:", Array.from(itemMap.values()));
+    return Array.from(itemMap.values());
+  };
 
   const handleSendAllApprovals = async () => {
     const pendingApprovalNames = getPendingApprovalNames();
@@ -2877,50 +3014,50 @@ const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
 
     const currentDisplayLineItems = [];
 
-  // Add main section products with their display values
-  if (editData?.subOrder.products) {
-    editData.subOrder.products
-      .filter(p => !p.isRemoved)
-      .forEach(product => {
-        const displayValues = getProductDisplayValues(product);
+    // Add main section products with their display values
+    if (editData?.subOrder.products) {
+      editData.subOrder.products
+        .filter(p => !p.isRemoved)
+        .forEach(product => {
+          const displayValues = getProductDisplayValues(product);
+          currentDisplayLineItems.push({
+            materialCode: product.code,
+            materialDescription: product.name || selectedOrder.lineItems[0]?.material_description || '',
+            wattPeak: product.wattPeak || selectedOrder.lineItems[0]?.wattPeak || '',
+            quantity: displayValues.quantity,
+            pricePerWp: displayValues.pricePerWp,
+            totalValue: displayValues.totalValue,
+            salesOrderItem: product.salesOrderItem || "000010",
+            reason: product.reason,
+            isNew: product.isNew,
+            CRDD: product.CRDD || subOrderData?.masterOrder.crdd,
+            source: 'main_section_current'
+          });
+        });
+    }
+
+    // Add approval section products with their current display values
+    approvalGroups.forEach((group, groupIndex) => {
+      group.products.forEach((product, productIndex) => {
+        const key = `${groupIndex}-${productIndex}`;
+        const editedQuantity = editedApprovalQuantities[key];
+        const editedPrice = editedApprovalPrices[key];
+
         currentDisplayLineItems.push({
-          materialCode: product.code,
-          materialDescription: product.name || selectedOrder.lineItems[0]?.material_description || '',
-          wattPeak: product.wattPeak || selectedOrder.lineItems[0]?.wattPeak || '',
-          quantity: displayValues.quantity,
-          pricePerWp: displayValues.pricePerWp,
-          totalValue: displayValues.totalValue,
+          materialCode: product.materialCode,
+          materialDescription: product.materialDescription || '',
+          wattPeak: product.wattPeak || '',
+          quantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
+          pricePerWp: editedPrice !== undefined ? editedPrice : product.pricePerWp,
+          totalValue: product.total,
           salesOrderItem: product.salesOrderItem || "000010",
-          reason: product.reason,
+          reason: product.reason || approvalReasons[key] || approvalQtyReasons[key],
           isNew: product.isNew,
-          CRDD: product.CRDD || subOrderData?.masterOrder.crdd,
-          source: 'main_section_current'
+          CRDD: product.crdd || subOrderData?.masterOrder.crdd,
+          source: 'approval_section_current'
         });
       });
-  }
-
-  // Add approval section products with their current display values
-  approvalGroups.forEach((group, groupIndex) => {
-    group.products.forEach((product, productIndex) => {
-      const key = `${groupIndex}-${productIndex}`;
-      const editedQuantity = editedApprovalQuantities[key];
-      const editedPrice = editedApprovalPrices[key];
-
-      currentDisplayLineItems.push({
-        materialCode: product.materialCode,
-        materialDescription: product.materialDescription || '',
-        wattPeak: product.wattPeak || '',
-        quantity: editedQuantity !== undefined ? editedQuantity : product.newQuantity,
-        pricePerWp: editedPrice !== undefined ? editedPrice : product.pricePerWp,
-        totalValue: product.total,
-        salesOrderItem: product.salesOrderItem || "000010",
-        reason: product.reason || approvalReasons[key] || approvalQtyReasons[key],
-        isNew: product.isNew,
-        CRDD: product.crdd || subOrderData?.masterOrder.crdd,
-        source: 'approval_section_current'
-      });
     });
-  });
     // 4. PROCESS LINE ITEM CHANGES (keep your existing line item logic)
 
     // Process payment approvals
@@ -2929,7 +3066,7 @@ const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
     );
 
     if (isNonEmptyObject(editExtractedData) && !hasExistingPaymentApproval) {
-        const uniqueCurrentLineItems = filterLatestSalesOrderItemsForPayment(currentDisplayLineItems);
+      const uniqueCurrentLineItems = filterLatestSalesOrderItemsForPayment(currentDisplayLineItems);
       approvalsToSend.push({
         orderSplitId,
         requestType: "PAYMENT",
@@ -4025,20 +4162,20 @@ const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
             ) : (
               <div className="flex gap-x-2">
 
-              <button
-  onClick={() => {
-    // If there are existing invoices, directly generate without showing popup
-    if (hasExistingProformaInvoice) {
-      handleGenerateProformaInvoice();
-    } else {
-      // If no invoices exist, show the popup to collect PO details
-      setShowProformaPopup(true);
-    }
-  }}
-  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
->
-  Generate Performa Invoice
-</button>
+                <button
+                  onClick={() => {
+                    // If there are existing invoices, directly generate without showing popup
+                    if (hasExistingProformaInvoice) {
+                      handleGenerateProformaInvoice();
+                    } else {
+                      // If no invoices exist, show the popup to collect PO details
+                      setShowProformaPopup(true);
+                    }
+                  }}
+                  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+                >
+                  Generate Performa Invoice
+                </button>
                 <button onClick={handleEdit} className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50">
                   Edit
                 </button>
@@ -5889,6 +6026,65 @@ const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
                 "Send for Exception Approval"
               )}
             </button>
+            {showPDIButton && (
+              <button
+                onClick={handleRequestPDI}
+                disabled={requesting}
+                className={`px-4 py-2 text-sm rounded flex items-center justify-center ${requesting
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-[#FFFFFF] text-[#3D404A] hover:bg-blue-700 hover:text-white"
+                  }`}
+              >
+                {requesting ? (
+                  <>
+                    <svg
+                      className="animate-spin h-4 w-4 text-gray-500 mr-2"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                      ></path>
+                    </svg>
+                    Requesting PDI...
+                  </>
+                ) : (
+                  "Request PDI"
+                )}
+              </button>
+            )}
+
+            {showMDCCButton && (
+              <button
+                onClick={() => {
+                  setSelectedCustomerEmail(subOrderData?.subOrder.customer || '');
+                  setShowMDCCUpload(true);
+                }}
+                className="px-4 py-2 text-sm rounded bg-green-600 text-white hover:bg-green-700"
+              >
+                Request MDCC
+              </button>
+            )}
+
+            {showMDCCUpload && (
+              <MDCCUpload
+                onClose={() => setShowMDCCUpload(false)}
+                splitOrderId={splitId} // Use the splitOrderId from your component
+              />
+            )}
+
+
           </div>
         )}
       </div>
@@ -5928,6 +6124,9 @@ const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
         getProductDisplayValues={getProductDisplayValues}
         approvalGroups={approvalGroups}
         editedApprovalQuantities={editedApprovalQuantities}
+        splitId={splitId}
+        fetchDispatchOrders={fetchDispatchOrders}
+        dispatchOrders={dispatchOrders} // Add this line
       />
     </div>
   );

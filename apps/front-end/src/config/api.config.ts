@@ -98,3 +98,15 @@ export const PRICE_BREAKUP_API = {
   UPDATE: (id: string) => `/price-breakup/${id}`,
   DELETE: (id: string) => `/price-breakup/${id}`,
 };
+
+const MDCC_BASE_URL = '/mdcc-documents';
+
+export const MDCC_API_ENDPOINTS = {
+  CREATE_REQUEST: `${MDCC_BASE_URL}/request`,
+  GET_REQUEST_BY_SPLIT_ORDER: (splitOrderId: string) => `${MDCC_BASE_URL}/request/${splitOrderId}`,
+  UPLOAD_DOCUMENT: (requestId: string, folderType: string) => `${MDCC_BASE_URL}/upload/${requestId}/${folderType}`,
+  SEND_TO_CUSTOMER: (requestId: string) => `${MDCC_BASE_URL}/send/${requestId}`,
+  GET_DOCUMENTS: (requestId: string) => `${MDCC_BASE_URL}/documents/${requestId}`,
+  DELETE_DOCUMENT: (documentId: string) => `${MDCC_BASE_URL}/document/${documentId}`,
+  TEST: `${MDCC_BASE_URL}/test`,
+};

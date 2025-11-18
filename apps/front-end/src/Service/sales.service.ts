@@ -71,20 +71,26 @@ export async function getOrderDetails(orderNo: string) {
   };
 
 
-// In your frontend service file
 export const createDo = async (soNumber: string, shipmentRoute: string, dispatchPayload?: any) => {
-  if (dispatchPayload) {
-    // For multiple dispatch orders with specific line items
-    return await api.post(`${SALES_API.CREATE_DO}${soNumber}`, {
-      type: 'MULTIPLE',
-      shipmentRoute,
-      dispatchPayload
-    });
-  } else {
-    // For single dispatch order (existing functionality)
-    return await api.post(`${SALES_API.CREATE_DO}${soNumber}`, { shipmentRoute });
-  }
+  const payload = dispatchPayload
+    ? { type: 'MULTIPLE', shipmentRoute, dispatchPayload }
+    : { 
+        type: 'SINGLE',
+        shipmentRoute,
+        dispatchPayload: {
+          lineItems: [
+            {
+              materialCode: 'DEFAULT_CODE', // map real materialCode from the order
+              quantity: 0 // <-- this should come from the frontend input
+            }
+          ],
+          totalQuantity: 0 // total for single line
+        }
+      };
+
+  return await api.post(`${SALES_API.CREATE_DO}${soNumber}`, payload);
 };
+
 
   export const getSoDetails = async (soNumber: string) => {
   const response = await api.get(`${SALES_API.GET_SO_DETAILS}${soNumber}`);
@@ -96,7 +102,7 @@ export const getDispatchOrdersBySplitOrderId = async (splitOrderId: string | num
   try {
     const response = await api.get(`${SALES_API.GET_DISPATCH_ORDERS}${splitOrderId}`);
     console.log('dispatch response',response);
-    return response.data;
+    return response;
   } catch (error) {
     console.error('Error fetching dispatch orders:', error);
     throw error;

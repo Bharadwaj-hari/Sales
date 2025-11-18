@@ -15,7 +15,7 @@ import { RoleGuard } from './auth/access/role.guard';
 import { userModule } from './modules/user/user.module';
 import { FileUploadModule } from './util/file-upload/file-upload.module';
 import { DocumentsModule } from './modules/order/documents.module';
-
+import { PdiModule } from './modules/PDI/pdi.module';
 import { RbacService } from './auth/access/rabc.service';
 import { OrderModule } from './modules/order/order.module';
 import { ActivityModule } from './modules/activity.module';
@@ -25,6 +25,7 @@ import { ActionsModule } from '../src/modules/action.module';
 import { EmailConfigModule } from './modules/emailconfig.module';
 //import { Customer } from './modules/customer/entity/customer.entity';
 import { PriceBreakupModule } from './modules/pricebreakup/pricebreakup.module';
+import { MDCCDocumentModule } from './modules/mdcc/mdcc-document.module';
 
 @Module({
   imports: [
@@ -36,11 +37,12 @@ import { PriceBreakupModule } from './modules/pricebreakup/pricebreakup.module';
     FileUploadModule,
     DocumentsModule,
     ActivityModule,
-  
+    PdiModule,
      ActivityModule,
      ActionsModule,
      EmailConfigModule,
      PriceBreakupModule,
+     MDCCDocumentModule,
     // ConfigurationModule,
     // SeedModule,
     /* 

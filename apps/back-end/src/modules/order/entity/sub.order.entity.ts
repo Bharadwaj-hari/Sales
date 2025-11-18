@@ -84,6 +84,15 @@ requestedDeliveryDate?: string;
   @OneToMany(() => DispatchOrder, (doEntity) => doEntity.orderSplit, { cascade: true })
 dispatchOrders: DispatchOrder[];
 
+  @Column({ default: false })
+  PDIRequested: boolean;
 
+  // NEW: Add PDI request date
+  @Column({ type: 'timestamp', nullable: true })
+  PDIRequestedAt: Date;
+
+  // NEW: Add PDI requested by
+  @Column({ type: 'varchar', nullable: true })
+  PDIRequestedBy: string;
 
 }
