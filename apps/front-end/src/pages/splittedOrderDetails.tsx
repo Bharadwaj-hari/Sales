@@ -1,32 +1,52 @@
-import { useState, useEffect, useRef } from "react";
-import Stepper from "../components/common/Stepper/Stepper";
+import React from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { toast } from "react-toastify";
 import { useAuthStore } from "../store/auth.store";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
 import { useSalesStore } from "../store/sales.store";
-import { ContactsOutlined } from "@mui/icons-material";
-import SalesTable from "./Orderlist";
+import { usePDIStore } from '../store/pdi.store';
 import { useActivityStore } from "../store/activity.store";
-import React from "react";
-import ShipmentDropdown from "./modals/shippment.modal";
-import { createDo } from "Service/sales.service";
-import { getAccountInformation } from "../Service/sales.service";
+import { useProformaInvoiceStore } from "../store/performaInvoice.store";
+
+import { createDo, getAccountInformation, getSoDetails } from "Service/sales.service";
 import { approvalService } from "Service/approval.service";
+
+import Stepper from "../components/common/Stepper/Stepper";
+import ShipmentDropdown from "./modals/shippment.modal";
+import MultiLineSelect from '../components/common/Accordion/MultilineSelect/MultiLineSelect';
+import Dropdown from "../components/common/Accordion/MultilineSelect/Dropdown";
+import { MDCCUpload } from "./MDCCUpload";
+
 import Delete from '../assets/icons/Delete.png';
-import { getSoDetails } from "Service/sales.service";
 import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import Upload from '../assets/icons/UploadIcon.png'
-import { useProformaInvoiceStore } from "../store/performaInvoice.store";
 import Redirect from '../assets/Redirect.png';
-import MultiLineSelect from '../components/common/Accordion/MultilineSelect/MultiLineSelect';
-import Dropdown from "../components/common/Accordion/MultilineSelect/Dropdown";
-import { usePDIStore } from '../store/pdi.store';
-import { MDCCUpload } from "./MDCCUpload";
 
+const INCOTERMS_OPTIONS = [
+  { value: 'EXW', label: 'EXW - Ex Works' },
+  { value: 'FOB', label: 'FOB - Free On Board' },
+  { value: 'CIF', label: 'CIF - Cost, Insurance & Freight' },
+  { value: 'DDP', label: 'DDP - Delivered Duty Paid' },
+  { value: 'DAP', label: 'DAP - Delivered At Place' },
+  { value: 'DAT', label: 'DAT - Delivered At Terminal' },
+  { value: 'CPT', label: 'CPT - Carriage Paid To' },
+  { value: 'CIP', label: 'CIP - Carriage and Insurance Paid To' },
+  { value: 'FCA', label: 'FCA - Free Carrier' },
+  { value: 'FAS', label: 'FAS - Free Alongside Ship' },
+  { value: 'CFR', label: 'CFR - Cost and Freight' }
+];
 
+const SHIP_FROM_OPTIONS = [
+  { value: '1001', label: '1001 - Falta Manufacturing Unit' },
+  { value: '1015', label: '1015 - TamilNadu Manufacturing Unit' },
+  { value: '1017', label: '1017 - TamilNadu Manufacturing Unit' },
+  { value: '1025', label: '1025 - FALTA ODM 6 UNIT' },
+  { value: '1026', label: '1026 - CHENNAI ODM 7 UNIT' },
+  { value: '1027', label: '1027 - FALTA ODM 8 UNIT' }
+];
 
 interface Product {
   code: string;
@@ -96,7 +116,6 @@ interface Approval {
   details: any;
 }
 
-// NEW: Interface for latest approved values
 interface LatestApprovedValues {
   quantity: number;
   pricePerWp: number;
@@ -178,36 +197,6 @@ const getLatestApprovedValues = (
   };
 };
 
-// UPDATED: Function to check if product has pending approvals - now checks SO number
-// UPDATED: Function to check if product has pending approvals - handles missing salesOrderItem
-const hasPendingApprovalsForProduct = (
-  productCode: string,
-  salesOrderItem: string,
-  approvals: Approval[],
-  currentSoNumber: string
-): boolean => {
-  if (!approvals || !productCode || !currentSoNumber) return false;
-
-  return approvals.some(approval =>
-    (approval.requestType === "LINE ITEM" ||
-      approval.requestType === "PRICE CHANGE" ||
-      approval.requestType === "LINE ITEM UPDATE") &&
-    approval.status === "Pending" &&
-    approval.details?.soNumber === currentSoNumber &&
-    approval.details?.changedProducts?.some((product: any) => {
-      const materialMatch = product.materialCode === productCode;
-      const salesOrderItemMatch =
-        !salesOrderItem ||
-        salesOrderItem === "000010" ||
-        !product.salesOrderItem ||
-        product.salesOrderItem === salesOrderItem ||
-        product.salesOrderItem === "000010";
-
-      return materialMatch && salesOrderItemMatch;
-    })
-  );
-};
-// NEW: Function to check if product has pending approvals
 
 const DispatchOrderPopup = ({
   dispatchOrderPopup,
@@ -705,7 +694,6 @@ export default function SubOrderFullDetails() {
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const { activities, fetchActivities, addActivity, loading } = useActivityStore();
   const [comment, setComment] = useState("");
-  const [editingPriceIndex, setEditingPriceIndex] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
   const [pricePerWp, setPricePerWp] = useState(false);
   const [editingLineItemIndex, setEditingLineItemIndex] = useState<number | null>(null);
@@ -724,12 +712,7 @@ export default function SubOrderFullDetails() {
   const [dispatchOrderCreated, setDispatchOrderCreated] = useState(false);
   const [hasApprovedPayment, setHasApprovedPayment] = useState(false);
   const [isPriceEditingMode, setIsPriceEditingMode] = useState(false);
-  const [editingApprovalIndex, setEditingApprovalIndex] = useState<number | null>(null);
   const [originalTotalQuantity, setOriginalTotalQuantity] = useState<number>(0);
-  const [updatingLineItem, setUpdatingLineItem] = useState<number | null>(null);
-  const [isQuantityEditingMode, setIsQuantityEditingMode] = useState(false);
-  const [editingQuantityIndex, setEditingQuantityIndex] = useState<number | null>(null);
-  const [quantityChanged, setQuantityChanged] = useState(false);
   const [editedApprovalQuantities, setEditedApprovalQuantities] = useState<{ [key: string]: number }>({});
   const [approvalQtyReasons, setApprovalQtyReasons] = useState<{ [key: string]: string }>({});
   const [localApprovals, setLocalApprovals] = useState(approvals ?? []);
@@ -762,59 +745,28 @@ export default function SubOrderFullDetails() {
   const [poDate, setPoDate] = useState('');
   const [hasExistingProformaInvoice, setHasExistingProformaInvoice] = useState(false);
   const [existingPOData, setExistingPOData] = useState<{ customerPO: string; poDate: string } | null>(null);
-
   const [dispatchOrderPopup, setDispatchOrderPopup] = useState<DispatchOrderPopupState>({
     isOpen: false,
     lineItems: [],
     selectedItems: []
   });
-
   const dispatchOrders = useSalesStore((state) => state.dispatchOrders);
   const loadingDispatchOrders = useSalesStore((state) => state.loadingDispatchOrders);
   const fetchDispatchOrders = useSalesStore((state) => state.fetchDispatchOrders);
   const [showMDCCUpload, setShowMDCCUpload] = useState(false);
   const [selectedCustomerEmail, setSelectedCustomerEmail] = useState('');
-
-
-  const INCOTERMS_OPTIONS = [
-    { value: 'EXW', label: 'EXW - Ex Works' },
-    { value: 'FOB', label: 'FOB - Free On Board' },
-    { value: 'CIF', label: 'CIF - Cost, Insurance & Freight' },
-    { value: 'DDP', label: 'DDP - Delivered Duty Paid' },
-    { value: 'DAP', label: 'DAP - Delivered At Place' },
-    { value: 'DAT', label: 'DAT - Delivered At Terminal' },
-    { value: 'CPT', label: 'CPT - Carriage Paid To' },
-    { value: 'CIP', label: 'CIP - Carriage and Insurance Paid To' },
-    { value: 'FCA', label: 'FCA - Free Carrier' },
-    { value: 'FAS', label: 'FAS - Free Alongside Ship' },
-    { value: 'CFR', label: 'CFR - Cost and Freight' }
-  ];
-
-  const SHIP_FROM_OPTIONS = [
-    { value: '1001', label: '1001 - Falta Manufacturing Unit' },
-    { value: '1015', label: '1015 - TamilNadu Manufacturing Unit' },
-    { value: '1017', label: '1017 - TamilNadu Manufacturing Unit' },
-    { value: '1025', label: '1025 - FALTA ODM 6 UNIT' },
-    { value: '1026', label: '1026 - CHENNAI ODM 7 UNIT' },
-    { value: '1027', label: '1027 - FALTA ODM 8 UNIT' }
-  ];
   const [shipToOptions, setShipToOptions] = useState<any[]>([]);
   const [loadingShipTo, setLoadingShipTo] = useState(false);
   const [currentSubOrder, setCurrentSubOrder] = useState<any>(null);
   const [accountInfo, setAccountInfo] = useState<any>(null);
   const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
-
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
-
-  // NEW: State to track latest approved values for display
   const [latestApprovedValuesMap, setLatestApprovedValuesMap] = useState<Map<string, LatestApprovedValues>>(new Map());
 
   const navigate = useNavigate();
   const navigateToBom = (material_id: string) => {
     navigate('/bom/' + material_id);
   };
-
-  // Fetch proforma invoices when splitId is available
   useEffect(() => {
     const fetchProformaInvoices = async () => {
       console.log('Fetching invoices for splitId:', splitId);
@@ -831,7 +783,6 @@ export default function SubOrderFullDetails() {
     fetchProformaInvoices();
   }, [splitId, fetchInvoicesBySplitOrder]);
 
-  // Debug effect to log invoices
   useEffect(() => {
     console.log('Current invoices in SubOrderFullDetails:', invoices);
     if (invoices && invoices.length > 0) {
@@ -853,6 +804,455 @@ export default function SubOrderFullDetails() {
     }
   }, [invoices]);
 
+
+  useEffect(() => {
+    if (splitId) {
+      getPDIStatus(splitId);
+      checkCanRequest(splitId);
+    }
+  }, [splitId]);
+
+  useEffect(() => {
+    const fetchAccountInformation = async () => {
+      if (!selectedOrder?.opportunity?.opportunity_id) return;
+
+      const isLocalEnv = process.env.NODE_ENV === 'development';
+
+      if (isLocalEnv) {
+        // Use dummy data for local development
+        setAccountInfo({
+          salesOffices: [{ value: 'AA2', label: 'AA2 - Local Office' }],
+          salesGroups: [{ value: 'AA1', label: 'AA1 - Local Group' }],
+          soldToParties: [],
+          billToParties: [
+            {
+              value: subOrderData?.delivery.shipTo || '1003738',
+              label: subOrderData?.delivery.shipTo || '1003738',
+              fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
+            }
+          ],
+          shipToParties: [
+            {
+              value: subOrderData?.delivery.shipTo || '1003738',
+              label: subOrderData?.delivery.shipTo || '1003738',
+              fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development",
+              street: "New Dhan Mandi Road, Near Syndicate",
+              city: "SREE GANGA NAGAR",
+              country: "IN",
+              postalCode: "335001",
+              telephone: "000-000-0000",
+              email: "dummy@example.com",
+              salesGroup: "AA1",
+              salesOffice: "AA2"
+            }
+          ],
+          paymentTerms: [],
+          salesPerson: selectedOrder?.opportunity?.opportunity_owner || ""
+        });
+        return;
+      }
+
+      try {
+        setLoadingAccountInfo(true);
+        // Fetch account information using opportunity ID (same as OrderDetails)
+        const response = await getAccountInformation(selectedOrder.opportunity.opportunity_id);
+
+        if (response?.data) {
+          setAccountInfo(response.data);
+
+          // Also update shipToOptions from the account info
+          if (response.data.shipToParties) {
+            const options = response.data.shipToParties.map((party: any) => ({
+              value: party.value,
+              label: party.label,
+              fullAddress: party.fullAddress,
+              street: party.street,
+              city: party.city,
+              country: party.country,
+              postalCode: party.postalCode,
+              telephone: party.telephone,
+              email: party.email,
+              salesGroup: party.salesGroup,
+              salesOffice: party.salesOffice
+            }));
+            setShipToOptions(options);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch account information:', error);
+        // Fallback to current values
+        setShipToOptions([
+          {
+            value: subOrderData?.delivery.shipTo || '1003738',
+            label: subOrderData?.delivery.shipTo || '1003738',
+            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Address not available"
+          }
+        ]);
+      } finally {
+        setLoadingAccountInfo(false);
+      }
+    };
+
+    if (selectedOrder?.opportunity?.opportunity_id) {
+      fetchAccountInformation();
+    }
+  }, [selectedOrder?.opportunity?.opportunity_id, subOrderData, currentSubOrder]);
+
+  useEffect(() => {
+    const fetchShipToOptions = async () => {
+      if (!subOrderData?.delivery?.shipTo) return;
+
+      const isLocalEnv = process.env.NODE_ENV === 'development';
+
+      if (isLocalEnv) {
+        // Use dummy data for local development
+        setShipToOptions([
+          {
+            value: subOrderData.delivery.shipTo,
+            label: subOrderData.delivery.shipTo,
+            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
+          }
+        ]);
+        return;
+      }
+
+      try {
+        setLoadingShipTo(true);
+        // Fetch account information for shipTo parties
+        const accountInfo = await getAccountInformation(subOrderData.delivery.shipTo);
+
+        if (accountInfo?.data) {
+          const options = accountInfo.data.shipToParties?.map((party: any) => ({
+            value: party.value,
+            label: party.label,
+            fullAddress: party.fullAddress,
+            street: party.street,
+            city: party.city,
+            country: party.country,
+            postalCode: party.postalCode,
+            telephone: party.telephone,
+            email: party.email,
+            salesGroup: party.salesGroup,
+            salesOffice: party.salesOffice
+          })) || [];
+
+          setShipToOptions(options);
+        }
+      } catch (error) {
+        console.error('Failed to fetch shipTo options:', error);
+        // Fallback to current value
+        setShipToOptions([
+          {
+            value: subOrderData.delivery.shipTo,
+            label: subOrderData.delivery.shipTo,
+            fullAddress: "Address not available"
+          }
+        ]);
+      } finally {
+        setLoadingShipTo(false);
+      }
+    };
+
+    if (subOrderData) {
+      fetchShipToOptions();
+    }
+  }, [subOrderData, currentSubOrder]);
+  useEffect(() => {
+    updateLatestApprovedValues();
+  }, [approvals, subOrderData]);
+
+  useEffect(() => {
+    if (splitId) {
+      fetchDispatchOrders(splitId);
+    }
+  }, [splitId, fetchDispatchOrders]);
+
+  useEffect(() => {
+    console.log('Available prices data:', prices);
+  }, [prices]);
+
+  // Add this to debug when materials are filtered
+  useEffect(() => {
+    if (materialDropdownOpen !== null && materialSearch) {
+      const filtered = getFilteredMaterials(materialSearch);
+      console.log('Filtered materials for search:', materialSearch, filtered);
+    }
+  }, [materialSearch, materialDropdownOpen]);
+
+  const handleRedirectToProformaInvoices = () => {
+    navigate('/performa-invoices', {
+      state: { splitOrderId: splitId }
+    });
+  };
+
+  // Add this to debug editData changes
+  useEffect(() => {
+    console.log('Current editData products:', editData?.subOrder.products);
+  }, [editData?.subOrder.products]);
+
+  useEffect(() => {
+    setIsPriceEditingDisabled(hasPendingLineItemApprovals());
+  }, [approvals, splitId]);
+
+  useEffect(() => {
+    const fetchLedger = async () => {
+      if (!subOrderData?.delivery?.shipTo) {
+        setLedgerAmount(17557);
+        return;
+      }
+
+      const soldToPartyId = subOrderData.delivery.shipTo;
+      console.log('sales subOrderData', subOrderData)
+      setLoadingLedger(true);
+      try {
+        const data = await approvalService.getLedgerBalance(soldToPartyId);
+        const amount = data?.response;
+        setLedgerAmount(amount ? parseFloat(amount) : 17557);
+        setLedgerBalance(data);
+      } catch (error: any) {
+        console.error("❌ Error fetching ledger balance:", error);
+        toast.error("Failed to fetch ledger balance");
+        setLedgerAmount(17557);
+      } finally {
+        setLoadingLedger(false);
+      }
+    };
+
+    if (subOrderData) {
+      fetchLedger();
+    }
+  }, [subOrderData]);
+
+  useEffect(() => {
+    if (orderSplitId) {
+      fetchActivities(orderSplitId)
+        .then((res) => {
+          console.log("Fetched activities:", res);
+        })
+        .catch((err) => {
+          console.error("Error fetching activities:", err);
+        });
+    }
+  }, [orderSplitId, fetchActivities]);
+
+  useEffect(() => {
+    const fetchOrderDetails = async () => {
+      if (selectedOrder) {
+        try {
+          setIsLoading(true);
+          await getSalesOrderDetails(selectedOrder.opportunity.opportunity_id);
+        } catch (error: any) {
+          toast.error(error.message);
+        } finally {
+          setIsLoading(false);
+        }
+      }
+    };
+    fetchOrderDetails();
+  }, []);
+
+
+  useEffect(() => {
+    const loadApprovals = async () => {
+      try {
+        await fetchApprovals();
+      } catch (error) {
+        toast.error("Failed to fetch approvals");
+      }
+    };
+    loadApprovals();
+  }, []);
+
+  useEffect(() => {
+    console.log('approvals', approvals);
+
+    if (approvals && orderSplitId) {
+      const related = approvals.filter(
+        (a) => (a.requestType === "PAYMENT" || a.requestType === "EXCEPTION") && a.orderSplitId === splitId
+      );
+      setPaymentApprovals(related);
+      const approvedPayment = related.find(a => a.status === "Approved");
+      const hasApproved = !!approvedPayment;
+      setHasApprovedPayment(hasApproved);
+
+      if (approvedPayment) {
+        if (approvedPayment.id !== lastApprovedPaymentId) {
+          setLastApprovedPaymentId(approvedPayment.id);
+          setDispatchOrderCreated(false);
+        }
+      }
+    }
+  }, [approvals, orderSplitId, splitId]);
+
+  useEffect(() => {
+    fetchPrices();
+  }, [fetchPrices]);
+
+  useEffect(() => {
+    if (activities && activities.length > 0) {
+      const hasDispatchCreated = activities.some(activity =>
+        activity?.activityName === "Dispatch Order Created" ||
+        activity?.comment?.includes("Dispatch created")
+      );
+
+      if (hasDispatchCreated) {
+        setCurrentStep(4);
+        setDispatchOrderCreated(true);
+      }
+    }
+  }, [activities]);
+
+  useEffect(() => {
+    const hasPaymentApprovals = approvals.some(
+      a => a.requestType === "PAYMENT" && a.orderSplitId === splitId
+    );
+
+    if (extractedData && !hasPaymentApprovals) {
+      setEditExtractedData(extractedData);
+      setShowExtractedData(true);
+    } else {
+      setShowExtractedData(false);
+      if (extractedData) {
+        setEditExtractedData(extractedData);
+      } else {
+        setEditExtractedData({
+          paymentType: "",
+          lcNumber: "",
+          dateOfIssue: "",
+          amount: "",
+          latestShipmentDate: "",
+          pendingAmount: "",
+        });
+      }
+    }
+  }, [extractedData, approvals, splitId]);
+
+  useEffect(() => {
+    if (selectedOrder && splitId) {
+      const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
+      console.log('currentSubOrder', currentSubOrder);
+
+      if (currentSubOrder) {
+        const output = transformOrder(selectedOrder, currentSubOrder, prices);
+        console.log('output', output);
+        setSubOrderData(output);
+        setEditData(output);
+        const totalQty = output.subOrder.products.reduce((sum, product) => sum + product.quantity, 0);
+        setOriginalTotalQuantity(totalQty);
+      }
+    }
+  }, [selectedOrder, splitId]);
+
+  useEffect(() => {
+    const fetchSoDetails = async () => {
+      if (!subOrderData?.subOrder?.id) return;
+      try {
+        console.log('subOrderData', subOrderData);
+        const res = await getSoDetails(subOrderData.subOrder.id);
+        console.log('res', res);
+        const amount = res?.data?.d?.TotalNetAmount || "0";
+        console.log('totalAmonut', amount);
+        setTotalAmount(amount)
+      } catch (err) {
+        console.error("Error fetching SO details:", err);
+      }
+    };
+
+    fetchSoDetails();
+  }, [subOrderData?.subOrder?.id]);
+
+  useEffect(() => {
+    console.log("🔄 Quantity state updated:");
+    console.log("editedApprovalQuantities:", editedApprovalQuantities);
+    console.log("Current total:", calculateTotalQuantityWithApprovals());
+  }, [editedApprovalQuantities, editData]);
+
+  useEffect(() => {
+    if (isDeliveryModified && Object.keys(deliveryChanges).length > 0) {
+      const deliveryApproval = {
+        orderSplitId,
+        requestType: "DELIVERY_EDIT",
+        requestedBy: user.id,
+        status: "Pending",
+        customer: subOrderData?.subOrder.customer || "",
+        orderAmount: subOrderData?.subOrder.totalValue.toString() || "0",
+        orderId: subOrderData?.subOrder.id || "",
+        details: {
+          soNumber: subOrderData?.subOrder.id || "",
+          customer: subOrderData?.subOrder.customer || "",
+          orderDate: subOrderData?.subOrder.orderDate || "",
+          totalValue: subOrderData?.subOrder.totalValue || 0,
+          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
+          salesPerson: selectedOrder.salesPerson || "N/A",
+          crdd: subOrderData?.subOrder.requestedDeliveryDate || "",
+          deliveryChanges,
+          originalDelivery: getLatestApprovedDeliveryValues() || subOrderData?.delivery
+        },
+      };
+
+      // Add to pending approvals if not already there
+      setPendingApprovals(prev => {
+        const existing = prev.find(a => a.requestType === "DELIVERY_EDIT");
+        if (existing) {
+          return prev.map(a => a.requestType === "DELIVERY_EDIT" ? deliveryApproval : a);
+        }
+        return [...prev, deliveryApproval];
+      });
+    }
+  }, [isDeliveryModified, deliveryChanges]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (materialDropdownOpen !== null) {
+        const dropdowns = document.querySelectorAll('.material-dropdown-container');
+        let clickedInside = false;
+
+        dropdowns.forEach(dropdown => {
+          if (dropdown.contains(event.target as Node)) {
+            clickedInside = true;
+          }
+        });
+
+        if (!clickedInside) {
+          setMaterialDropdownOpen(null);
+          setMaterialSearch("");
+        }
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [materialDropdownOpen]);
+
+  useEffect(() => {
+    setLocalApprovals(approvals);
+  }, [approvals]);
+
+  useEffect(() => {
+    if (selectedOrder && splitId) {
+      const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
+      console.log('selectedOrder', selectedOrder);
+      console.log('currentSubOrder', currentSubOrder);
+
+      // Store currentSubOrder in state
+      setCurrentSubOrder(currentSubOrder);
+
+      if (currentSubOrder) {
+        const output = transformOrder(selectedOrder, currentSubOrder, prices);
+        setSubOrderData(output);
+        setEditData(output);
+        const totalQty = output.subOrder.products.reduce((sum, product) => sum + product.quantity, 0);
+        setOriginalTotalQuantity(totalQty);
+      }
+    }
+  }, [selectedOrder, splitId]);
+
+
+  const showPDIButton = currentSubOrder?.PDIRequested === false && hasApprovedPayment && canRequest;
+  const showMDCCButton = currentSubOrder?.PDIRequested === true;
+
   const refreshDispatchOrders = async () => {
     if (splitId) {
       try {
@@ -863,18 +1263,6 @@ export default function SubOrderFullDetails() {
       }
     }
   };
-
-
-  useEffect(() => {
-    if (splitId) {
-      getPDIStatus(splitId);
-      checkCanRequest(splitId);
-    }
-  }, [splitId]);
-
-  const showPDIButton = currentSubOrder?.PDIRequested === false && hasApprovedPayment && canRequest;
-  const showMDCCButton = currentSubOrder?.PDIRequested === true;
-
   const handleRequestPDI = async () => {
     if (!splitId || !user?.id) return;
 
@@ -890,7 +1278,6 @@ export default function SubOrderFullDetails() {
     }
   };
 
-  // Proforma Invoice Popup Component - UPDATED: Fixed input focus issue
   const ProformaInvoicePopup = ({
     isOpen,
     onClose,
@@ -1083,97 +1470,8 @@ export default function SubOrderFullDetails() {
     );
   };
 
-  useEffect(() => {
-    const fetchAccountInformation = async () => {
-      if (!selectedOrder?.opportunity?.opportunity_id) return;
-
-      const isLocalEnv = process.env.NODE_ENV === 'development';
-
-      if (isLocalEnv) {
-        // Use dummy data for local development
-        setAccountInfo({
-          salesOffices: [{ value: 'AA2', label: 'AA2 - Local Office' }],
-          salesGroups: [{ value: 'AA1', label: 'AA1 - Local Group' }],
-          soldToParties: [],
-          billToParties: [
-            {
-              value: subOrderData?.delivery.shipTo || '1003738',
-              label: subOrderData?.delivery.shipTo || '1003738',
-              fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
-            }
-          ],
-          shipToParties: [
-            {
-              value: subOrderData?.delivery.shipTo || '1003738',
-              label: subOrderData?.delivery.shipTo || '1003738',
-              fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development",
-              street: "New Dhan Mandi Road, Near Syndicate",
-              city: "SREE GANGA NAGAR",
-              country: "IN",
-              postalCode: "335001",
-              telephone: "000-000-0000",
-              email: "dummy@example.com",
-              salesGroup: "AA1",
-              salesOffice: "AA2"
-            }
-          ],
-          paymentTerms: [],
-          salesPerson: selectedOrder?.opportunity?.opportunity_owner || ""
-        });
-        return;
-      }
-
-      try {
-        setLoadingAccountInfo(true);
-        // Fetch account information using opportunity ID (same as OrderDetails)
-        const response = await getAccountInformation(selectedOrder.opportunity.opportunity_id);
-
-        if (response?.data) {
-          setAccountInfo(response.data);
-
-          // Also update shipToOptions from the account info
-          if (response.data.shipToParties) {
-            const options = response.data.shipToParties.map((party: any) => ({
-              value: party.value,
-              label: party.label,
-              fullAddress: party.fullAddress,
-              street: party.street,
-              city: party.city,
-              country: party.country,
-              postalCode: party.postalCode,
-              telephone: party.telephone,
-              email: party.email,
-              salesGroup: party.salesGroup,
-              salesOffice: party.salesOffice
-            }));
-            setShipToOptions(options);
-          }
-        }
-      } catch (error) {
-        console.error('Failed to fetch account information:', error);
-        // Fallback to current values
-        setShipToOptions([
-          {
-            value: subOrderData?.delivery.shipTo || '1003738',
-            label: subOrderData?.delivery.shipTo || '1003738',
-            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Address not available"
-          }
-        ]);
-      } finally {
-        setLoadingAccountInfo(false);
-      }
-    };
-
-    if (selectedOrder?.opportunity?.opportunity_id) {
-      fetchAccountInformation();
-    }
-  }, [selectedOrder?.opportunity?.opportunity_id, subOrderData, currentSubOrder]);
-
   function transformOrder(master: any, sub: any, prices: any[] = []): SubOrderData {
     const materials = sub.materials || master.lineItems || [];
-    console.log('master', master);
-    console.log('materials', materials);
-
     const products = materials.map((material: any) => {
       const productCode = material?.materialCode;
       const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
@@ -1182,9 +1480,6 @@ export default function SubOrderFullDetails() {
       console.log('productName', productName);
       const wattPeak = selectedOrder.lineItems[0].wattPeak;
       const CRDD = master.requested_delivery_date;
-
-      console.log('CRDD', CRDD);
-
       const quantity = material?.quantity || Number(material?.quantity) || 0;
       const pricePerWp = material?.pricePerWp || Number(material?.sales_price_per_wp) || matchedPrice?.Amount || 0;
       const materialMultiplier = Number(productCode.slice(-4, -1)) || 1;
@@ -1244,9 +1539,6 @@ export default function SubOrderFullDetails() {
     };
   }
 
-
-  // NEW: Function to update latest approved values map
-  // UPDATED: Function to update latest approved values map
   const updateLatestApprovedValues = () => {
     if (!subOrderData || !approvals) return;
 
@@ -1269,105 +1561,6 @@ export default function SubOrderFullDetails() {
     setMasterOrderTotalvalue(subOrderData.masterOrder.totalValue.toLocaleString("en-IN"));
     setLatestApprovedValuesMap(newMap);
   };
-
-  useEffect(() => {
-    const fetchShipToOptions = async () => {
-      if (!subOrderData?.delivery?.shipTo) return;
-
-      const isLocalEnv = process.env.NODE_ENV === 'development';
-
-      if (isLocalEnv) {
-        // Use dummy data for local development
-        setShipToOptions([
-          {
-            value: subOrderData.delivery.shipTo,
-            label: subOrderData.delivery.shipTo,
-            fullAddress: currentSubOrder?.accountInfo?.shipToFullAddress || "Dummy Address for Local Development"
-          }
-        ]);
-        return;
-      }
-
-      try {
-        setLoadingShipTo(true);
-        // Fetch account information for shipTo parties
-        const accountInfo = await getAccountInformation(subOrderData.delivery.shipTo);
-
-        if (accountInfo?.data) {
-          const options = accountInfo.data.shipToParties?.map((party: any) => ({
-            value: party.value,
-            label: party.label,
-            fullAddress: party.fullAddress,
-            street: party.street,
-            city: party.city,
-            country: party.country,
-            postalCode: party.postalCode,
-            telephone: party.telephone,
-            email: party.email,
-            salesGroup: party.salesGroup,
-            salesOffice: party.salesOffice
-          })) || [];
-
-          setShipToOptions(options);
-        }
-      } catch (error) {
-        console.error('Failed to fetch shipTo options:', error);
-        // Fallback to current value
-        setShipToOptions([
-          {
-            value: subOrderData.delivery.shipTo,
-            label: subOrderData.delivery.shipTo,
-            fullAddress: "Address not available"
-          }
-        ]);
-      } finally {
-        setLoadingShipTo(false);
-      }
-    };
-
-    if (subOrderData) {
-      fetchShipToOptions();
-    }
-  }, [subOrderData, currentSubOrder]);
-  useEffect(() => {
-    updateLatestApprovedValues();
-  }, [approvals, subOrderData]);
-
-  useEffect(() => {
-    if (splitId) {
-      fetchDispatchOrders(splitId);
-    }
-  }, [splitId, fetchDispatchOrders]);
-
-
-
-
-
-
-
-  // Add this useEffect to debug the prices data
-  useEffect(() => {
-    console.log('Available prices data:', prices);
-  }, [prices]);
-
-  // Add this to debug when materials are filtered
-  useEffect(() => {
-    if (materialDropdownOpen !== null && materialSearch) {
-      const filtered = getFilteredMaterials(materialSearch);
-      console.log('Filtered materials for search:', materialSearch, filtered);
-    }
-  }, [materialSearch, materialDropdownOpen]);
-
-  const handleRedirectToProformaInvoices = () => {
-    navigate('/performa-invoices', {
-      state: { splitOrderId: splitId }
-    });
-  };
-
-  // Add this to debug editData changes
-  useEffect(() => {
-    console.log('Current editData products:', editData?.subOrder.products);
-  }, [editData?.subOrder.products]);
 
   const handleGenerateProformaInvoice = async () => {
     try {
@@ -1581,11 +1774,6 @@ export default function SubOrderFullDetails() {
     return Object.keys(errors).length === 0;
   };
 
-  const hasApprovalSectionEdits = (): boolean => {
-    return Object.keys(editedApprovalQuantities).length > 0 ||
-      Object.keys(editedApprovalPrices).length > 0;
-  };
-
   const hasPendingLineItemApprovals = (): boolean => {
     return approvals.some(approval =>
       (approval.requestType === "LINE ITEM" || approval.requestType === "LINE ITEM UPDATE") &&
@@ -1605,128 +1793,6 @@ export default function SubOrderFullDetails() {
       approval.status === "Approved"
     ) || false;
   };
-
-
-
-  useEffect(() => {
-    setIsPriceEditingDisabled(hasPendingLineItemApprovals());
-  }, [approvals, splitId]);
-
-  useEffect(() => {
-    const fetchLedger = async () => {
-      if (!subOrderData?.delivery?.shipTo) {
-        setLedgerAmount(17557);
-        return;
-      }
-
-      const soldToPartyId = subOrderData.delivery.shipTo;
-      console.log('sales subOrderData', subOrderData)
-      setLoadingLedger(true);
-      try {
-        const data = await approvalService.getLedgerBalance(soldToPartyId);
-        const amount = data?.response;
-        setLedgerAmount(amount ? parseFloat(amount) : 17557);
-        setLedgerBalance(data);
-      } catch (error: any) {
-        console.error("❌ Error fetching ledger balance:", error);
-        toast.error("Failed to fetch ledger balance");
-        setLedgerAmount(17557);
-      } finally {
-        setLoadingLedger(false);
-      }
-    };
-
-    if (subOrderData) {
-      fetchLedger();
-    }
-  }, [subOrderData]);
-
-
-
-  const handleDeliverySave = () => {
-    if (!editData) return;
-    const errors: { incoterm?: string; shipFrom?: string; shipTo?: string } = {};
-
-    if (!editData.delivery.incoterm?.trim()) {
-      errors.incoterm = "Incoterm is required";
-    }
-
-    if (!editData.delivery.shipFrom?.trim()) {
-      errors.shipFrom = "Ship From is required";
-    }
-
-    if (!editData.delivery.shipTo?.trim()) {
-      errors.shipTo = "Ship To is required";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setDeliveryValidationErrors(errors);
-      toast.error("Please fill in all delivery details");
-      return;
-    }
-
-    setDeliveryValidationErrors({});
-
-    // Capture ALL delivery changes, not just the ones that are different
-    const deliveryChanges = {
-      incoterm: editData.delivery.incoterm,
-      shipFrom: editData.delivery.shipFrom,
-      shipTo: editData.delivery.shipTo,
-    };
-
-    // Get the latest approved values to compare against
-    const latestApproved = getLatestApprovedDeliveryValues();
-    const currentDisplayValues = latestApproved || subOrderData?.delivery;
-
-    // Check if there are actual changes from what's currently displayed
-    const hasActualChanges =
-      deliveryChanges.incoterm !== currentDisplayValues?.incoterm ||
-      deliveryChanges.shipFrom !== currentDisplayValues?.shipFrom ||
-      deliveryChanges.shipTo !== currentDisplayValues?.shipTo;
-
-    if (!hasActualChanges) {
-      toast.warn("No changes in delivery details");
-      setEditingDelivery(false);
-      return;
-    }
-
-    const approval = {
-      orderSplitId,
-      requestType: "DELIVERY_EDIT",
-      requestedBy: user.id,
-      status: "Pending",
-      customer: editData.subOrder.customer,
-      orderAmount: editData.subOrder.totalValue.toString(),
-      orderId: editData.subOrder.id,
-      details: {
-        soNumber: editData.subOrder.id,
-        customer: editData.subOrder.customer,
-        orderDate: editData.subOrder.orderDate,
-        totalValue: editData.subOrder.totalValue,
-        opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-        salesPerson: selectedOrder.salesPerson || "N/A",
-        crdd: editData.subOrder.requestedDeliveryDate,
-        deliveryChanges,
-        // Include original values for reference
-        originalDelivery: latestApproved || subOrderData?.delivery
-      },
-    };
-
-    setPendingApprovals(prev => [...prev, approval]);
-    toast.success("Delivery edit saved! Click 'Send for Approval' to submit.");
-    setEditingDelivery(false);
-  };
-  useEffect(() => {
-    if (orderSplitId) {
-      fetchActivities(orderSplitId)
-        .then((res) => {
-          console.log("Fetched activities:", res);
-        })
-        .catch((err) => {
-          console.error("Error fetching activities:", err);
-        });
-    }
-  }, [orderSplitId, fetchActivities]);
 
   const handleSend = async () => {
     if (!comment.trim()) return;
@@ -1761,174 +1827,6 @@ export default function SubOrderFullDetails() {
     }
   };
 
-  useEffect(() => {
-    const fetchOrderDetails = async () => {
-      if (selectedOrder) {
-        try {
-          setIsLoading(true);
-          await getSalesOrderDetails(selectedOrder.opportunity.opportunity_id);
-        } catch (error: any) {
-          toast.error(error.message);
-        } finally {
-          setIsLoading(false);
-        }
-      }
-    };
-    fetchOrderDetails();
-  }, []);
-
-  const handleDeliveryEdit = () => {
-    setEditingDelivery(true);
-  };
-
-  const handleDeliveryCancel = () => {
-    setDeliveryChanges({});
-    setIsDeliveryModified(false);
-    setDeliveryValidationErrors({});
-    setEditData(subOrderData);
-    setEditingDelivery(false);
-    setDeliveryValidationErrors({});
-    toast.info("Delivery changes discarded");
-  };
-
-  useEffect(() => {
-    const loadApprovals = async () => {
-      try {
-        await fetchApprovals();
-      } catch (error) {
-        toast.error("Failed to fetch approvals");
-      }
-    };
-    loadApprovals();
-  }, []);
-
-  useEffect(() => {
-    console.log('approvals', approvals);
-
-    if (approvals && orderSplitId) {
-      const related = approvals.filter(
-        (a) => (a.requestType === "PAYMENT" || a.requestType === "EXCEPTION") && a.orderSplitId === splitId
-      );
-      setPaymentApprovals(related);
-      const approvedPayment = related.find(a => a.status === "Approved");
-      const hasApproved = !!approvedPayment;
-      setHasApprovedPayment(hasApproved);
-
-      if (approvedPayment) {
-        if (approvedPayment.id !== lastApprovedPaymentId) {
-          setLastApprovedPaymentId(approvedPayment.id);
-          setDispatchOrderCreated(false);
-        }
-      }
-    }
-  }, [approvals, orderSplitId, splitId]);
-
-  useEffect(() => {
-    fetchPrices();
-  }, [fetchPrices]);
-
-  useEffect(() => {
-    if (activities && activities.length > 0) {
-      const hasDispatchCreated = activities.some(activity =>
-        activity?.activityName === "Dispatch Order Created" ||
-        activity?.comment?.includes("Dispatch created")
-      );
-
-      if (hasDispatchCreated) {
-        setCurrentStep(4);
-        setDispatchOrderCreated(true);
-      }
-    }
-  }, [activities]);
-
-  useEffect(() => {
-    const hasPaymentApprovals = approvals.some(
-      a => a.requestType === "PAYMENT" && a.orderSplitId === splitId
-    );
-
-    if (extractedData && !hasPaymentApprovals) {
-      setEditExtractedData(extractedData);
-      setShowExtractedData(true);
-    } else {
-      setShowExtractedData(false);
-      if (extractedData) {
-        setEditExtractedData(extractedData);
-      } else {
-        setEditExtractedData({
-          paymentType: "",
-          lcNumber: "",
-          dateOfIssue: "",
-          amount: "",
-          latestShipmentDate: "",
-          pendingAmount: "",
-        });
-      }
-    }
-  }, [extractedData, approvals, splitId]);
-
-  useEffect(() => {
-    if (selectedOrder && splitId) {
-      const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
-      console.log('selectedOrder', selectedOrder);
-      console.log('currentSubOrder', currentSubOrder);
-
-      if (currentSubOrder) {
-        const output = transformOrder(selectedOrder, currentSubOrder, prices);
-        console.log('output', output);
-        setSubOrderData(output);
-        setEditData(output);
-        const totalQty = output.subOrder.products.reduce((sum, product) => sum + product.quantity, 0);
-        setOriginalTotalQuantity(totalQty);
-      }
-    }
-  }, [selectedOrder, splitId]);
-
-  useEffect(() => {
-    const fetchSoDetails = async () => {
-      if (!subOrderData?.subOrder?.id) return;
-      try {
-        console.log('subOrderData', subOrderData);
-        const res = await getSoDetails(subOrderData.subOrder.id);
-        console.log('res', res);
-        const amount = res?.data?.d?.TotalNetAmount || "0";
-        console.log('totalAmonut', amount);
-        setTotalAmount(amount)
-      } catch (err) {
-        console.error("Error fetching SO details:", err);
-      }
-    };
-
-    fetchSoDetails();
-  }, [subOrderData?.subOrder?.id]);
-
-  const handleCreateDispatchOrder = async () => {
-    if (!selected) {
-      toast.error("Please select a shipment route before creating dispatch order");
-      return;
-    }
-    try {
-      console.log("Creating dispatch order for:", subOrderData?.subOrder.id);
-      setIsCreating(true)
-      let d = await createDo(subOrderData?.subOrder.id, selected);
-
-      await addActivityComment(
-        "Dispatch Order Created",
-        `Dispatch order created for sub-order ${subOrderData?.subOrder.id} with shipment ${selected} with DO ${d?.data}`
-      );
-
-      setCurrentStep(4);
-      setDispatchOrderCreated(true);
-
-      await refreshDispatchOrders();
-      toast.success("Dispatch order created successfully!");
-      setIsCreating(false)
-
-    } catch (error) {
-      console.error("Error creating dispatch order:", error);
-      toast.error("Failed to create dispatch order");
-      setIsCreating(false)
-    }
-  };
 
   const handleEdit = () => {
     const updatedEditData = { ...subOrderData };
@@ -2220,34 +2118,6 @@ export default function SubOrderFullDetails() {
     });
   };
 
-  const handlePriceChange = (index: number, newPrice: number) => {
-    if (!editData) return;
-
-    const product = editData.subOrder.products[index];
-    const minPrice = product.oldPricePerWp || product.pricePerWp;
-
-    setPriceValidationErrors(prev => {
-      const newErrors = { ...prev };
-      delete newErrors[`price-${index}`];
-      delete newErrors[`approval-price-${index}`];
-      return newErrors;
-    });
-    const key = `main-${index}`;
-    setEditedApprovalPrices(prev => ({
-      ...prev,
-      [key]: newPrice
-    }));
-
-    handleInputChange("subOrder", `products.${index}.pricePerWp`, newPrice);
-
-    if (newPrice !== product.oldPricePerWp && !product.reason?.trim()) {
-      setPriceValidationErrors(prev => ({
-        ...prev,
-        [`price-${index}`]: "Reason is required for price change"
-      }));
-    }
-  };
-
   const validatePriceChanges = (): boolean => {
     const errors: { [key: string]: string } = {};
 
@@ -2312,61 +2182,6 @@ export default function SubOrderFullDetails() {
       hasPendingExceptionApprovals ||
       hasPendingDeliveryApprovals;
   };
-
-  const debugQuantityCalculation = () => {
-    console.log("=== DETAILED QUANTITY DEBUG ===");
-
-    let mainTotal = 0;
-    console.log("MAIN PRODUCTS:");
-    editData?.subOrder.products
-      .filter(p => !p.isRemoved)
-      .forEach(p => {
-        console.log(`- ${p.code} (${p.salesOrderItem}): ${p.quantity}`);
-        mainTotal += p.quantity;
-      });
-    console.log(`Main Total: ${mainTotal}`);
-
-    console.log("APPROVAL CHANGES:");
-    let approvalTotal = 0;
-    approvals
-      .filter(a =>
-        (a.requestType === "LINE ITEM" || a.requestType === "LINE ITEM UPDATE") &&
-        a.orderSplitId === splitId
-      )
-      .forEach((approval, approvalIndex) => {
-        approval.details.changedProducts?.forEach((product, productIndex) => {
-          const key = `${approvalIndex}-${productIndex}`;
-          const editedQuantity = editedApprovalQuantities[key];
-          const quantityToUse = editedQuantity !== undefined ? editedQuantity : product.newQuantity;
-          console.log(`- ${product.materialCode}: ${quantityToUse}`);
-          approvalTotal += quantityToUse;
-        });
-      });
-    console.log(`Approval Total: ${approvalTotal}`);
-
-    console.log(`Grand Total: ${mainTotal + approvalTotal}`);
-    console.log("=== END DEBUG ===");
-  };
-
-  const debugApprovalQuantities = () => {
-    console.log("=== APPROVAL QUANTITIES DEBUG ===");
-    Object.entries(editedApprovalQuantities).forEach(([key, value]) => {
-      const [groupIndex, productIndex] = key.split('-').map(Number);
-      const approval = approvals[groupIndex];
-      const product = approval?.details?.changedProducts?.[productIndex];
-
-      if (product) {
-        console.log(`Key ${key}: ${product.materialCode} (${product.salesOrderItem}) - Edited: ${value}, Original: ${product.newQuantity}`);
-      }
-    });
-    console.log("=== END APPROVAL DEBUG ===");
-  };
-
-  useEffect(() => {
-    console.log("🔄 Quantity state updated:");
-    console.log("editedApprovalQuantities:", editedApprovalQuantities);
-    console.log("Current total:", calculateTotalQuantityWithApprovals());
-  }, [editedApprovalQuantities, editData]);
 
 
   const calculateTotalQuantityWithApprovals = (): number => {
@@ -2444,34 +2259,6 @@ export default function SubOrderFullDetails() {
     return totalQuantity;
   };
 
-
-
-  const hasApprovalSectionPriceChanges = (): boolean => {
-    let hasChanges = false;
-
-    approvals
-      .filter(a =>
-        (a.requestType === "PRICE CHANGE" || a.requestType === "LINE ITEM") &&
-        a.orderSplitId === splitId
-      )
-      .forEach((approval, approvalIndex) => {
-        approval.details.changedProducts?.forEach((product, productIndex) => {
-          const key = `${approvalIndex}-${productIndex}`;
-          const editedPrice = editedApprovalPrices[key];
-
-          if (editedPrice !== undefined && editedPrice !== product.pricePerWp) {
-            const reason = approvalReasons[key] || product.reason;
-            if (reason && reason.trim() !== "") {
-              hasChanges = true;
-            }
-          }
-        });
-      });
-
-    console.log("🔍 Approval section price changes detected:", hasChanges);
-    return hasChanges;
-  };
-
   const getPendingApprovalNames = (): string[] => {
     const pendingNames: string[] = [];
 
@@ -2534,7 +2321,6 @@ export default function SubOrderFullDetails() {
     return pendingNames;
   };
 
-  // Function to get latest approved delivery values from approvals
   const getLatestApprovedDeliveryValues = (): { incoterm: string; shipFrom: string; shipTo: string } | null => {
     if (!approvals || !subOrderData) return null;
 
@@ -2562,7 +2348,6 @@ export default function SubOrderFullDetails() {
     };
   };
 
-  // Function to check if there's a pending delivery approval
   const hasPendingDeliveryApproval = (): boolean => {
     return approvals.some(approval =>
       approval.requestType === "DELIVERY_EDIT" &&
@@ -2571,7 +2356,6 @@ export default function SubOrderFullDetails() {
     );
   };
 
-  // NEW: Function to filter only the latest salesOrderItem for payment approval
   const filterLatestSalesOrderItemsForPayment = (lineItems: any[]) => {
     // Group by salesOrderItem and materialCode combination
     const itemMap = new Map();
@@ -3245,41 +3029,6 @@ export default function SubOrderFullDetails() {
     }
   };
 
-  // Add these functions near your other handler functions:
-
-  useEffect(() => {
-    if (isDeliveryModified && Object.keys(deliveryChanges).length > 0) {
-      const deliveryApproval = {
-        orderSplitId,
-        requestType: "DELIVERY_EDIT",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData?.subOrder.customer || "",
-        orderAmount: subOrderData?.subOrder.totalValue.toString() || "0",
-        orderId: subOrderData?.subOrder.id || "",
-        details: {
-          soNumber: subOrderData?.subOrder.id || "",
-          customer: subOrderData?.subOrder.customer || "",
-          orderDate: subOrderData?.subOrder.orderDate || "",
-          totalValue: subOrderData?.subOrder.totalValue || 0,
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          salesPerson: selectedOrder.salesPerson || "N/A",
-          crdd: subOrderData?.subOrder.requestedDeliveryDate || "",
-          deliveryChanges,
-          originalDelivery: getLatestApprovedDeliveryValues() || subOrderData?.delivery
-        },
-      };
-
-      // Add to pending approvals if not already there
-      setPendingApprovals(prev => {
-        const existing = prev.find(a => a.requestType === "DELIVERY_EDIT");
-        if (existing) {
-          return prev.map(a => a.requestType === "DELIVERY_EDIT" ? deliveryApproval : a);
-        }
-        return [...prev, deliveryApproval];
-      });
-    }
-  }, [isDeliveryModified, deliveryChanges]);
 
   const handleDeliveryInputChange = (field: string, value: string) => {
     setDeliveryChanges(prev => ({
@@ -3290,104 +3039,6 @@ export default function SubOrderFullDetails() {
     // Automatically mark delivery as modified when any field changes
     setIsDeliveryModified(true);
   };
-
-  const handleDeliveryApprovalRequest = async () => {
-    if (!subOrderData) return;
-
-    const errors: { incoterm?: string; shipFrom?: string; shipTo?: string } = {};
-
-    // Get the latest approved values to compare against
-    const latestApproved = getLatestApprovedDeliveryValues();
-    const currentDisplayValues = latestApproved || subOrderData.delivery;
-
-    // Use the deliveryChanges values, fallback to current display values if not changed
-    const finalDeliveryChanges = {
-      incoterm: deliveryChanges.incoterm !== undefined ? deliveryChanges.incoterm : currentDisplayValues.incoterm,
-      shipFrom: deliveryChanges.shipFrom !== undefined ? deliveryChanges.shipFrom : currentDisplayValues.shipFrom,
-      shipTo: deliveryChanges.shipTo !== undefined ? deliveryChanges.shipTo : currentDisplayValues.shipTo,
-    };
-
-    // Validate required fields
-    if (!finalDeliveryChanges.incoterm?.trim()) {
-      errors.incoterm = "Incoterm is required";
-    }
-    if (!finalDeliveryChanges.shipFrom?.trim()) {
-      errors.shipFrom = "Ship From is required";
-    }
-    if (!finalDeliveryChanges.shipTo?.trim()) {
-      errors.shipTo = "Ship To is required";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setDeliveryValidationErrors(errors);
-      toast.error("Please fill in all delivery details");
-      return;
-    }
-
-    setDeliveryValidationErrors({});
-
-    // Check if there are actual changes from what's currently displayed
-    const hasActualChanges =
-      finalDeliveryChanges.incoterm !== currentDisplayValues.incoterm ||
-      finalDeliveryChanges.shipFrom !== currentDisplayValues.shipFrom ||
-      finalDeliveryChanges.shipTo !== currentDisplayValues.shipTo;
-
-    if (!hasActualChanges) {
-      toast.warn("No changes in delivery details");
-      setIsDeliveryModified(false);
-      setDeliveryChanges({});
-      return;
-    }
-
-    try {
-      const approval = {
-        orderSplitId,
-        requestType: "DELIVERY_EDIT",
-        requestedBy: user.id,
-        status: "Pending",
-        customer: subOrderData.subOrder.customer,
-        orderAmount: subOrderData.subOrder.totalValue.toString(),
-        orderId: subOrderData.subOrder.id,
-        details: {
-          soNumber: subOrderData.subOrder.id,
-          customer: subOrderData.subOrder.customer,
-          orderDate: subOrderData.subOrder.orderDate,
-          totalValue: subOrderData.subOrder.totalValue,
-          opportunityId: selectedOrder.opportunity?.opportunity_id || "N/A",
-          salesPerson: selectedOrder.salesPerson || "N/A",
-          crdd: subOrderData.subOrder.requestedDeliveryDate,
-          deliveryChanges: finalDeliveryChanges,
-          // Include original values for reference
-          originalDelivery: currentDisplayValues
-        },
-      };
-
-      console.log("Sending delivery approval:", approval);
-
-      await sendApprovalRequest(approval);
-      await fetchApprovals();
-      await addActivityComment(
-        "Approval Sent",
-        `DELIVERY_EDIT approval sent for sub-order ${subOrderData.subOrder.id}`
-      );
-
-      toast.success("Delivery edit approval request sent!");
-
-      // Reset the form
-      setIsDeliveryModified(false);
-      setDeliveryChanges({});
-
-    } catch (error: any) {
-      console.error("Error sending delivery approval request:", error);
-      toast.error(error.response?.data?.message || error.message || "Failed to send delivery approval request");
-    }
-  };
-
-  // Add these functions near your other helper functions
-
-  // Function to handle material selection
-  // Fixed handleMaterialSelect function with better debugging
-
 
   const handleMaterialSelect = (index: number, materialCode: string) => {
     console.log('🔄 handleMaterialSelect called:', { index, materialCode });
@@ -3474,9 +3125,7 @@ export default function SubOrderFullDetails() {
       setMaterialSearch("");
     }
   };
-  // Improved filtered materials function
-  // Improved filtered materials function
-  // Improved filtered materials function - only show material codes
+
   const getFilteredMaterials = (search: string) => {
     if (!search.trim()) return prices.slice(0, 10);
 
@@ -3489,31 +3138,7 @@ export default function SubOrderFullDetails() {
     console.log('🔍 Filtered materials for search:', search, filtered.map(m => m.material));
     return filtered;
   };
-  // Add this useEffect to handle closing dropdowns when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (materialDropdownOpen !== null) {
-        const dropdowns = document.querySelectorAll('.material-dropdown-container');
-        let clickedInside = false;
 
-        dropdowns.forEach(dropdown => {
-          if (dropdown.contains(event.target as Node)) {
-            clickedInside = true;
-          }
-        });
-
-        if (!clickedInside) {
-          setMaterialDropdownOpen(null);
-          setMaterialSearch("");
-        }
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [materialDropdownOpen]);
 
   const handleExceptionApporval = async () => {
     if (hasAnyPendingApprovals()) {
@@ -3678,51 +3303,6 @@ export default function SubOrderFullDetails() {
     return filteredProducts;
   };
 
-  // ALTERNATIVE: More sophisticated filtering based on your specific business rules
-  const filterLatestSalesOrderItemsAdvanced = (products: any[]) => {
-    // Group by salesOrderItem and materialCode combination
-    const productMap = new Map();
-
-    products.forEach(product => {
-      const key = `${product.salesOrderItem}-${product.materialCode}`;
-      const existingProduct = productMap.get(key);
-
-      if (!existingProduct) {
-        // First time seeing this combination
-        productMap.set(key, product);
-      } else {
-        // Decide which one to keep based on your business rules
-        // Priority rules:
-        // 1. Products with edits
-        // 2. Products from main section
-        // 3. Products with latest approval
-        // 4. Higher quantity (or other criteria)
-
-        const currentHasEdits = product.hasEdits;
-        const existingHasEdits = existingProduct.hasEdits;
-
-        if (currentHasEdits && !existingHasEdits) {
-          productMap.set(key, product);
-        } else if (!currentHasEdits && existingHasEdits) {
-          // Keep existing one with edits
-        } else if (product.source === 'main_section' && existingProduct.source === 'approval_section') {
-          productMap.set(key, product);
-        } else if (product.approvalInfo && existingProduct.approvalInfo) {
-          // Both have approval info, take the latest
-          const currentDate = new Date(product.approvalInfo.approvalDate);
-          const existingDate = new Date(existingProduct.approvalInfo.approvalDate);
-          if (currentDate > existingDate) {
-            productMap.set(key, product);
-          }
-        } else if (product.approvalInfo && !existingProduct.approvalInfo) {
-          productMap.set(key, product);
-        }
-        // Add more business rules as needed
-      }
-    });
-
-    return Array.from(productMap.values());
-  };
   const handleEditPriceAll = () => {
     setIsPriceEditingMode(true);
     setIsPriceEditMode(true);
@@ -3797,7 +3377,6 @@ export default function SubOrderFullDetails() {
   const isNonEmptyObject = (obj: any) =>
     obj && typeof obj === "object" && Object.values(obj).some(v => v !== "" && v !== null && v !== undefined);
 
-
   const handleCancelAllPrices = () => {
     setIsPriceEditingMode(false);
     setPricePerWp(false);
@@ -3849,10 +3428,6 @@ export default function SubOrderFullDetails() {
 
     return true;
   };
-
-  useEffect(() => {
-    setLocalApprovals(approvals);
-  }, [approvals]);
 
   const groupedApprovals = approvals
     .filter((a) => (a.requestType === "LINE ITEM" || a.requestType === "PRICE CHANGE" || a.requestType === "LINE ITEM UPDATE") && a.orderSplitId === splitId)
@@ -3962,73 +3537,6 @@ export default function SubOrderFullDetails() {
     });
   };
 
-  // Update your useEffect that sets subOrderData
-  useEffect(() => {
-    if (selectedOrder && splitId) {
-      const currentSubOrder = selectedOrder.splitOrders.find((v: any) => v.id === splitId);
-      console.log('selectedOrder', selectedOrder);
-      console.log('currentSubOrder', currentSubOrder);
-
-      // Store currentSubOrder in state
-      setCurrentSubOrder(currentSubOrder);
-
-      if (currentSubOrder) {
-        const output = transformOrder(selectedOrder, currentSubOrder, prices);
-        setSubOrderData(output);
-        setEditData(output);
-        const totalQty = output.subOrder.products.reduce((sum, product) => sum + product.quantity, 0);
-        setOriginalTotalQuantity(totalQty);
-      }
-    }
-  }, [selectedOrder, splitId]);
-
-  const handleApprovalPriceChange = (
-    groupIndex: number,
-    productIndex: number,
-    newPrice: number,
-    relatedProductIndex?: number
-  ) => {
-    const approval = approvals.find((a, idx) => idx === groupIndex);
-    const product = approval?.details?.changedProducts?.[productIndex];
-
-    if (product && hasPendingLineItemApprovals() &&
-      !hasApprovedLineItemForProduct(product.materialCode, product.salesOrderItem)) {
-      toast.error("Price editing disabled - pending line item approval");
-      return;
-    }
-
-    const key = relatedProductIndex !== undefined
-      ? `${groupIndex}-${productIndex}-${relatedProductIndex}`
-      : `${groupIndex}-${productIndex}`;
-
-    setPriceValidationErrors(prev => {
-      const newErrors = { ...prev };
-      delete newErrors[`approval-${key}`];
-      delete newErrors[`approval-price-${key}`];
-      return newErrors;
-    });
-
-    setEditedApprovalPrices(prev => ({
-      ...prev,
-      [key]: newPrice
-    }));
-
-    const currentReason = approvalReasons[key];
-
-    const originalPrice = approvals
-      .filter(a => (a.requestType === "PRICE CHANGE" || a.requestType === "LINE ITEM") && a.orderSplitId === splitId)
-      .find((_, idx) => idx === groupIndex)
-      ?.details?.changedProducts?.[productIndex]?.pricePerWp;
-
-    if (newPrice !== originalPrice && !currentReason?.trim()) {
-      setPriceValidationErrors(prev => ({
-        ...prev,
-        [`approval-price-${key}`]: "Reason is required for price change"
-      }));
-    }
-
-    console.log("✅ Approval price change recorded without modifying main product list");
-  };
   const handleApprovalReasonChange = (
     groupIndex: number,
     productIndex: number,
@@ -4078,8 +3586,7 @@ export default function SubOrderFullDetails() {
     ) || false;
   };
 
-  // NEW: Function to get display values for product (latest approved or current)
-  // UPDATED: Function to get display values for product (latest approved or current)
+
   const getProductDisplayValues = (product: Product) => {
     const salesOrderItem = product.salesOrderItem || "000010";
     const key = `${product.code}-${salesOrderItem}`;
@@ -4148,7 +3655,6 @@ export default function SubOrderFullDetails() {
         />
       </div>
 
-      {/* Sub Order Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium text-[#0080F7]">Sub order detail</h3>
@@ -4164,11 +3670,9 @@ export default function SubOrderFullDetails() {
 
                 <button
                   onClick={() => {
-                    // If there are existing invoices, directly generate without showing popup
                     if (hasExistingProformaInvoice) {
                       handleGenerateProformaInvoice();
                     } else {
-                      // If no invoices exist, show the popup to collect PO details
                       setShowProformaPopup(true);
                     }
                   }}
@@ -4186,7 +3690,6 @@ export default function SubOrderFullDetails() {
           </div>
         </div>
 
-        {/* Sub Order Details with solid vertical separators */}
         <div className="grid grid-cols-2 md:grid-cols-6 text-sm divide-x divide-gray-300">
           <div className="px-4 py-2">
             <div className="text-[#3D404A] font-normal">So Number</div>
@@ -4226,7 +3729,6 @@ export default function SubOrderFullDetails() {
           </div>
         </div>
 
-        {/* Horizontal dotted line separator between entities */}
         <hr
           className="my-5 border-0"
           style={{
@@ -4240,7 +3742,6 @@ export default function SubOrderFullDetails() {
           Master Order Detail
         </h3>
 
-        {/* Master Order Details with solid vertical separators */}
         <div className="grid grid-cols-2 md:grid-cols-6 text-sm divide-x divide-gray-300">
           <div className="px-4 py-2">
             <div className="text-[#3D404A] font-normal">Opportunity ID</div>
@@ -5506,98 +5007,83 @@ export default function SubOrderFullDetails() {
       </div>
 
       {/* Dispatch Orders Section */}
-      <div className="bg-white p-4 rounded-md shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="font-medium text-[#0080F7]">Dispatch Orders</h3>
-          <button
-            onClick={refreshDispatchOrders}
-            className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
-            disabled={loadingDispatchOrders}
-          >
-            {loadingDispatchOrders ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
+    {/* Dispatch Orders Section */}
+<div className="bg-white p-4 rounded-md shadow-sm">
+  <div className="flex justify-between items-center mb-4">
+    <h3 className="font-medium text-[#0080F7]">Dispatch Orders</h3>
+  </div>
 
-        {loadingDispatchOrders ? (
-          <div className="text-center py-4">
-            <svg className="animate-spin h-6 w-6 text-blue-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-            </svg>
-            <p className="text-sm text-gray-500 mt-2">Loading dispatch orders...</p>
-          </div>
-        ) : dispatchOrders?.length === 0 ? (
-          <div className="text-center py-6 text-gray-500">
-            No dispatch orders created yet
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {dispatchOrders?.map((order) => (
-              <div key={order.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-                  <div>
-                    <div className="text-[#3D404A] font-normal">Dispatch Order No</div>
-                    <div className="text-[#3D404A] font-medium">{order.dispatchOrderNo}</div>
-                  </div>
-
-                  <div>
-                    <div className="text-[#3D404A] font-normal">Quantity</div>
-                    <div className="text-[#3D404A] font-medium">{order.quantity}</div>
-                  </div>
-
-                  <div>
-                    <div className="text-[#3D404A] font-normal">Created Date</div>
-                    <div className="text-[#3D404A] font-medium">
-                      {new Date(order.createdAt).toLocaleDateString('en-GB')}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[#3D404A] font-normal">Status</div>
-                    <div className="text-[#3D404A] font-medium text-green-600">Created</div>
-                  </div>
-                </div>
-
-                {/* Display dispatch details if available */}
-                {order.details && order.details.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-gray-200">
-                    <div className="text-[#3D404A] font-normal mb-2">Dispatch Details:</div>
-                    {order.details.map((detail, index) => (
-                      <div key={index} className="text-xs text-gray-600 bg-gray-50 p-2 rounded mb-1">
-                        {detail.type === 'MULTIPLE_ITEMS' ? (
-                          <div>
-                            <strong>Multiple Items Dispatch</strong>
-                            <div>Total Quantity: {detail.totalQuantity}</div>
-                            <div>Shipment Route: {detail.shipmentRoute}</div>
-                            {detail.lineItems && (
-                              <div className="mt-1">
-                                Line Items:
-                                <ul className="list-disc list-inside ml-2">
-                                  {detail.lineItems.map((item, itemIndex) => (
-                                    <li key={itemIndex}>
-                                      {item.materialCode} - {item.quantity} units
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div>
-                            <strong>Full Order Dispatch</strong>
-                            <div>Total Quantity: {detail.totalQuantity}</div>
-                            <div>Shipment Route: {detail.shipmentRoute}</div>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+  {loadingDispatchOrders ? (
+    <div className="text-center py-4">
+      <svg className="animate-spin h-6 w-6 text-blue-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <p className="text-sm text-gray-500 mt-2">Loading dispatch orders...</p>
+    </div>
+  ) : dispatchOrders?.length === 0 ? (
+    <div className="text-center py-6 text-gray-500">
+      No dispatch orders created yet
+    </div>
+  ) : (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse border border-gray-300 min-w-[600px]">
+        <thead>
+          <tr className="bg-gray-50">
+            <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+              Dispatch Order No.
+            </th>
+            <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+              Material Code
+            </th>
+            <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+              Quantity
+            </th>
+            <th className="border border-gray-300 px-4 py-2 text-left text-sm font-medium text-gray-700">
+              Created Date
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {dispatchOrders?.flatMap((order) => 
+            // Flatten all line items from all details into a single array
+            order.details?.flatMap((detail, detailIndex) => 
+              detail.lineItems?.map((lineItem, lineItemIndex) => ({
+                dispatchOrderNo: order.dispatchOrderNo,
+                materialCode: lineItem.materialCode,
+                quantity: lineItem.quantity,
+                createdAt: order.createdAt,
+                detailIndex,
+                lineItemIndex,
+                shipmentRoute: detail.shipmentRoute
+              })) || []
+            ) || []
+          ).map((item, index) => (
+            <tr key={`${item.dispatchOrderNo}-${item.detailIndex}-${item.lineItemIndex}`} 
+                className="hover:bg-gray-50 even:bg-gray-50">
+              <td className="border border-gray-300 px-4 py-2 text-sm">
+                {item.dispatchOrderNo}
+              </td>
+              <td className="border border-gray-300 px-4 py-2 text-sm">
+                {item.materialCode}
+              </td>
+              <td className="border border-gray-300 px-4 py-2 text-sm">
+                {item.quantity}
+              </td>
+              <td className="border border-gray-300 px-4 py-2 text-sm">
+                {new Date(item.createdAt).toLocaleDateString('en-GB', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric'
+                })}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+</div>
 
       {/* Payment Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
