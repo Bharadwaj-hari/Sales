@@ -1,5 +1,5 @@
 import { api } from './api.service';
-import { MDCC_API_ENDPOINTS } from '../config/api.config'; // Import the endpoints
+import { MDCC_API_ENDPOINTS } from '../config/api.config';
 
 export interface MDCCRequest {
   id: string;
@@ -24,91 +24,15 @@ export interface MDCCDocument {
   createdAt: string;
 }
 
+// ✅ ADD THIS INTERFACE
+export interface MDCCResponse<T = any> {
+  success: boolean;
+  message?: string;
+  data?: T;
+  error?: any;
+}
+
 export const mdccService = {
-  // Create new MDCC request
-  async createRequest(userId: string, splitOrderId: string): Promise<MDCCRequest> {
-    try {
-      console.log('🔄 Creating MDCC request:', { userId, splitOrderId });
-      
-      // FIX: Use the endpoint and proper payload
-      const response = await api.post(MDCC_API_ENDPOINTS.CREATE_REQUEST, {
-        userId,
-        splitOrderId,
-      });
-      
-      console.log('✅ MDCC request created:', response);
-      return response; // Since your interceptor returns response.data directly
-    } catch (error) {
-      console.error('❌ Error creating MDCC request:', error);
-      
-      // Mock fallback for development
-      return {
-        id: `mock-mdcc-${Date.now()}`,
-        userId,
-        splitOrderId,
-        customerEmail: 'customer@example.com',
-        status: 'pending',
-        oneDriveFolderId: 'mock-folder-123',
-        shareLink: '',
-        createdAt: new Date().toISOString(),
-        documents: []
-      };
-    }
-  },
-
-  // Check if MDCC request already exists for this split order
-  async getExistingRequest(splitOrderId: string, userId: string): Promise<{ exists: boolean; request?: MDCCRequest }> {
-    try {
-      // FIX: GET requests shouldn't have body data, use query params instead
-      const response = await api.get(MDCC_API_ENDPOINTS.GET_REQUEST_BY_SPLIT_ORDER(splitOrderId), {
-        params: { userId }, // Use params instead of data for GET requests
-      });
-      return response;
-    } catch (error) {
-      console.warn('❌ Error checking existing request:', error);
-      return { exists: false };
-    }
-  },
-
-  // Upload document to specific folder
-  async uploadDocument(
-    requestId: string,
-    folderType: string,
-    file: File,
-    userId: string,
-  ): Promise<MDCCDocument> {
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('userId', userId);
-
-      const response = await api.post(
-        MDCC_API_ENDPOINTS.UPLOAD_DOCUMENT(requestId, folderType),
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        }
-      );
-      return response;
-    } catch (error) {
-      console.warn('❌ Upload API failed, using mock data:', error);
-      
-      // Return mock document
-      return {
-        id: `mock-doc-${Date.now()}`,
-        fileName: file.name,
-        fileType: file.type,
-        fileSize: file.size,
-        folderType: folderType,
-        shareLink: 'https://example.com/mock-file',
-        uploadedBy: userId,
-        createdAt: new Date().toISOString()
-      };
-    }
-  },
-
   // Send documents to customer
   async sendToCustomer(requestId: string, userId: string): Promise<{ shareLink: string }> {
     try {
@@ -125,40 +49,185 @@ export const mdccService = {
     }
   },
 
-  // Get documents for a request
-  async getDocuments(requestId: string, userId: string): Promise<MDCCDocument[]> {
+  async sendOneDriveLinkToCustomer(
+    userId: string,
+    splitOrderId: string,
+    oneDriveLink: string
+  ): Promise<{ success: boolean; message: string }> {
     try {
-      // FIX: Use params for GET request
-      const response = await api.get(MDCC_API_ENDPOINTS.GET_DOCUMENTS(requestId), {
-        params: { userId },
+      const response = await api.post(MDCC_API_ENDPOINTS.SEND_ONE_DRIVE_LINK, {
+        userId,
+        splitOrderId,
+        oneDriveLink,
       });
+
+      console.log('response', response);
       return response;
     } catch (error) {
-      console.warn('❌ Get documents API failed, returning empty array:', error);
-      return [];
+      console.warn('❌ Send OneDrive link API failed:', error);
+      
+      // Mock response for development
+      return {
+        success: true,
+        message: 'OneDrive link sent to customer successfully'
+      };
     }
   },
 
-  // Delete document
-  async deleteDocument(documentId: string, userId: string): Promise<void> {
+  // Validate OneDrive link format
+  validateOneDriveLink(link: string): boolean {
+    if (!link) return false;
+    
+    // Basic OneDrive link validation
+    const oneDrivePatterns = [
+      /https:\/\/(.*\.)?sharepoint\.com/,
+      /https:\/\/(.*\.)?live\.com/,
+      /https:\/\/onedrive\.live\.com/,
+      /https:\/\/(.*\.)?sharepoint\.com.*personal/,
+    ];
+    
+    return oneDrivePatterns.some(pattern => pattern.test(link));
+  },
+
+ 
+  // Upload MDCC certificate
+async uploadCertificate(splitOrderId: string, formData: FormData): Promise<MDCCResponse> {
+  try {
+    console.log('🔄 Uploading MDCC certificate for splitOrder:', splitOrderId);
+    
+    // Log FormData contents for debugging
+    console.log('📦 FormData contents:');
+    for (const [key, value] of formData.entries()) {
+      if (key === 'file' && value instanceof File) {
+        console.log(`  ${key}:`, value.name, value.size, value.type);
+      } else {
+        console.log(`  ${key}:`, value);
+      }
+    }
+
+    console.log('🌐 Making API call to:', MDCC_API_ENDPOINTS.UPLOAD_CERTIFICATE(splitOrderId));
+    
+    const response = await api.post(
+      MDCC_API_ENDPOINTS.UPLOAD_CERTIFICATE(splitOrderId),
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        timeout: 30000, // Add timeout to prevent hanging
+      }
+    );
+
+    console.log('✅ Upload response received:', response);
+    
+    return {
+      success: true,
+      message: 'Certificate uploaded successfully',
+      data: response
+    };
+  } catch (error: any) {
+    console.error('❌ Upload certificate error:', error);
+    console.error('❌ Error details:', {
+      message: error.message,
+      response: error.response?.data,
+      status: error.response?.status,
+      statusText: error.response?.statusText,
+    });
+    
+    return {
+      success: false,
+      message: error.response?.data?.message || error.message || 'Upload failed',
+      error: error.response?.data
+    };
+  }
+},
+
+  // Get MDCC certificates
+  async getCertificates(splitOrderId: string): Promise<MDCCResponse<MDCCDocument[]>> {
     try {
-      // FIX: Use params for DELETE request
-      await api.delete(MDCC_API_ENDPOINTS.DELETE_DOCUMENT(documentId), {
-        params: { userId },
-      });
-    } catch (error) {
-      console.warn('❌ Delete API failed, but continuing:', error);
+      console.log('🔄 Fetching MDCC certificates for:', splitOrderId);
+      
+      const response = await api.get(MDCC_API_ENDPOINTS.GET_CERTIFICATES(splitOrderId));
+      
+      console.log('✅ Certificates fetched:', response);
+      
+      return {
+        success: true,
+        data: response || []
+      };
+    } catch (error: any) {
+      console.error('❌ Error fetching certificates:', error);
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Failed to fetch certificates',
+        data: [],
+        error: error.response?.data
+      };
+    }
+  },
+
+  // Delete MDCC certificate
+  async deleteCertificate(documentId: string): Promise<MDCCResponse> {
+    try {
+      console.log('🔄 Deleting MDCC certificate:', documentId);
+      
+      const response = await api.delete(MDCC_API_ENDPOINTS.DELETE_CERTIFICATE(documentId));
+      
+      console.log('✅ Certificate deleted:', response);
+      
+      return {
+        success: true,
+        message: 'Certificate deleted successfully',
+        data: response
+      };
+    } catch (error: any) {
+      console.error('❌ Error deleting certificate:', error);
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Failed to delete certificate',
+        error: error.response?.data
+      };
+    }
+  },
+
+  // Get MDCC status
+  async getMDCCStatus(splitOrderId: string): Promise<MDCCResponse> {
+    try {
+      console.log('🔄 Fetching MDCC status for:', splitOrderId);
+      
+      const response = await api.get(MDCC_API_ENDPOINTS.GET_STATUS(splitOrderId));
+      
+      console.log('✅ MDCC status:', response);
+      
+      return {
+        success: true,
+        data: response
+      };
+    } catch (error: any) {
+      console.error('❌ Error fetching MDCC status:', error);
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Failed to fetch MDCC status',
+        error: error.response?.data
+      };
     }
   },
 
   // Test backend connection
-  async testConnection(): Promise<any> {
+  async testConnection(): Promise<MDCCResponse> {
     try {
       const response = await api.get(MDCC_API_ENDPOINTS.TEST);
-      return response;
-    } catch (error) {
+      return {
+        success: true,
+        data: response
+      };
+    } catch (error: any) {
       console.error('❌ MDCC backend test failed:', error);
-      throw error;
+      return {
+        success: false,
+        message: error.message,
+        error: error.response?.data
+      };
     }
-  },
+  }
 };

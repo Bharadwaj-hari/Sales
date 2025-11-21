@@ -25,6 +25,12 @@ import { ACTIONS } from '../../../config/actions.config';
 import { Template } from 'src/config/enum/template.enum';
 import { ActionsService } from '../services/actions.service';
 import { CreateProformaInvoiceDto } from '../dto/create-performa-invoice.dto';
+import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
+import { editShipToParty, IncotermsClassification } from 'src/util/extended/SalesOrder/api.editHedder';
+import { CreateUserDto } from 'src/util/extended/Customer_creation/createUser';
+import { CustomersService } from 'src/modules/customer/customers.service';
+import { ProformaInvoiceService } from '../services/performa-invoice.service';
+
 
 
 
@@ -47,11 +53,6 @@ export interface PriceResponse {
   validFrom: string;
   validTo: string;
 }
-import { updateSoDetailsR2R3 } from 'src/util/extended/SalesOrder/api.updateSO';
-import { editShipToParty, IncotermsClassification } from 'src/util/extended/SalesOrder/api.editHedder';
-import { CreateUserDto } from 'src/util/extended/Customer_creation/createUser';
-import { CustomersService } from 'src/modules/customer/customers.service';
-import { ProformaInvoiceService } from '../services/performa-invoice.service';
 
 
 
@@ -144,7 +145,7 @@ export class ApprovalService {
     const approval = this.approvalRepo.create({
       ...dto,
       requestedBy: dto.requestedBy
-        ? ({ id: dto.requestedBy } as any) // 👈 convert string userId into UserEntity reference
+        ? ({ id: dto.requestedBy } as any)
         : undefined,
       requestedDate: new Date(),
     });
@@ -277,407 +278,259 @@ export class ApprovalService {
       return String(next).padStart(6, "0");
     });
   }
-  async updateStatus(
-    requestId: number,
-    status: 'APPROVED' | 'REJECTED' | "PARTIAL_APPROVED",
-    payloadFromClient?: any,
-    orderId?: string
-  ) {
-    //  console.log('Service updateStatus called with:', { requestId, status, payloadFromClient, orderId });
 
-    // 1️⃣ Update status in DB
+async updateStatus(
+  requestId: number,
+  status: 'APPROVED' | 'REJECTED' | 'PARTIAL_APPROVED',
+  payloadFromClient?: any,
+  orderId?: string
+) {
+  const approval = await this.approvalRepo.findOne({ where: { requestId } });
+  if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
 
-    const approval = await this.approvalRepo.findOne({ where: { requestId } });
+  // -------------------------------------------------------------
+  // 1️⃣ STATUS NORMALIZATION (Partial vs Full Approvals)
+  // -------------------------------------------------------------
+  if (status === 'APPROVED') {
+    const normalizedType = approval.requestType.replace(/\s+/g, '_').toUpperCase();
 
-    if (!approval) throw new NotFoundException(`Approval with requestId ${requestId} not found`);
+    if (['PAYMENT', 'EXCEPTION'].includes(normalizedType)) {
+      // First approval = Partial
+      if (approval.status === 'Pending') status = 'PARTIAL_APPROVED';
+      // Second approval = Full
+      else if (approval.status === 'PARTIAL_APPROVED') status = 'APPROVED';
+    } else {
+      status = 'APPROVED';
+    }
+  }
 
-    // 1️⃣ If this is the first approval triggered to R1 → mark as Partial Approved
-    if (status === 'APPROVED') {
-      const normalizedType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
+  // Save status
+  approval.status = status;
+  await this.approvalRepo.save(approval);
 
-      // ✅ Apply Partial Approved only for PAYMENT and EXCEPTION approvals
-      if (['PAYMENT', 'EXCEPTION'].includes(normalizedType)) {
-        if (approval.status === 'Pending') {
-          // First approval → Partial Approved (R1)
-          status = 'PARTIAL_APPROVED';
-          console.log(`[R1 TRIGGER] First approval for ${normalizedType} requestId=${requestId}`);
-        } else if (approval.status === 'PARTIAL_APPROVED') {
-          // Second approval → Fully Approved (R2)
-          status = 'APPROVED';
-          console.log(`[R2 TRIGGER] Second approval for ${normalizedType} requestId=${requestId}`);
+  // Sync status back to Quote
+  await this.salesService.syncApprovalStatusToQuote(requestId);
+
+  // Normalize requestType
+  const requestType = approval.requestType.replace(/\s+/g, '_').toUpperCase();
+
+  // Trigger PI update for LINE_ITEM & PRICE_CHANGE (only on full approval)
+  if (status === 'APPROVED' && ['LINE_ITEM', 'PRICE_CHANGE'].includes(requestType)) {
+    await this.triggerProformaInvoiceUpdate(approval, requestType);
+  }
+
+  // Handle customer create rejection – update metadata
+  if (requestType === 'CUSTOMER_CREATE') {
+    const customer = await this.customerService.findOne(approval.details.id);
+
+    if (payloadFromClient?.comments) {
+      await this.customerService.save({
+        ...customer,
+        metadata: { ...customer.metadata, comment: payloadFromClient.comments },
+        status: 'declined',
+      });
+    }
+  }
+
+  // -------------------------------------------------------------
+  // 2️⃣ REQUEST TYPE HANDLERS
+  // -------------------------------------------------------------
+  const handlers: Record<string, () => Promise<void>> = {
+    PAYMENT: async () => {
+      const extracted = approval.details?.extractedData || {};
+
+      const lcData: LCData = {
+        Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
+        Lc_Amount: payloadFromClient?.Lc_Amount || extracted.lcAmount?.toString() || '0',
+        Lc_currency: 'INR',
+        Lc_expiry: '20250930',
+      };
+
+      updateSoDetailsR2R3(orderId, status === 'PARTIAL_APPROVED' ? 'X' : ' ');
+
+      await updateSalesOrderLCStrictJSON(orderId, lcData);
+      await this.sendEmailForAction(approval);
+    },
+
+    LINE_ITEM: async () => {
+      const products = approval.details.changedProducts || [];
+
+      let pricingData: any[] = [];
+      try {
+        const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
+        const result = await apiRes.json();
+        pricingData = Array.isArray(result) ? result : result.data || [];
+      } catch {
+        pricingData = dummy.data;
+      }
+
+      // Add new line items
+      const newProducts = products.filter((p) => p.isNew);
+
+      for (const product of newProducts) {
+        await addLineItemsSoNumber({
+          soNumber: approval.orderId,
+          salesOrderItem: product.salesOrderItem,
+          material: product.materialCode,
+          requestedQuantity: product.newQuantity,
+          shipFrom: product.shipFrom || '1015',
+          pricingElements: [
+            { ConditionType: 'ZEWP', ConditionRateValue: String(product.originalWp), ConditionQuantity: '1', ConditionQuantityUnit: 'W' },
+            { ConditionType: 'ZMDR', ConditionRateValue: String(product.pricePerWp), ConditionQuantity: '1', ConditionQuantityUnit: 'W' },
+          ],
+          originalWp: product.originalWp,
+          pricePerWp: product.pricePerWp,
+        });
+
+        product.isNew = false;
+      }
+
+      // Persist changes
+      approval.details.changedProducts = products;
+      await this.approvalRepo.save(approval);
+
+      // Generate PI only after full approval
+      if (status === 'APPROVED') {
+        const approvalWithRelations = await this.approvalRepo.findOne({
+          where: { requestId },
+          relations: ['salesOrder'],
+        });
+
+        if (approvalWithRelations?.salesOrder) {
+          // await this.proformaInvoiceService.generateNewVersion(
+          //   approvalWithRelations.salesOrder.id.toString(),
+          //   'LINE_ITEM'
+          // );
         }
-      } else {
-        // For all other types (e.g., PRICE_CHANGE, LINE_ITEM, etc.)
-        status = 'APPROVED';
-        console.log(`[Direct APPROVAL] ${normalizedType} → directly marked as APPROVED`);
+      }
+    },
+
+    PRICE_CHANGE: async () => {
+      const products = approval.details.changedProducts || [];
+
+      for (const product of products) {
+        const elements = await fetchPricingElements({
+          soNumber: approval.orderId,
+          salesOrderItem: product.salesOrderItem,
+        });
+
+        const target = elements.find((e) => e.type === 'ZMDR');
+        if (!target) continue;
+
+        await updatePriceElement({
+          soNumber: approval.orderId,
+          salesOrderItem: product.salesOrderItem,
+          step: target.step!,
+          counter: target.counter!,
+          newRate: String(product.pricePerWp),
+          newQuantity: '1',
+        });
+      }
+
+      approval.details.changedProducts = products;
+      await this.approvalRepo.save(approval);
+
+      if (status === 'APPROVED') {
+        const approvalWithRelations = await this.approvalRepo.findOne({
+          where: { requestId },
+          relations: ['salesOrder'],
+        });
+
+        if (approvalWithRelations?.salesOrder) {
+          // await this.proformaInvoiceService.generateNewVersion(
+          //   approvalWithRelations.salesOrder.id.toString(),
+          //   'PRICE_CHANGE'
+          // );
+        }
+      }
+    },
+
+    EXCEPTION: async () => {
+      updateSoDetailsR2R3(orderId, status === 'PARTIAL_APPROVED' ? 'X' : ' ');
+
+      // Trigger EXCEPTION level-2 approval automatically
+      if (status === 'PARTIAL_APPROVED') {
+        const existingSecondApproval = await this.approvalRepo.findOne({
+          where: {
+            orderSplitId: approval.orderSplitId,
+            requestType: 'EXCEPTION',
+            status: 'PENDING',
+          },
+        });
+
+        if (!existingSecondApproval) {
+          const secondApproval = this.approvalRepo.create({
+            orderId: approval.orderId,
+            orderSplitId: approval.orderSplitId,
+            requestType: 'EXCEPTION',
+            status: 'PENDING',
+            requestedBy: approval.requestedBy,
+            requestedDate: new Date(),
+            details: approval.details,
+          });
+
+          await this.approvalRepo.save(secondApproval);
+          await this.sendEmailForAction(secondApproval);
+        }
+      }
+    },
+
+    DELIVERY_EDIT: async () => {
+      if (payloadFromClient?.incoterm) {
+        await IncotermsClassification({
+          IncotermsClassification: payloadFromClient.incoterm,
+          SalesOrder: approval.orderId,
+        });
+      }
+
+      if (payloadFromClient?.shipTo) {
+        await editShipToParty({
+          Customer: payloadFromClient.shipTo,
+          SalesOrder: approval.orderId,
+        });
+      }
+
+      await this.approvalRepo.update({ requestId }, { status: 'APPROVED' });
+    },
+
+    CUSTOMER_CREATE: async () => {
+      if (status === 'REJECTED') return;
+
+      const data = await CreateUserDto(approval.details);
+
+      await this.approvalRepo.save({
+        ...approval,
+        id: approval.requestId,
+        details: { ...approval.details, ...data },
+        status: 'APPROVED',
+      });
+
+      const customer = await this.customerService.findOne(approval.details.id);
+      await this.customerService.save({
+        ...customer,
+        metadata: { ...customer.metadata, ...data },
+        status: 'approved',
+      });
+    },
+  };
+
+  // -------------------------------------------------------------
+  // Execute handler
+  // -------------------------------------------------------------
+  try {
+    if (status === 'APPROVED' || ['EXCEPTION', 'CUSTOMER_CREATE'].includes(requestType)) {
+      if (handlers[requestType]) {
+        await handlers[requestType]();
       }
     }
-
-    approval.status = status;
-    const updatedApproval = await this.approvalRepo.save(approval);
-
-    console.log(`Status updated in DB: ${updatedApproval.status}`);
-
-    await this.approvalRepo.save({ ...updatedApproval, status });
-    console.log('Fetched approval from DB:', approval);
-
-    await this.salesService.syncApprovalStatusToQuote(requestId);
-
-    // 2️⃣ Normalize requestType
-    const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
-    console.log('Normalized requestType:', requestType);
-    if (status === 'APPROVED' && (requestType === 'LINE_ITEM' || requestType === 'PRICE_CHANGE')) {
-      await this.triggerProformaInvoiceUpdate(approval, requestType);
-    }
-
-    
-    if (requestType === "CUSTOMER_CREATE") {
-
-      let customer = await this.customerService.findOne(approval.details.id)
-      payloadFromClient?.comments && await this.customerService.save({ ...customer, metadata: { ...customer.metadata, comment: payloadFromClient.comments }, status: "declined" })
-    }
-
-    try {
-      if (status === 'APPROVED' || requestType === 'EXCEPTION' || requestType === "CUSTOMER_CREATE") {
-        // Map of handlers by requestType
-        const handlers: Record<string, () => Promise<void>> = {
-          PAYMENT: async () => {
-            const details = approval.details || {};
-            const extracted = details.extractedData || {};
-
-            const lcData: LCData = {
-              Lc_Number: payloadFromClient?.Lc_Number || extracted.lcNumber || '',
-              Lc_Amount: payloadFromClient?.Lc_Amount || (extracted.lcAmount?.toString() || '0'),
-              Lc_currency: 'INR',
-              Lc_expiry: "20250930",
-            };
-            if (status === "PARTIAL_APPROVED") {
-              updateSoDetailsR2R3(orderId, 'X');
-            } else {
-              updateSoDetailsR2R3(orderId, ' ');
-            }
-            console.log('Handling PAYMENT approval. Updating SAP SO:', orderId, 'with LC Data:', lcData);
-            const sapResponse = await updateSalesOrderLCStrictJSON(orderId, lcData);
-            console.log('SAP Update Response:', sapResponse);
-
-            await this.sendEmailForAction(approval);
-          },
-
-          LINE_ITEM: async () => {
-            const products = approval.details.changedProducts || [];
-            console.log('Handling LINE_ITEM approval. Products:', products);
-
-            // Fetch pricing info from API (optional, fallback to dummy if fails)
-            let pricingData: any[] = [];
-            try {
-              const apiRes = await fetch(API_ROUTES.GET_MATERIAL_PRICE_INFO.GET_PRICE);
-              const result = await apiRes.json();
-              pricingData = Array.isArray(result) ? result : result.data || [];
-            } catch (err) {
-              console.warn('Failed to fetch material prices, using dummy', err);
-              pricingData = dummy.data;
-            }
-            console.log('pricingData', pricingData);
-            for (const product of products) {
-              // Prepare pricing element
-              const matchedProduct = pricingData?.find((p: any) => p.Material === product.material);
-              const pricingElements = matchedProduct
-                ? [
-                  {
-                    ConditionType: matchedProduct.Condition_Type || "ZEWP",
-                    ConditionRateValue: product.originalWp?.toString() || "00",
-                    ConditionQuantity: "1",
-                    ConditionQuantityUnit: "W",
-                  },
-                  {
-                    ConditionType: "ZMDR",
-                    ConditionRateValue: product.pricePerWp?.toString() || "0",
-                    ConditionQuantity: "1",
-                    ConditionQuantityUnit: "W",
-                  },
-                ]
-                : [
-                  // Dummy fallback
-                  { ConditionType: "ZEWP", ConditionRateValue: product.originalWp?.toString() || "00", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-                  { ConditionType: "ZMDR", ConditionRateValue: product.pricePerWp?.toString() || "0", ConditionQuantity: "1", ConditionQuantityUnit: "W" },
-                ];
-
-              const newProducts = approval.details.changedProducts.filter(p => p.isNew);
-
-              for (const product of newProducts) {
-                const payload = {
-                  soNumber: approval.orderId,
-                  salesOrderItem: product.salesOrderItem,
-                  material: product.materialCode,
-                  requestedQuantity: product.newQuantity,
-                  shipFrom: product.shipFrom || "1015",
-                  pricingElements: [
-                    {
-                      ConditionType: "ZEWP",
-                      ConditionRateValue: product.originalWp?.toString(),
-                      ConditionQuantity: "1",
-                      ConditionQuantityUnit: "W",
-                    },
-                    {
-                      ConditionType: "ZMDR",
-                      ConditionRateValue: product.pricePerWp?.toString(),
-                      ConditionQuantity: "1",
-                      ConditionQuantityUnit: "W",
-                    },
-                  ],
-                  // 👇 Log these additional properties if available
-                  originalWp: product.originalWp,
-                  pricePerWp: product.pricePerWp,
-                };
-
-                // ✅ Add detailed debug log
-                console.log(
-                  `[LINE_ITEM] addLineItemsSoNumber payload for product ${product.materialCode}:`,
-                  JSON.stringify(payload, null, 2)
-                );
-
-                await addLineItemsSoNumber(payload);
-
-                // Mark it as no longer new
-                product.isNew = false;
-              }
-
-            }
-            approval.details = {
-              ...approval.details,
-              changedProducts: products,
-            };
-            approval.status = status; // <-- Important!
-            await this.approvalRepo.save(approval);
-
-            console.log(`LINE_ITEM approval ${approval.requestId} marked as ${approval.status}`);
-                              if (status === 'APPROVED') {
-  console.log(`[ApprovalService] 🧾 Triggering ProformaInvoice generation for LINE_ITEM`);
-
-  const approvalWithRelations = await this.approvalRepo.findOne({
-    where: { requestId },
-    relations: ['salesOrder'],  // <- important
-  });
-
-  if (!approvalWithRelations?.salesOrder) {
-    throw new InternalServerErrorException('Cannot generate ProformaInvoice: salesOrder is missing');
+  } catch (err) {
+    throw new InternalServerErrorException('Failed to update SAP');
   }
 
-  //await this.proformaInvoiceService.generateNewVersion(approvalWithRelations.salesOrder.id.toString(),'LINE_ITEM');
-  console.log(`[ApprovalService] ✅ ProformaInvoice generation triggered successfully`);
+  return approval;
 }
 
-          },
-
-
-          PRICE_CHANGE: async () => {
-            const products = approval.details.changedProducts || [];
-            console.log('Handling PRICE_CHANGE approval. Products:', products);
-
-            for (const product of products) {
-              try {
-                // 1️⃣ Get pricing elements for this SO + item
-                const elements = await fetchPricingElements({
-                  soNumber: approval.orderId,
-                  salesOrderItem: product.salesOrderItem,
-                });
-
-                // 2️⃣ Find the ZMDR (or whichever condition type you want to change)
-                const target = elements.find((e) => e.type === "ZMDR");
-                if (!target) {
-                  console.warn(`No ZMDR element found for item ${product.salesOrderItem}`);
-                  continue;
-                }
-
-                // 3️⃣ Build patch using your service
-                await updatePriceElement({
-                  soNumber: approval.orderId,
-                  salesOrderItem: product.salesOrderItem,
-                  step: target.step!,
-                  counter: target.counter!,
-                  newRate: String(product.pricePerWp),   // frontend passes this
-                  newQuantity: '1', // frontend passes this
-                });
-
-                console.log(
-                  `✅ Price updated for item ${product.salesOrderItem}, Rate: ${product.pricePerWp}, Qty: ${product.newQuantity}`
-                );
-              } catch (err) {
-                console.error(`❌ Failed updating price for item ${product.salesOrderItem}`, err);
-                throw new InternalServerErrorException('Failed to update SAP for price change');
-              }
-            }
-
-            // Save updated approval
-            approval.details.changedProducts = products;
-            approval.status = status;
-            await this.approvalRepo.save(approval);
-            console.log('Updated approval after PRICE_CHANGE:', approval);
-                        if (status === 'APPROVED') {
-  console.log(`[ApprovalService] 🧾 Triggering ProformaInvoice generation for PRICE_CHANGE`);
-
-  const approvalWithRelations = await this.approvalRepo.findOne({
-    where: { requestId },
-    relations: ['salesOrder'],  // <- important
-  });
-
-  if (!approvalWithRelations?.salesOrder) {
-    throw new InternalServerErrorException('Cannot generate ProformaInvoice: salesOrder is missing');
-  }
-
-//  await this.proformaInvoiceService.generateNewVersion(approvalWithRelations.salesOrder.id.toString(),'PRICE_CHANGE');
-  console.log(`[ApprovalService] ✅ ProformaInvoice generation triggered successfully`);
-}
-        
-          },
-
-          /* EXCEPTION: async () => {
- 
-             if (status === "PARTIAL_APPROVED") {
-               updateSoDetailsR2R3(orderId, 'X');
-             } else {
-               updateSoDetailsR2R3(orderId, ' ');
-             }
-           },*/
-          EXCEPTION: async () => {
-            // Update SAP R2/R3 flag
-            if (status === "PARTIAL_APPROVED") {
-              updateSoDetailsR2R3(orderId, 'X');
-
-              // ✅ Trigger Exceptional Approval 2
-              const existingSecondApproval = await this.approvalRepo.findOne({
-                where: {
-                  orderSplitId: approval.orderSplitId,
-                  requestType: 'EXCEPTION',
-                  status: 'PENDING',
-                },
-                order: { createdAt: 'DESC' },
-              });
-
-              if (!existingSecondApproval) {
-                const secondApproval = this.approvalRepo.create({
-                  orderId: approval.orderId,
-                  orderSplitId: approval.orderSplitId,
-                  requestType: 'EXCEPTION',
-                  status: 'PENDING',
-                  requestedBy: approval.requestedBy,
-                  requestedDate: new Date(),
-                  details: approval.details, // copy details
-                });
-
-                await this.approvalRepo.save(secondApproval);
-                this.logger.log(`Triggered Exceptional Approval 2 for orderSplitId=${approval.orderSplitId}`);
-                await this.sendEmailForAction(secondApproval); // notify responsible users
-              } else {
-                this.logger.log(`Exceptional Approval 2 already exists for orderSplitId=${approval.orderSplitId}`);
-              }
-            } else {
-              updateSoDetailsR2R3(orderId, ' ');
-            }
-          },
-
-          DELIVERY_EDIT: async () => {
-            console.log(requestId);
-            console.log(payloadFromClient)
-            if (payloadFromClient?.incoterm) {
-
-
-              console.log("icoterm", payloadFromClient.incoterm);
-              await IncotermsClassification({
-                IncotermsClassification: payloadFromClient.incoterm,
-                SalesOrder: approval.orderId
-              })
-            }
-
-            if (payloadFromClient?.shipTo) {
-              await editShipToParty({
-                Customer: payloadFromClient.shipTo,
-                SalesOrder: approval.orderId
-              })
-            }
-
-            await this.approvalRepo.update({ requestId }, { status: 'APPROVED' });
-          },
-          // In approval.service.ts - update the MAIN_ORDER handler
-          MAIN_ORDER: async () => {
-            const existingQuote = await this.salesService.getDataPerOrder(orderId);
-
-            // fallback to approval.details.quote_Id if getDataPerOrder returns null
-            const quoteIdToUse = existingQuote?.quote_Id || approval.details.quote_Id;
-
-            if (!quoteIdToUse) {
-              console.warn(`[MAIN_ORDER] No quote available for orderId ${orderId}`);
-              return;
-            }
-
-            // ✅ Set the quote status based on approval status
-            const quoteStatus = status === 'APPROVED' ? 'Approved' :
-              status === 'REJECTED' ? 'Rejected' :
-                existingQuote?.status || 'Pending';
-
-            // Build the update payload
-            const normalizedQuote: CreateQuoteDto = {
-              ...existingQuote,
-              quote_Id: quoteIdToUse,
-              status: quoteStatus, // ✅ This is the key fix
-              document_date: existingQuote?.document_date ? new Date(existingQuote.document_date).toISOString() : undefined,
-              production_start_date: existingQuote?.production_start_date ? new Date(existingQuote.production_start_date).toISOString() : undefined,
-              dispatch_date: existingQuote?.dispatch_date ? new Date(existingQuote.dispatch_date).toISOString() : undefined,
-              production_end_date: existingQuote?.production_end_date ? new Date(existingQuote.production_end_date).toISOString() : undefined,
-              requested_delivery_date: existingQuote?.requested_delivery_date ? new Date(existingQuote.requested_delivery_date).toISOString() : undefined,
-              valid_from: existingQuote?.valid_from ? new Date(existingQuote.valid_from).toISOString() : undefined,
-              valid_to: existingQuote?.valid_to ? new Date(existingQuote.valid_to).toISOString() : undefined,
-            };
-
-            const updateData: Partial<CreateSalesDataDto> = { quote: normalizedQuote };
-            const updateResponse = await this.salesService.updateSalesData(quoteIdToUse, updateData as CreateSalesDataDto);
-            console.log('[MAIN_ORDER] updateSalesData response:', updateResponse);
-          },
-
-          CUSTOMER_CREATE: async () => {
-            console.log("backend approving", approval.details)
-            if (status === "REJECTED" && requestType === "CUSTOMER_CREATE") {
-
-              let customer = await this.customerService.findOne(approval.details.id)
-              
-              //await this.customerService.save({ ...customer, metadata: { ...customer.metadata, comments: approval.details.comment }, status: "declined" })
-            } else {
-              let data = await CreateUserDto(approval.details)
-              await this.approvalRepo.save({
-                ...approval, id: approval.requestId,
-                details: { ...approval.details, ...data },
-                status: "APPROVED"
-              })
-              let customer = await this.customerService.findOne(approval.details.id)
-              await this.customerService.save({ ...customer, metadata: { ...customer.metadata, ...data }, status: "approved" })
-            }
-
-          }
-
-
-
-
-        };
-
-
-        // Execute the handler if it exists
-        if (handlers[requestType]) {
-          await handlers[requestType]();
-
-
-        } else {
-          console.log(`No handler defined for requestType: ${approval.requestType}`);
-        }
-      } else {
-        console.log(`Skipping SAP update since status is ${status}`);
-      }
-    } catch (err) {
-      console.error('Error sending update to SAP:', err);
-      throw new InternalServerErrorException('Failed to update SAP');
-    }
-
-    return approval;
-  }
+  
   async getAllApprovals({
     page = 1,
     limit = 10,
@@ -838,185 +691,10 @@ export class ApprovalService {
       paymentDate: extracted.paymentDate
         ? new Date(extracted.paymentDate).toLocaleDateString('en-GB')
         : '',
-      paymentDownloadUrl: paymentDoc?.fileUrl || '', // <-- corrected
-      /* details: {
-         ...approval.details,
-         changedProducts: approval.details?.changedProducts?.map((p: any) => ({
-           ...p,
-           salesOrderItem: p.salesOrderItem || null,
-         })) || [],
-       },*/
-
+      paymentDownloadUrl: paymentDoc?.fileUrl || '',
       salesPerson: order?.salesPerson || null,
     };
   }
-
-  // In approval.service.ts - add this method to the ApprovalService class
-
-  /*async updateLineItemQuantity(
-    soNumber: string,
-    salesOrderItem: string, // optional
-    newQuantity: number,
-    requestedBy: string,
-    orderSplitId: string
-  ): Promise<any> {
-    try {
-      // 1️⃣ Generate salesOrderItem if not provided
-      if (!salesOrderItem) {
-        salesOrderItem = await this.getNextSalesOrderItem(orderSplitId, soNumber);
-      }
-  
-      // 2️⃣ Check if a LINE_ITEM approval already exists for this salesOrderItem
-  const existingApproval = await this.approvalRepo.findOne({
-    where: {
-      orderSplitId,
-      requestType: 'LINE_ITEM',
-      
-    }
-  });
-  
-      if (existingApproval) {
-        this.logger.log(
-          `LINE_ITEM approval already exists for salesOrderItem=${salesOrderItem}, skipping DB creation`
-        );
-  
-        // ✅ Directly send to SAP since approval exists
-        const sapPayload = {
-          SalesOrder: soNumber,
-          SalesOrderItem: salesOrderItem,
-          RequestedQuantity: newQuantity
-        };
-        const sapResponse = await EditLineItems(sapPayload);
-        this.logger.log(`SAP update response: ${JSON.stringify(sapResponse)}`);
-  
-        return { existingApproval, sapResponse };
-      }
-  
-      // 3️⃣ Create LINE_ITEM approval in DB
-      const approval = this.approvalRepo.create({
-        orderId: soNumber,
-        orderSplitId,
-        requestType: "LINE_ITEM",
-        status: "Pending",
-        requestedBy: { id: requestedBy } as any,
-        requestedDate: new Date(),
-        details: {
-          changedProducts: [
-            {
-              salesOrderItem,
-              newQuantity,
-            },
-          ],
-        },
-      });
-  
-      await this.approvalRepo.save(approval);
-      this.logger.log(`New LINE_ITEM approval created with id=${approval.requestId}`);
-  
-      // 4️⃣ Send the update to SAP after DB creation
-      const sapPayload = {
-        SalesOrder: soNumber,
-        SalesOrderItem: salesOrderItem,
-        RequestedQuantity: newQuantity
-      };
-      const sapResponse = await EditLineItems(sapPayload);
-      this.logger.log(`SAP update response: ${JSON.stringify(sapResponse)}`);
-  
-      return { approval, sapResponse };
-    } catch (error) {
-      this.logger.error(`Failed to update line item quantity: ${error.message}`);
-      throw new InternalServerErrorException(
-        "Failed to create LINE_ITEM approval or update SAP"
-      );
-    }
-  }*/
-
-  /*async updateLineItemQuantity(
-    soNumber: string,
-    salesOrderItem: string,
-    payload: { newQuantity: string; orderSplitId: string; requestedBy?: string,approvalId?: number  }
-  ): Promise<any> {
-    const { newQuantity, orderSplitId, requestedBy } = payload;
-  
-    if (!/^\d+$/.test(newQuantity)) {
-      throw new Error('newQuantity must be a numeric string');
-    }
-  
-    try {
-      let existingApproval = null;
-  
-      // ✅ Proper DB check with query builder
-      try {
-        existingApproval = await this.approvalRepo
-          .createQueryBuilder('approval')
-          .where('approval.orderSplitId = :orderSplitId', { orderSplitId })
-          .andWhere('approval.requestType = :type', { type: 'LINE_ITEM' })
-          .andWhere(`approval.details->'changedProducts' @> :product`, {
-            product: JSON.stringify([{ salesOrderItem }]),
-          })
-          .getOne();
-          console.log('existingApproval',existingApproval);
-      } catch (err) {
-        this.logger.warn(
-          `Skipping DB check for LINE_ITEM ${salesOrderItem}: ${err.message}`
-        );
-      }
-  
-      // ✅ Skip SAP if already updated
-      if (existingApproval && existingApproval.status === 'SENT_TO_SAP') {
-        this.logger.log(
-          `SAP update already done for SalesOrderItem ${salesOrderItem}, skipping...`
-        );
-        return { existingApproval };
-      }
-  
-      // ✅ Build SAP payload
-      const sapPayload = {
-        SalesOrder: soNumber,
-        SalesOrderItem: salesOrderItem,
-        RequestedQuantity: newQuantity,
-      };
-  
-      this.logger.log('Payload for SAP quantity update:', sapPayload);
-  
-      // ✅ Call SAP
-      let sapResponse;
-      try {
-        sapResponse = await EditLineItems(sapPayload);
-  
-        if (!sapResponse || typeof sapResponse !== 'object') {
-          throw new Error(`SAP response is not JSON: ${sapResponse}`);
-        }
-      } catch (err) {
-        this.logger.error(
-          `Failed to update LINE_ITEM in SAP for ${soNumber}/${salesOrderItem}: ${err.message}`
-        );
-        throw new InternalServerErrorException(
-          `SAP update failed for SalesOrder ${soNumber}, item ${salesOrderItem}`
-        );
-      }
-  
-      // ✅ Update approval if exists
-      if (existingApproval) {
-        existingApproval.status = 'SENT_TO_SAP';
-        await this.approvalRepo.save(existingApproval);
-        return { existingApproval, sapResponse };
-      } else {
-        this.logger.log(
-          `LINE_ITEM approval does not exist for ${salesOrderItem}, sent payload directly to SAP`
-        );
-        return { sapResponse };
-      }
-    } catch (error) {
-      this.logger.error(
-        `Failed to update line item quantity: ${error.message}`
-      );
-      throw new InternalServerErrorException(
-        'Failed to create LINE_ITEM approval or update SAP'
-      );
-    }
-  }
-  */
 
   async updateLineItemQuantity(
     soNumber: string,
@@ -1080,48 +758,80 @@ export class ApprovalService {
     return { message: 'SAP updated, but no approval record found', sapResponse };
   }
 
-  private async getActionByRequestType(requestType: string) {
-    const normalized = requestType.replace(/\s+/g, '_').toUpperCase();
-    return await this.approvalRepo.manager
-      .getRepository('Action')
-      .createQueryBuilder('action')
-      .where('UPPER(action.action) = :normalized', { normalized })
-      .getOne();
+private async sendEmailForAction(approval: Approval) {
+  if (!approval.requestType) return;
+
+  const actions = await this.actionsSercice.getActions();
+  this.logger.log(`Available actions: ${JSON.stringify(actions, null, 2)}`);
+  this.logger.log(`Looking for action for requestType: ${approval.requestType}, status: ${approval.status}`);
+
+  let actionToUse: any;
+
+  // Normalize the requestType to match action IDs
+  const normalizedType = approval.requestType
+    .toLowerCase()
+    .replace(/\s+/g, ' ') // Keep spaces for matching
+    .trim();
+
+  this.logger.log(`Normalized type: "${normalizedType}"`);
+
+  // Find the action by ID (case-insensitive)
+  actionToUse = actions.find(a => 
+    a.id.toLowerCase() === normalizedType.toLowerCase()
+  );
+
+  if (!actionToUse) {
+    this.logger.warn(`No action found for requestType: ${approval.requestType}`);
+    return;
   }
 
+  this.logger.log(`Found action: ${actionToUse.name}, Levels: ${actionToUse.levels?.length}`);
 
-  private async sendEmailForAction(approval: Approval) {
-    if (!approval.requestType) return;
+  // Normalize status for comparison (case-insensitive)
+  const normalizedStatus = approval.status.toUpperCase();
+  this.logger.log(`Normalized status: ${normalizedStatus}`);
 
-    const actions = await this.actionsSercice.getActions();
-    this.logger.log(`Available actions: ${JSON.stringify(actions, null, 2)}`);
+  // Determine which level to use based on status
+  let targetLevel: any;
 
-    let actionToUse: any;
+  if (normalizedStatus === 'PENDING') {
+    // For initial pending status, use Level 1
+    targetLevel = actionToUse.levels?.find(level => 
+      level.name.toLowerCase().includes('level 1') || 
+      level.name.toLowerCase().includes('1')
+    );
+    this.logger.log(`Looking for Level 1 for PENDING status`);
+  } else if (normalizedStatus === 'PARTIAL_APPROVED') {
+    // For partial approval, use Level 2
+    targetLevel = actionToUse.levels?.find(level => 
+      level.name.toLowerCase().includes('level 2') || 
+      level.name.toLowerCase().includes('2')
+    );
+    this.logger.log(`Looking for Level 2 for PARTIAL_APPROVED status`);
+  }
 
-    const normalizedType = approval.requestType.toUpperCase().replace(/\s+/g, '_');
+  // If no level found by name pattern, fallback to first level for PENDING
+  if (!targetLevel && normalizedStatus === 'PENDING') {
+    targetLevel = actionToUse.levels?.[0];
+    this.logger.log(`Falling back to first level: ${targetLevel?.name}`);
+  }
 
-    // Map approval status to action stage index
-    const statusStageMap: Record<string, RegExp> = {
-      PENDING: new RegExp(`${normalizedType}.*1`, 'i'),
-      PARTIAL_APPROVED: new RegExp(`${normalizedType}.*1`, 'i'),
-      APPROVED: new RegExp(`${normalizedType}.*2`, 'i'),
-    };
+  if (!targetLevel) {
+    this.logger.warn(`No target level found for status: ${approval.status} (normalized: ${normalizedStatus})`);
+    this.logger.log(`Available levels: ${JSON.stringify(actionToUse.levels?.map(l => l.name))}`);
+    return;
+  }
 
-    const regex = statusStageMap[approval.status] || new RegExp(normalizedType, 'i');
+  this.logger.log(`Using level: ${targetLevel.name}, Users: ${targetLevel.users?.length || 0}`);
 
-    actionToUse = actions.find(a => regex.test(a.name));
+  if (!targetLevel.users?.length) {
+    this.logger.warn(`No users assigned to level: ${targetLevel.name}`);
+    return;
+  }
 
-    if (!actionToUse) {
-      this.logger.warn(`No action found for requestType: ${approval.requestType}, status: ${approval.status}`);
-      return;
-    }
-
-    const config = await this.emailConfigService.getConfig(actionToUse.action);
-    if (!(config as any)?.users?.length) return;
-
-    const emails = (config as any)?.users.map(u => u.email);
-    const subject = `Approval Notification: ${approval.requestType}`;
-    const body = `
+  const emails = targetLevel.users.map(u => u.email);
+  const subject = `Approval Notification: ${approval.requestType}`;
+  const body = `
 Hello,
 
 A new ${approval.requestType} approval has been created.
@@ -1132,19 +842,28 @@ Status: ${approval.status}
 You can view the details in the portal.
 `;
 
-    for (const email of emails) {
-      await this.mailService.sendMail({ to: email, subject, text: body });
+  this.logger.log(`Sending emails to: ${emails.join(', ')}`);
+
+  for (const email of emails) {
+    try {
+      await this.mailService.sendMail({ 
+        to: email, 
+        subject, 
+        text: body 
+      });
+      this.logger.log(`✅ Email sent successfully to: ${email}`);
+    } catch (error) {
+      this.logger.error(`❌ Failed to send email to ${email}:`, error);
     }
-
-    this.logger.log(`[Email] Sent for action ${actionToUse.action} to: ${emails.join(', ')}`);
   }
+}
 
 
 
-    private async triggerProformaInvoiceUpdate(approval: Approval, requestType: string): Promise<void> {
+  private async triggerProformaInvoiceUpdate(approval: Approval, requestType: string): Promise<void> {
     try {
       this.logger.log(`🔄 Starting proforma invoice update process for ${requestType} approval`);
-      
+
       if (!approval.orderSplitId) {
         this.logger.warn(`⏭️ Skipping proforma invoice update: No orderSplitId found`);
         return;
@@ -1152,7 +871,7 @@ You can view the details in the portal.
 
       // 1️⃣ Get the latest version data first
       const latestInvoiceData = await this.getLatestVersionData(approval);
-      
+
       if (!latestInvoiceData) {
         this.logger.warn(`⏭️ No existing proforma invoice found to update`);
         return;
@@ -1160,9 +879,9 @@ You can view the details in the portal.
 
       // 2️⃣ Create new version with updated data
       const newInvoice = await this.createNewVersionFromLatest(approval, latestInvoiceData, requestType);
-      
+
       this.logger.log(`✅ Successfully created new proforma invoice version ${newInvoice.version}`);
-      
+
       // 3️⃣ Log the complete process
       await this.logProformaInvoiceProcess(approval, latestInvoiceData, newInvoice, requestType);
 
@@ -1178,17 +897,17 @@ You can view the details in the portal.
   private async getLatestVersionData(approval: Approval): Promise<any> {
     try {
       this.logger.log(`📋 Getting latest proforma invoice data for orderSplitId: ${approval.orderSplitId}`);
-      
+
       // Get the latest proforma invoice
       const latestInvoice = await this.proformaInvoiceService.getLatestBySplitOrder(approval.orderSplitId);
-      
+
       if (!latestInvoice) {
         this.logger.warn(`📋 No existing proforma invoice found for orderSplitId: ${approval.orderSplitId}`);
         return null;
       }
 
       this.logger.log(`📋 Found latest proforma invoice version ${latestInvoice.version}`);
-      
+
       // Extract and prepare the data for new version
       const latestData = {
         invoiceData: latestInvoice.invoiceData,
@@ -1200,7 +919,7 @@ You can view the details in the portal.
 
       // ✅ Apply approval-specific updates to the data
       const updatedData = await this.applyApprovalUpdatesToInvoiceData(latestData, approval);
-      
+
       return updatedData;
 
     } catch (error) {
@@ -1233,10 +952,10 @@ You can view the details in the portal.
     return `Rupees ${num.toFixed(2)} Only`;
   }
 
- 
+
   private async createNewVersionFromLatest(
-    approval: Approval, 
-    latestData: any, 
+    approval: Approval,
+    latestData: any,
     requestType: string
   ): Promise<any> {
     try {
@@ -1267,9 +986,9 @@ You can view the details in the portal.
 
 
   private async logProformaInvoiceProcess(
-    approval: Approval, 
-    latestData: any, 
-    newInvoice: any, 
+    approval: Approval,
+    latestData: any,
+    newInvoice: any,
     requestType: string
   ): Promise<void> {
     const processLog = {
@@ -1302,227 +1021,247 @@ You can view the details in the portal.
 
 
   private async updateProductDetailsForLineItems(
-  existingProducts: any[], 
-  changedProducts: any[]
-): Promise<any[]> {
-  this.logger.log(`🔄 Updating product details for ${changedProducts.length} changed products`);
-  
-  // Create a copy of existing products to avoid mutation
-  const updatedProducts = [...existingProducts];
-  
-  changedProducts.forEach(changedProduct => {
-    this.logger.log(`📦 Processing changed product: ${changedProduct.materialCode}`);
-    
-    // Try to find existing product by material code
-    const existingIndex = updatedProducts.findIndex(
-      p => p.materialCode === changedProduct.materialCode || 
-           p.material === changedProduct.materialCode
-    );
-    
-    if (existingIndex !== -1) {
-      // ✅ Update existing product with ALL relevant fields
-      const existingProduct = updatedProducts[existingIndex];
-      updatedProducts[existingIndex] = {
-        ...existingProduct,
-        quantity: changedProduct.newQuantity || changedProduct.quantity || existingProduct.quantity,
-        newQuantity: changedProduct.newQuantity,
-        pricePerUnit: changedProduct.pricePerWp || changedProduct.pricePerUnit || existingProduct.pricePerUnit,
-        pricePerWp: changedProduct.pricePerWp,
-        totalAmount: this.calculateProductTotal(
-          changedProduct.newQuantity || changedProduct.quantity || existingProduct.quantity,
-          changedProduct.pricePerWp || changedProduct.pricePerUnit || existingProduct.pricePerUnit
-        ),
-        // Preserve other important fields
-        materialDescription: changedProduct.description || existingProduct.materialDescription,
-        material: changedProduct.materialCode || existingProduct.material,
-        hsnCode: existingProduct.hsnCode || '85414300',
-        unit: existingProduct.unit || 'Nos'
-      };
-      
-      this.logger.log(`✅ Updated existing product: ${changedProduct.materialCode}`);
-    } else if (changedProduct.isNew) {
-      // ✅ Add new product with complete structure
-      const newProduct = {
-        materialCode: changedProduct.materialCode,
-        material: changedProduct.materialCode,
-        materialDescription: changedProduct.description || `Product ${changedProduct.materialCode}`,
-        hsnCode: '85414300',
-        pricePerModule: changedProduct.pricePerWp || 0,
-        pricePerUnit: changedProduct.pricePerWp || 0,
-        pricePerWp: changedProduct.pricePerWp,
-        quantity: changedProduct.newQuantity || changedProduct.quantity || 0,
-        newQuantity: changedProduct.newQuantity,
-        unit: 'Nos',
-        value: this.calculateProductTotal(
-          changedProduct.newQuantity || changedProduct.quantity || 0,
-          changedProduct.pricePerWp || 0
-        ),
-        totalAmount: this.calculateProductTotal(
-          changedProduct.newQuantity || changedProduct.quantity || 0,
-          changedProduct.pricePerWp || 0
-        ),
-        isNew: true
-      };
-      
-      updatedProducts.push(newProduct);
-      this.logger.log(`✅ Added new product: ${changedProduct.materialCode}`);
-    } else {
-      this.logger.warn(`⚠️ Product not found and not marked as new: ${changedProduct.materialCode}`);
-    }
-  });
+    existingProducts: any[],
+    changedProducts: any[]
+  ): Promise<any[]> {
+    this.logger.log(`🔄 Updating product details for ${changedProducts.length} changed products`);
 
-  this.logger.log(`📊 Final product count: ${updatedProducts.length}`);
-  return updatedProducts;
-}
+    // Create a copy of existing products to avoid mutation
+    const updatedProducts = [...existingProducts];
 
+    console.log('changedProducts', changedProducts);
+    changedProducts.forEach(changedProduct => {
+      this.logger.log(`📦 Processing changed product: ${changedProduct.materialCode}`);
 
-private async updatePricingForPriceChange(
-  existingProducts: any[], 
-  changedProducts: any[]
-): Promise<any[]> {
-  this.logger.log(`🔄 Updating pricing for ${changedProducts.length} changed products`);
-  
-  const updatedProducts = [...existingProducts];
-  
-  changedProducts.forEach(changedProduct => {
-    this.logger.log(`💰 Processing price change for: ${changedProduct.materialCode}`);
-    
-    // Try multiple possible field names for material code matching
-    const existingIndex = updatedProducts.findIndex(
-      p => p.materialCode === changedProduct.materialCode ||
-           p.material === changedProduct.materialCode ||
-           (p.materialDescription && changedProduct.description && 
-            p.materialDescription.includes(changedProduct.description))
-    );
-    
-    if (existingIndex !== -1) {
-      // ✅ Update pricing for existing product with ALL relevant fields
-      const existingProduct = updatedProducts[existingIndex];
-      const newPrice = changedProduct.pricePerWp || changedProduct.pricePerUnit;
-      const quantity = existingProduct.quantity || existingProduct.newQuantity || 0;
-      
-      updatedProducts[existingIndex] = {
-        ...existingProduct,
-        pricePerModule: newPrice,
-        pricePerUnit: newPrice,
-        pricePerWp: newPrice,
-        value: this.calculateProductTotal(quantity, newPrice),
-        totalAmount: this.calculateProductTotal(quantity, newPrice)
-      };
-      
-      this.logger.log(`✅ Updated pricing for: ${changedProduct.materialCode}, New Price: ${newPrice}`);
-    } else {
-      this.logger.warn(`⚠️ Product not found for price update: ${changedProduct.materialCode}`);
-    }
-  });
+      // Try to find existing product by material code
+      const existingIndex = updatedProducts.findIndex(
+        p => p.materialCode === changedProduct.materialCode ||
+          p.material === changedProduct.materialCode
+      );
 
-  return updatedProducts;
-}
+      if (existingIndex !== -1) {
+        // ✅ Update existing product with ALL relevant fields
+        const existingProduct = updatedProducts[existingIndex];
+        updatedProducts[existingIndex] = {
+          ...existingProduct,
+          quantity: changedProduct.newQuantity || changedProduct.quantity || existingProduct.quantity,
+          newQuantity: changedProduct.newQuantity,
+          pricePerUnit: changedProduct.pricePerWp || changedProduct.pricePerUnit || existingProduct.pricePerUnit,
+          pricePerWp: changedProduct.pricePerWp,
+          totalAmount: changedProduct.totalValue,
+          // Preserve other important fields
+          materialDescription: changedProduct.description || existingProduct.materialDescription,
+          material: changedProduct.materialCode || existingProduct.material,
+          hsnCode: existingProduct.hsnCode || '85414300',
+          unit: existingProduct.unit || 'Nos'
+        };
 
-private async applyApprovalUpdatesToInvoiceData(invoiceData: any, approval: Approval): Promise<any> {
-  try {
-    const updatedData = { ...invoiceData };
-    const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
-    
-    this.logger.log(`🔄 Applying ${requestType} updates to invoice data`);
-    this.logger.log(`📊 Current products count: ${updatedData.invoiceData?.items?.length || updatedData.invoiceData?.productDetails?.length || 0}`);
+        this.logger.log(`✅ Updated existing product: ${changedProduct}`);
+      } else if (changedProduct.isNew) {
+        // ✅ Add new product with complete structure
+        const newProduct = {
+          materialCode: changedProduct.materialCode,
+          material: changedProduct.materialCode,
+          materialDescription: changedProduct.materialDescription,
+          hsnCode: '85414300',
+          pricePerModule: changedProduct.pricePerWp || 0,
+          pricePerUnit: changedProduct.pricePerWp || 0,
+          pricePerWp: changedProduct.pricePerWp,
+          quantity: changedProduct.newQuantity || changedProduct.quantity || 0,
+          newQuantity: changedProduct.newQuantity,
+          unit: 'Nos',
+          totalValue: changedProduct.totalValue,
+          value: changedProduct.totalValue, // Also set value to match totalValue
+          totalAmount: changedProduct.totalValue,
+          isNew: true
+        };
 
-    switch (requestType) {
-      case 'LINE_ITEM':
-        if (approval.details?.changedProducts) {
-          this.logger.log(`📦 Processing ${approval.details.changedProducts.length} LINE_ITEM changes`);
-          
-          // Handle both items and productDetails arrays
-          if (updatedData.invoiceData.items && updatedData.invoiceData.items.length > 0) {
-            updatedData.invoiceData.items = await this.updateProductDetailsForLineItems(
-              updatedData.invoiceData.items,
-              approval.details.changedProducts
-            );
-          }
-          
-          if (updatedData.invoiceData.productDetails && updatedData.invoiceData.productDetails.length > 0) {
-            updatedData.invoiceData.productDetails = await this.updateProductDetailsForLineItems(
-              updatedData.invoiceData.productDetails,
-              approval.details.changedProducts
-            );
-          }
-          
-          // If no existing products, create from changed products
-          if ((!updatedData.invoiceData.items || updatedData.invoiceData.items.length === 0) && 
-              (!updatedData.invoiceData.productDetails || updatedData.invoiceData.productDetails.length === 0)) {
-            updatedData.invoiceData.items = await this.updateProductDetailsForLineItems(
-              [],
-              approval.details.changedProducts
-            );
-          }
-        }
-        break;
+        updatedProducts.push(newProduct);
+        this.logger.log(`✅ Added new product: ${changedProduct.materialCode}`);
+      } else {
+        this.logger.warn(`⚠️ Product not found and not marked as new: ${changedProduct.materialCode}`);
+      }
+    });
 
-      case 'PRICE_CHANGE':
-        if (approval.details?.changedProducts) {
-          this.logger.log(`💰 Processing ${approval.details.changedProducts.length} PRICE_CHANGE updates`);
-          
-          if (updatedData.invoiceData.items && updatedData.invoiceData.items.length > 0) {
-            updatedData.invoiceData.items = await this.updatePricingForPriceChange(
-              updatedData.invoiceData.items,
-              approval.details.changedProducts
-            );
-          }
-          
-          if (updatedData.invoiceData.productDetails && updatedData.invoiceData.productDetails.length > 0) {
-            updatedData.invoiceData.productDetails = await this.updatePricingForPriceChange(
-              updatedData.invoiceData.productDetails,
-              approval.details.changedProducts
-            );
-          }
-        }
-        break;
-    }
-
-    // Update totals and calculations
-    updatedData.invoiceData = this.recalculateInvoiceTotals(updatedData.invoiceData);
-    
-    this.logger.log(`✅ Successfully applied ${requestType} updates to invoice data`);
-    this.logger.log(`📊 Final products count: ${updatedData.invoiceData?.items?.length || updatedData.invoiceData?.productDetails?.length || 0}`);
-    
-    return updatedData;
-
-  } catch (error) {
-    this.logger.error(`❌ Failed to apply approval updates to invoice data:`, error);
-    return invoiceData; // Return original data if update fails
+    this.logger.log(`📊 Final product count: ${updatedProducts.length}`);
+    return updatedProducts;
   }
-}
 
 
-private recalculateInvoiceTotals(invoiceData: any): any {
-  // Use items array if available, otherwise use productDetails
-  const productDetails = invoiceData.items || invoiceData.productDetails || [];
-  
-  this.logger.log(`🧮 Recalculating totals for ${productDetails.length} products`);
-  
-  const subtotal = productDetails.reduce((sum: number, product: any) => {
-    const productTotal = product.totalAmount || product.value || 0;
-    return sum + productTotal;
-  }, 0);
-  
-  // Apply taxes, discounts, etc. as per your business logic
-  const taxRate = 0.18; // Example: 18% GST
-  const taxAmount = subtotal * taxRate;
-  const totalAmount = subtotal + taxAmount;
+  private async updatePricingForPriceChange(
+    existingProducts: any[],
+    changedProducts: any[]
+  ): Promise<any[]> {
+    this.logger.log(`🔄 Updating pricing for ${changedProducts.length} changed products`);
 
-  const recalculatedData = {
-    ...invoiceData,
-    subtotal: this.formatCurrency(subtotal),
-    taxAmount: this.formatCurrency(taxAmount),
-    totalAmount: this.formatCurrency(totalAmount),
-    totalAmountInWords: this.numberToWords(totalAmount),
-    // Ensure both items and productDetails arrays are consistent
-    items: productDetails,
-    productDetails: productDetails
-  };
+    const updatedProducts = [...existingProducts];
 
-  this.logger.log(`🧮 Recalculation complete - Subtotal: ${subtotal}, Total: ${totalAmount}`);
-  
-  return recalculatedData;
-}
+    changedProducts.forEach(changedProduct => {
+      this.logger.log(`💰 Processing price change for: ${changedProduct.materialCode}`);
+
+      // Try multiple possible field names for material code matching
+      const existingIndex = updatedProducts.findIndex(
+        p => p.materialCode === changedProduct.materialCode ||
+          p.material === changedProduct.materialCode ||
+          (p.materialDescription && changedProduct.materialDescription &&
+            p.materialDescription.includes(changedProduct.materialDescription))
+      );
+
+      if (existingIndex !== -1) {
+        // ✅ Update pricing for existing product with ALL relevant fields
+        const existingProduct = updatedProducts[existingIndex];
+        const newPrice = changedProduct.pricePerWp || changedProduct.pricePerUnit;
+        const quantity = existingProduct.quantity || existingProduct.newQuantity || 0;
+
+        updatedProducts[existingIndex] = {
+          ...existingProduct,
+          pricePerModule: newPrice,
+          pricePerUnit: newPrice,
+          pricePerWp: newPrice,
+          // CRITICAL FIX: Preserve totalValue if provided in changedProduct
+          totalValue: changedProduct.totalValue,
+          value: changedProduct.totalValue,
+          totalAmount: changedProduct.totalValue,
+        };
+
+        this.logger.log(`✅ Updated pricing for: ${changedProduct.materialCode}, New Price: ${newPrice}, totalValue: ${updatedProducts[existingIndex].totalValue}`);
+      } else {
+        this.logger.warn(`⚠️ Product not found for price update: ${changedProduct.materialCode}`);
+      }
+    });
+
+    return updatedProducts;
+  }
+
+  private async applyApprovalUpdatesToInvoiceData(invoiceData: any, approval: Approval): Promise<any> {
+    try {
+      const updatedData = { ...invoiceData };
+      const requestType = approval.requestType?.replace(/\s+/g, '_').toUpperCase();
+
+      this.logger.log(`🔄 Applying ${requestType} updates to invoice data`);
+      this.logger.log(`📊 Current products count: ${updatedData.invoiceData?.items?.length || updatedData.invoiceData?.productDetails?.length || 0}`);
+
+      // Log current totalValues before update
+      if (updatedData.invoiceData?.items) {
+        updatedData.invoiceData.items.forEach((item: any, index: number) => {
+          this.logger.debug(`📋 Before update - Item ${index}: ${item.materialCode}, salesOrderItem: ${item.salesOrderItem}, totalValue: ${item.totalValue}`);
+        });
+      }
+
+      switch (requestType) {
+        case 'LINE_ITEM':
+          if (approval.details?.changedProducts) {
+            this.logger.log(`📦 Processing ${approval.details.changedProducts.length} LINE_ITEM changes`);
+
+            // Log changed products totalValues
+            approval.details.changedProducts.forEach((changed: any, index: number) => {
+              this.logger.debug(`🔄 Changed product ${index}: ${changed.materialCode}, salesOrderItem: ${changed.salesOrderItem}, totalValue: ${changed.totalValue}`);
+            });
+
+            // Handle both items and productDetails arrays
+            if (updatedData.invoiceData.items && updatedData.invoiceData.items.length > 0) {
+              updatedData.invoiceData.items = await this.updateProductDetailsForLineItems(
+                updatedData.invoiceData.items,
+                approval.details.changedProducts
+              );
+            }
+
+            if (updatedData.invoiceData.productDetails && updatedData.invoiceData.productDetails.length > 0) {
+              updatedData.invoiceData.productDetails = await this.updateProductDetailsForLineItems(
+                updatedData.invoiceData.productDetails,
+                approval.details.changedProducts
+              );
+            }
+
+            // If no existing products, create from changed products
+            if ((!updatedData.invoiceData.items || updatedData.invoiceData.items.length === 0) &&
+              (!updatedData.invoiceData.productDetails || updatedData.invoiceData.productDetails.length === 0)) {
+              updatedData.invoiceData.items = await this.updateProductDetailsForLineItems(
+                [],
+                approval.details.changedProducts
+              );
+            }
+          }
+          break;
+
+        case 'PRICE_CHANGE':
+          if (approval.details?.changedProducts) {
+            this.logger.log(`💰 Processing ${approval.details.changedProducts.length} PRICE_CHANGE updates`);
+
+            // Log changed products totalValues
+            approval.details.changedProducts.forEach((changed: any, index: number) => {
+              this.logger.debug(`💰 Changed product ${index}: ${changed.materialCode}, salesOrderItem: ${changed.salesOrderItem}, totalValue: ${changed.totalValue}`);
+            });
+
+            if (updatedData.invoiceData.items && updatedData.invoiceData.items.length > 0) {
+              updatedData.invoiceData.items = await this.updatePricingForPriceChange(
+                updatedData.invoiceData.items,
+                approval.details.changedProducts
+              );
+            }
+
+            if (updatedData.invoiceData.productDetails && updatedData.invoiceData.productDetails.length > 0) {
+              updatedData.invoiceData.productDetails = await this.updatePricingForPriceChange(
+                updatedData.invoiceData.productDetails,
+                approval.details.changedProducts
+              );
+            }
+          }
+          break;
+      }
+
+      // Log updated totalValues after update
+      if (updatedData.invoiceData?.items) {
+        updatedData.invoiceData.items.forEach((item: any, index: number) => {
+          this.logger.debug(`✅ After update - Item ${index}: ${item.materialCode}, salesOrderItem: ${item.salesOrderItem}, totalValue: ${item.totalValue}`);
+        });
+      }
+
+      // Update totals and calculations
+      updatedData.invoiceData = this.recalculateInvoiceTotals(updatedData.invoiceData);
+
+      this.logger.log(`✅ Successfully applied ${requestType} updates to invoice data`);
+      this.logger.log(`📊 Final products count: ${updatedData.invoiceData?.items?.length || updatedData.invoiceData?.productDetails?.length || 0}`);
+
+      return updatedData;
+
+    } catch (error) {
+      this.logger.error(`❌ Failed to apply approval updates to invoice data:`, error);
+      return invoiceData; // Return original data if update fails
+    }
+  }
+
+  private recalculateInvoiceTotals(invoiceData: any): any {
+    // Use items array if available, otherwise use productDetails
+    const productDetails = invoiceData.items || invoiceData.productDetails || [];
+
+    this.logger.log(`🧮 Recalculating totals for ${productDetails.length} products`);
+
+    // Use totalValue from payload if available, otherwise calculate
+    const subtotal = productDetails.reduce((sum: number, product: any) => {
+      const productTotal = product.totalValue !== undefined ? product.totalValue :
+        (product.totalAmount || product.value || 0);
+      return sum + productTotal;
+    }, 0);
+
+    // Apply taxes, discounts, etc. as per your business logic
+    const taxRate = 0.18; // Example: 18% GST
+    const taxAmount = subtotal * taxRate;
+    const totalAmount = subtotal + taxAmount;
+
+    const recalculatedData = {
+      ...invoiceData,
+      subtotal: this.formatCurrency(subtotal),
+      taxAmount: this.formatCurrency(taxAmount),
+      totalAmount: this.formatCurrency(totalAmount),
+      totalAmountInWords: this.numberToWords(totalAmount),
+      // Ensure both items and productDetails arrays are consistent
+      items: productDetails,
+      productDetails: productDetails
+    };
+
+    this.logger.log(`🧮 Recalculation complete - Subtotal: ${subtotal}, Total: ${totalAmount}`);
+
+    return recalculatedData;
+  }
 }

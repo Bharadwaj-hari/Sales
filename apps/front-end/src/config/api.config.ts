@@ -108,5 +108,10 @@ export const MDCC_API_ENDPOINTS = {
   SEND_TO_CUSTOMER: (requestId: string) => `${MDCC_BASE_URL}/send/${requestId}`,
   GET_DOCUMENTS: (requestId: string) => `${MDCC_BASE_URL}/documents/${requestId}`,
   DELETE_DOCUMENT: (documentId: string) => `${MDCC_BASE_URL}/document/${documentId}`,
+  SEND_ONE_DRIVE_LINK: `/mdcc-documents/send-onedrive-link`,
   TEST: `${MDCC_BASE_URL}/test`,
+    UPLOAD_CERTIFICATE: (splitOrderId: string) => `${MDCC_BASE_URL}/upload-certificate/${splitOrderId}`,
+  GET_CERTIFICATES: (splitOrderId: string) => `${MDCC_BASE_URL}/certificates/${splitOrderId}`,
+  DELETE_CERTIFICATE: (documentId: string) => `${MDCC_BASE_URL}/certificate/${documentId}`,
+  GET_STATUS: (splitOrderId: string) => `${MDCC_BASE_URL}/status/${splitOrderId}`,
 };

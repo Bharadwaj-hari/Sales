@@ -115,6 +115,9 @@ invoiceId?: string;
   @IsBoolean()
   isVersionCreation?: boolean;
 
+   @IsOptional()
+  items?: any[];
+
   @IsOptional()
   shipToParty?: any;
 

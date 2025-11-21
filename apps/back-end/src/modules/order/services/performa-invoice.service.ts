@@ -64,52 +64,67 @@ export class ProformaInvoiceService {
     };
   }
 
-  private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
-    try {
-      const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
-      let customerData;
+private async getDynamicInvoiceData(soldToParty: string, dto: CreateProformaInvoiceDto) {
+  try {
+    const useMockData = process.env.NODE_ENV === 'development' || process.env.IS_LOCAL === 'true';
+    let customerData;
 
-      if (useMockData) {
-        this.logger.log('Using mock customer data');
-        customerData = this.getMockCustomerData();
+    if (useMockData) {
+      this.logger.log('Using mock customer data');
+      customerData = this.getMockCustomerData();
+    } else {
+      this.logger.log(`Fetching customer data for soldToParty: ${soldToParty}`);
+      const response = await getCustomerData(soldToParty);
+      
+      if (response && Array.isArray(response)) {
+        customerData = response;
+      } else if (Array.isArray(response)) {
+        customerData = response;
       } else {
-        this.logger.log(`Fetching customer data for soldToParty: ${soldToParty}`);
-        const response = await getCustomerData(soldToParty);
-        
-        if (response && Array.isArray(response)) {
-          customerData = response;
-        } else if (Array.isArray(response)) {
-          customerData = response;
-        } else {
-          this.logger.error('Customer data format invalid, using mock data');
-          customerData = this.getMockCustomerData();
-        }
+        this.logger.error('Customer data format invalid, using mock data');
+        customerData = this.getMockCustomerData();
       }
-
-      const addresses = this.extractCustomerAddresses(customerData);
-      const baseData = this.getHardcodedInvoiceData();
-
-      const dynamicData = {
-        ...baseData,
-        soldTo: this.buildSoldToData(addresses.soldToParty, baseData.soldTo),
-        shipTo: this.buildShipToData(dto.shipToParty, addresses.shipToParty, baseData.shipTo),
-        items: dto.productDetails || [],
-      };
-
-      const billingDetails = this.buildBillingDetails(baseData.billingDetails, dto);
-
-      this.logger.log(`Using customer: ${dynamicData.soldTo.name}, Items: ${dynamicData.items.length}`);
-
-      if (dto.invoiceData) {
-        return this.mergeInvoiceData(dynamicData, dto, billingDetails);
-      }
-
-      return { ...dynamicData, billingDetails };
-    } catch (error) {
-      this.logger.error('Error fetching customer data, using fallback:', error.message);
-      return this.getFallbackInvoiceData(dto);
     }
+
+    const addresses = this.extractCustomerAddresses(customerData);
+    const baseData = this.getHardcodedInvoiceData();
+
+    // CRITICAL: Ensure productDetails preserve totalValue
+    const items = (dto.productDetails || []).map(item => {
+      this.logger.debug(`🔍 Processing item in getDynamicInvoiceData: ${item.materialCode}`, {
+        totalValue: item.totalValue,
+        quantity: item.quantity,
+        pricePerWp: item.pricePerWp,
+        wattPeak: item.wattPeak
+      });
+      return {
+        ...item,
+        // Ensure totalValue is preserved
+        totalValue: item.totalValue
+      };
+    });
+
+    const dynamicData = {
+      ...baseData,
+      soldTo: this.buildSoldToData(addresses.soldToParty, baseData.soldTo),
+      shipTo: this.buildShipToData(dto.shipToParty, addresses.shipToParty, baseData.shipTo),
+      items: items, // Use the processed items that preserve totalValue
+    };
+
+    const billingDetails = this.buildBillingDetails(baseData.billingDetails, dto);
+
+    this.logger.log(`Using customer: ${dynamicData.soldTo.name}, Items: ${dynamicData.items.length}`);
+
+    if (dto.invoiceData) {
+      return this.mergeInvoiceData(dynamicData, dto, billingDetails);
+    }
+
+    return { ...dynamicData, billingDetails };
+  } catch (error) {
+    this.logger.error('Error fetching customer data, using fallback:', error.message);
+    return this.getFallbackInvoiceData(dto);
   }
+}
 
   private buildSoldToData(address: CustomerAddress, baseSoldTo: any) {
     if (!address) return baseSoldTo;
@@ -141,18 +156,33 @@ export class ProformaInvoiceService {
     };
   }
 
-  private mergeInvoiceData(dynamicData: any, dto: CreateProformaInvoiceDto, billingDetails: any) {
-    return {
-      ...dynamicData,
-      ...dto.invoiceData,
-      items: dto.invoiceData.items || dto.productDetails || dynamicData.items,
-      billingDetails: {
-        ...billingDetails,
-        ...dto.invoiceData.billingDetails,
-      },
-      images: dynamicData.images,
-    };
+ private mergeInvoiceData(dynamicData: any, dto: CreateProformaInvoiceDto, billingDetails: any) {
+  // Process items to preserve totalValue from both sources
+  let mergedItems = dynamicData.items;
+  
+  if (dto.invoiceData?.items) {
+    mergedItems = dto.invoiceData.items.map(item => ({
+      ...item,
+      totalValue: item.totalValue // Preserve totalValue from invoiceData
+    }));
+  } else if (dto.productDetails) {
+    mergedItems = dto.productDetails.map(item => ({
+      ...item,
+      totalValue: item.totalValue // Preserve totalValue from productDetails
+    }));
   }
+
+  return {
+    ...dynamicData,
+    ...dto.invoiceData,
+    items: mergedItems, // Use the processed items
+    billingDetails: {
+      ...billingDetails,
+      ...dto.invoiceData?.billingDetails,
+    },
+    images: dynamicData.images,
+  };
+}
 
   private getFallbackInvoiceData(dto: CreateProformaInvoiceDto) {
     const baseData = this.getHardcodedInvoiceData();
@@ -271,117 +301,151 @@ export class ProformaInvoiceService {
   }
 
   private generateInvoiceHTML(invoiceData: any, invoiceId?: number, createdAt?: Date): string {
-    handlebars.registerHelper('formatCurrency', (amount) => {
-      if (typeof amount !== 'number') {
-        amount = parseFloat(amount) || 0;
-      }
-      return new Intl.NumberFormat('en-IN', {
-        maximumFractionDigits: 2,
-        minimumFractionDigits: 2,
-      }).format(amount);
-    });
+  handlebars.registerHelper('formatCurrency', (amount) => {
+    if (typeof amount !== 'number') {
+      amount = parseFloat(amount) || 0;
+    }
+    return new Intl.NumberFormat('en-IN', {
+      maximumFractionDigits: 2,
+      minimumFractionDigits: 2,
+    }).format(amount);
+  });
 
-    handlebars.registerHelper('numberToWords', (num) => {
-      if (typeof num !== 'number') {
-        num = parseFloat(num) || 0;
-      }
-      const numberToWords = require('number-to-words');
-      return `Rupees ${numberToWords.toWords(num).replace(/,/g, ' ')} Only`;
-    });
+  handlebars.registerHelper('numberToWords', (num) => {
+    if (typeof num !== 'number') {
+      num = parseFloat(num) || 0;
+    }
+    const numberToWords = require('number-to-words');
+    return `Rupees ${numberToWords.toWords(num).replace(/,/g, ' ')} Only`;
+  });
 
-    const templateData = this.transformDataForTemplate(invoiceData, invoiceId, createdAt);
-    const compiledTemplate = handlebars.compile(ProformaInvoiceTemplate);
-    return compiledTemplate(templateData);
-  }
+  // Add debug logging before transformation
+  this.logger.debug('📊 Data before transformation:', {
+    itemsCount: invoiceData.items?.length,
+    items: invoiceData.items?.map(item => ({
+      materialCode: item.materialCode,
+      totalValue: item.totalValue,
+      quantity: item.quantity,
+      pricePerWp: item.pricePerWp
+    }))
+  });
+
+  const templateData = this.transformDataForTemplate(invoiceData, invoiceId, createdAt);
+  
+  // Add debug logging after transformation
+  this.logger.debug('📊 Data after transformation:', {
+    itemsCount: templateData.items?.length,
+    items: templateData.items?.map(item => ({
+      materialCode: item.materialCode,
+      value: item.value,
+      totalValue: item.totalValue
+    })),
+    totals: templateData.totals
+  });
+
+  const compiledTemplate = handlebars.compile(ProformaInvoiceTemplate);
+  return compiledTemplate(templateData);
+}
 
   private transformDataForTemplate(invoiceData: any, invoiceId?: number, createdAt?: Date): any {
-    this.logger.log(`Transforming data for template, items: ${invoiceData.items?.length || 0}`);
+  this.logger.log(`Transforming data for template, items: ${invoiceData.items?.length || 0}`);
 
-    const templateData = {
-      ...invoiceData,
-      items: invoiceData.items || invoiceData.productDetails || [],
-      totals: invoiceData.totals || {},
-    };
+  const templateData = {
+    ...invoiceData,
+    items: invoiceData.items || invoiceData.productDetails || [],
+    totals: invoiceData.totals || {},
+  };
 
-    if (templateData.items && templateData.items.length > 0) {
-      templateData.items = templateData.items.map((item: InvoiceItem, index: number) => {
-        const value = this.calculateItemValue(item);
-        
-        const transformedItem = {
-          itemCode: item.materialCode || (index + 1).toString(),
-          materialDescription: item.materialDescription,
-          hsnCode: item.hsnCode || '85414300',
-          pricePerModule: item.pricePerModule || item.pricePerUnit || item.pricePerWp || 0,
-          quantity: item.quantity || 0,
-          unit: item.unit || 'EA',
-          value: item.totalValue,
-          wattPeak: item.wattPeak || '',
-          // Include all original properties to avoid data loss
-          ...item
-        };
+  if (templateData.items && templateData.items.length > 0) {
+    templateData.items = templateData.items.map((item: InvoiceItem, index: number) => {
+      // PRESERVE THE ORIGINAL totalValue BEFORE TRANSFORMATION
+      const originalTotalValue = item.totalValue;
+      
+      const value = this.calculateItemValue(item);
+      console.log('item',item);
+      const transformedItem = {
+        itemCode: item.materialCode,
+        materialDescription: item.materialDescription,
+        hsnCode: item.hsnCode || '85414300',
+        pricePerModule: item.pricePerModule || item.pricePerUnit || item.pricePerWp || 0,
+        quantity: item.quantity || 0,
+        unit: item.unit || 'EA',
+        value: value,
+        wattPeak: item.wattPeak || '',
+        // CRITICAL: Preserve the totalValue for the calculateItemValue method
+        totalValue: originalTotalValue,
+        // Include all original properties to avoid data loss
+        ...item
+      };
 
-        this.logger.debug(`Transformed item ${index + 1}:`, {
-          materialCode: transformedItem.materialCode,
-          materialDescription: transformedItem.materialDescription,
-          quantity: transformedItem.quantity,
-          pricePerWp: transformedItem.pricePerModule,
-          wattPeak: transformedItem.wattPeak,
-          totalValue: item.totalValue, // Log the original totalValue from payload
-        });
-
-        return transformedItem;
+      this.logger.debug(`Transformed item ${index + 1}:`, {
+        materialCode: transformedItem.materialCode,
+        materialDescription: transformedItem.materialDescription,
+        quantity: transformedItem.quantity,
+        pricePerWp: transformedItem.pricePerModule,
+        wattPeak: transformedItem.wattPeak,
+        totalValue: originalTotalValue, // Log the original totalValue from payload
+        calculatedValue: value,
+        usingTotalValueFromPayload: originalTotalValue !== undefined && originalTotalValue !== null
       });
 
-      this.logger.log(`Successfully transformed ${templateData.items.length} items`);
-    } else {
-      this.logger.warn('No items provided in invoice data');
-      templateData.items = [];
-    }
+      return transformedItem;
+    });
 
-    const totals = this.calculateTotals(templateData.items);
-    templateData.totals = totals;
-
-    if (invoiceId || createdAt) {
-      templateData.billingDetails = {
-        ...templateData.billingDetails,
-        billingNo: invoiceId ? `${invoiceId}` : templateData.billingDetails?.billingNo,
-        billingDate: new Date(createdAt || Date.now()).toLocaleDateString('en-GB'),
-      };
-    }
-
-    this.logger.log(`Data transformation complete - Items: ${templateData.items.length}, Total: ${totals.total}`);
-    
-    // Final debug to verify values
-    this.logger.debug('Final items with values:', templateData.items.map((item: any) => ({
-      materialCode: item.materialCode,
-      quantity: item.quantity,
-      pricePerWp: item.pricePerModule,
-      wattPeak: item.wattPeak,
-      value: item.value,
-      originalTotalValue: item.totalValue // Show original totalValue from payload
-    })));
-
-    return templateData;
+    this.logger.log(`Successfully transformed ${templateData.items.length} items`);
+  } else {
+    this.logger.warn('No items provided in invoice data');
+    templateData.items = [];
   }
 
-  private calculateItemValue(item: InvoiceItem): number {
-    // CRITICAL FIX: Always prioritize totalValue from payload if provided
-    if (item.totalValue !== undefined && item.totalValue !== null) {
-      const totalValue = typeof item.totalValue === 'string' ? parseFloat(item.totalValue) : item.totalValue;
-      this.logger.debug(`Using totalValue from payload for ${item.materialCode}: ${totalValue}`);
-      return totalValue;
-    }
+  const totals = this.calculateTotals(templateData.items);
+  templateData.totals = totals;
 
-    // Fallback calculation only if totalValue is not provided
-    const price = item.pricePerModule || item.pricePerUnit || item.pricePerWp || 0;
-    const quantity = item.quantity || 0;
-    const wattage = item.wattPeak ? parseFloat(item.wattPeak) : 1;
-    const value = quantity * price * wattage;
-
-    this.logger.debug(`Calculated value for ${item.materialCode}: ${quantity} × ${price} × ${wattage} = ${value}`);
-
-    return isNaN(value) ? 0 : value;
+  if (invoiceId || createdAt) {
+    templateData.billingDetails = {
+      ...templateData.billingDetails,
+      billingNo: invoiceId ? `${invoiceId}` : templateData.billingDetails?.billingNo,
+      billingDate: new Date(createdAt || Date.now()).toLocaleDateString('en-GB'),
+    };
   }
+
+  this.logger.log(`Data transformation complete - Items: ${templateData.items.length}, Total: ${totals.total}`);
+  
+  // Final debug to verify values
+  this.logger.debug('Final items with values:', templateData.items.map((item: any) => ({
+    materialCode: item.materialCode,
+    quantity: item.quantity,
+    pricePerWp: item.pricePerModule,
+    wattPeak: item.wattPeak,
+    value: item.value,
+    originalTotalValue: item.totalValue,
+    calculationMethod: item.totalValue !== undefined ? 'FROM_PAYLOAD' : 'CALCULATED'
+  })));
+
+   this.debugTemplateData(templateData);
+  
+  return templateData;
+}
+
+ private calculateItemValue(item: InvoiceItem): number {
+  // CRITICAL FIX: Always prioritize totalValue from payload if provided
+  if (item.totalValue !== undefined && item.totalValue !== null) {
+    const totalValue = typeof item.totalValue === 'string' ? parseFloat(item.totalValue) : item.totalValue;
+    this.logger.debug(`✅ USING totalValue from payload for ${item.materialCode}: ${totalValue}`);
+    return totalValue;
+  }
+
+  // Fallback calculation only if totalValue is not provided
+  const price = item.pricePerModule || item.pricePerUnit || item.pricePerWp || 0;
+  const quantity = item.quantity || 0;
+  const wattage = item.wattPeak ? parseFloat(item.wattPeak) : 1;
+  const value = quantity * price * wattage;
+  console.log('value',value);
+
+  this.logger.debug(`🔢 CALCULATED value for ${item.materialCode}: ${quantity} × ${price} × ${wattage} = ${value}`);
+
+  return isNaN(value) ? 0 : value;
+}
 
   private calculateTotals(items: any[]) {
     const basicValue = items.reduce((sum: number, item: any) => sum + (item.value || 0), 0);
@@ -444,11 +508,19 @@ export class ProformaInvoiceService {
           wattPeak: item.wattPeak,
           totalValue: item.totalValue // Log the totalValue from payload
         });
+
+         if (item.totalValue) {
+        const calculated = (item.quantity || 0) * (item.pricePerWp || 0) * (item.wattPeak ? parseFloat(item.wattPeak) : 1);
+        this.logger.debug(`   💡 Payload totalValue: ${item.totalValue} vs Calculated: ${calculated}`);
+      }
+  
       });
     }
 
     const soldToParty = dto.soldToParty || '0001003738';
     const invoiceData = await this.getDynamicInvoiceData(soldToParty, dto);
+
+    
 
     const existingInvoice = await this.findExistingInvoice(dto);
     if (existingInvoice) {
@@ -795,4 +867,25 @@ export class ProformaInvoiceService {
       return null;
     }
   }
+
+  private debugTemplateData(templateData: any) {
+  this.logger.debug('🔍 FINAL TEMPLATE DATA DEBUG:');
+  this.logger.debug(`Total items: ${templateData.items?.length}`);
+  
+  if (templateData.items) {
+    templateData.items.forEach((item: any, index: number) => {
+      this.logger.debug(`Item ${index + 1}:`, {
+        materialCode: item.materialCode,
+        quantity: item.quantity,
+        pricePerModule: item.pricePerModule,
+        wattPeak: item.wattPeak,
+        value: item.value,
+        totalValue: item.totalValue,
+        hasTotalValue: item.totalValue !== undefined
+      });
+    });
+  }
+  
+  this.logger.debug('Totals:', templateData.totals);
+}
 }

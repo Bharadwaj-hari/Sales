@@ -8,14 +8,25 @@ import { StorageService } from '../../util/file-upload/cloud-storage.service';
 import { MDCCRequest } from '../mdcc/mdcc-request.entity';
 import { MDCCDocument } from '../mdcc/mdcc-document.entity';
 import { OrderSplit } from '../order/entity/sub.order.entity';
+import { DocumentService } from '../order/services/document.service';
+import { DocumentsModule } from '../order/documents.module';
+import { MailModule } from 'src/util/mail/mail.module';
+import { Document } from '../order/entity/document.entity'; // Import Document entity
+import { ApprovalService } from '../order/services/approval.service';
+import { Approval } from '../order/entity/approval.entity';
+import { OrderModule } from '../order/order.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       MDCCRequest, 
       MDCCDocument, 
-      OrderSplit
+      OrderSplit,
+      Document
     ]),
+    DocumentsModule,
+    MailModule,
+    OrderModule
   ],
   controllers: [MDCCDocumentController],
   providers: [
@@ -23,6 +34,7 @@ import { OrderSplit } from '../order/entity/sub.order.entity';
     OneDriveService,
     MailService,
     StorageService,
+    DocumentService
   ],
   exports: [MDCCDocumentService],
 })

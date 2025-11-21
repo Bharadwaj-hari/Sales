@@ -469,7 +469,7 @@ function prepareShipToPayload(details: any, address: any, index: number): any {
     customerName: `${details.customerName} - ${address.type} ${index + 1}`,
     searchTerm:
       `${(details.customerName || '').substring(0, 10)}_${address.type}_${index + 1}`.toUpperCase(),
-    region: address.region || '',
+    region: address.gstNumber.slice(0,2) || '',
     postalCode: address.postalCode || address.pinCode || '',
     city: address.city || '',
     street: address.streetName || address.address || '',

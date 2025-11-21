@@ -9,10 +9,9 @@ import { useSalesStore } from "../store/sales.store";
 import { usePDIStore } from '../store/pdi.store';
 import { useActivityStore } from "../store/activity.store";
 import { useProformaInvoiceStore } from "../store/performaInvoice.store";
-
 import { createDo, getAccountInformation, getSoDetails } from "Service/sales.service";
 import { approvalService } from "Service/approval.service";
-
+import { mdccService } from "Service/mdcc.service";
 import Stepper from "../components/common/Stepper/Stepper";
 import ShipmentDropdown from "./modals/shippment.modal";
 import MultiLineSelect from '../components/common/Accordion/MultilineSelect/MultiLineSelect';
@@ -24,6 +23,10 @@ import Activity from "../../src/assets/Activity.png"
 import Comment from "../../src/assets/Comment.png"
 import Upload from '../assets/icons/UploadIcon.png'
 import Redirect from '../assets/Redirect.png';
+import Document from "../assets/Document.png";
+import View from "../assets/View.png";
+import PDFViewerSidebar from '../components/common/pdfFileView/pdfView';
+
 
 const INCOTERMS_OPTIONS = [
   { value: 'EXW', label: 'EXW - Ex Works' },
@@ -762,6 +765,17 @@ export default function SubOrderFullDetails() {
   const [loadingAccountInfo, setLoadingAccountInfo] = useState(false);
   const [isDeliveryModified, setIsDeliveryModified] = useState(false);
   const [latestApprovedValuesMap, setLatestApprovedValuesMap] = useState<Map<string, LatestApprovedValues>>(new Map());
+  const [showMDCCInput, setShowMDCCInput] = useState(false);
+  const [oneDriveLink, setOneDriveLink] = useState('');
+  const [isSendingMDCC, setIsSendingMDCC] = useState(false);
+  const [oneDriveLinkError, setOneDriveLinkError] = useState('');
+  const [mdccCertificates, setMdccCertificates] = useState<any[]>([]);
+const [uploadingCertificate, setUploadingCertificate] = useState(false);
+const [removingCertificate, setRemovingCertificate] = useState(false);
+const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+const [isPdfOpen, setIsPdfOpen] = useState(false);
+const { signedUrl, fetchSignedUrl } = useDocumentStore();
+
 
   const navigate = useNavigate();
   const navigateToBom = (material_id: string) => {
@@ -1249,9 +1263,118 @@ export default function SubOrderFullDetails() {
     }
   }, [selectedOrder, splitId]);
 
+  useEffect(() => {
+  const fetchMDCCCertificates = async () => {
+    if (currentSubOrder?.MDCCRequestSent) {
+      try {
+        const response = await mdccService.getCertificates(splitId);
+        setMdccCertificates(response);
+      } catch (error) {
+        console.error('Failed to fetch MDCC certificates:', error);
+      }
+    }
+  };
+
+  fetchMDCCCertificates();
+}, [currentSubOrder?.MDCCRequestSent, splitId]);
+
+const handleCertificateUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const file = event.target.files?.[0];
+  if (!file || !splitId || !user?.id) {
+    console.log('❌ Missing required data:', { file: !!file, splitId, userId: user?.id });
+    return;
+  }
+
+  console.log('🔄 Starting certificate upload process...');
+  setUploadingCertificate(true);
+  
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('userId', user.id);
+    
+    console.log('📤 Sending upload request...');
+    
+    const response = await mdccService.uploadCertificate(splitId, formData);
+    
+    console.log('📨 Upload response received:', response);
+    
+    if (response.success) {
+      console.log('✅ Upload successful');
+      toast.success(response.message || 'MDCC certificate uploaded successfully!');
+      
+      // Refresh the certificates list
+      console.log('🔄 Refreshing certificates list...');
+      const certificatesResponse = await mdccService.getCertificates(splitId);
+      if (certificatesResponse.success) {
+        setMdccCertificates(certificatesResponse.data || []);
+        console.log('✅ Certificates refreshed:', certificatesResponse.data?.length);
+      }
+      
+      await addActivityComment(
+        "MDCC Certificate Uploaded", 
+        `MDCC certificate uploaded for sub-order ${subOrderData?.subOrder.id}`
+      );
+    } else {
+      console.error('❌ Upload failed:', response.message);
+      toast.error(response.message || 'Failed to upload certificate');
+    }
+  } catch (error) {
+    console.error('❌ Unexpected error during upload:', error);
+    toast.error('An unexpected error occurred during upload');
+  } finally {
+    console.log('🏁 Upload process completed');
+    setUploadingCertificate(false);
+    // Clear the file input
+    if (event.target) {
+      event.target.value = '';
+    }
+  }
+};
+
+const handleRemoveCertificate = async (documentId: string) => {
+  console.log('documentId', documentId);
+  if (!documentId) return;
+
+  setRemovingCertificate(true);
+  try {
+    const response = await mdccService.deleteCertificate(documentId);
+    
+    if (response.success) {
+      toast.success('MDCC certificate removed successfully!');
+      
+      // Remove from local state - with proper array check
+      setMdccCertificates(prev => {
+        // Ensure prev is always treated as an array
+        const prevArray = Array.isArray(prev) ? prev : [];
+        return prevArray.filter(doc => doc.id !== documentId);
+      });
+      
+      // Add activity comment
+      await addActivityComment(
+        "MDCC Certificate Removed", 
+        `MDCC certificate removed for sub-order ${subOrderData?.subOrder.id}`
+      );
+    }
+  } catch (error) {
+    console.error('Failed to remove certificate:', error);
+    toast.error('Failed to remove MDCC certificate');
+  } finally {
+    setRemovingCertificate(false);
+  };
+};
+
 
   const showPDIButton = currentSubOrder?.PDIRequested === false && hasApprovedPayment && canRequest;
   const showMDCCButton = currentSubOrder?.PDIRequested === true;
+
+  // Add this function with your other handler functions
+const handleOpenPdf = async (documentUrl: string) => {
+  if (documentUrl) {
+    await fetchSignedUrl(documentUrl);
+    setIsPdfOpen(true);
+  }
+};
 
   const refreshDispatchOrders = async () => {
     if (splitId) {
@@ -3205,7 +3328,7 @@ export default function SubOrderFullDetails() {
 
       // NEW: Filter to only include the latest updated salesOrderItem payloads
       const filteredProducts = filterLatestSalesOrderItems(allDisplayProducts);
-      console.log('suborder total value', totalAmount.toString());
+   //   console.log('suborder total value', totalAmount.toString());
 
       const exceptionPayload = {
         orderSplitId,
@@ -3213,7 +3336,7 @@ export default function SubOrderFullDetails() {
         requestedBy: user.id,
         status: "Pending",
         customer: subOrderData.subOrder.customer,
-        orderAmount: totalAmount.toString(),
+        orderAmount: totalAmount?.toString(),
         orderId: subOrderData.subOrder.id,
         details: {
           ...subOrderData,
@@ -3615,6 +3738,87 @@ export default function SubOrderFullDetails() {
       approvalInfo: null
     };
   };
+
+  // In your SubOrderFullDetails component, replace the MDCC functions
+
+const handleRequestMDCC = () => {
+  setShowMDCCInput(true);
+  setOneDriveLink('');
+  setOneDriveLinkError('');
+};
+
+const handleCancelMDCC = () => {
+  setShowMDCCInput(false);
+  setOneDriveLink('');
+  setOneDriveLinkError('');
+};
+
+const validateOneDriveLink = (link: string): boolean => {
+  if (!link.trim()) {
+    setOneDriveLinkError('OneDrive link is required');
+    return false;
+  }
+
+  const oneDrivePatterns = [
+    /https:\/\/(.*\.)?sharepoint\.com/,
+    /https:\/\/(.*\.)?live\.com/,
+    /https:\/\/onedrive\.live\.com/,
+    /https:\/\/(.*\.)?sharepoint\.com.*personal/,
+  ];
+  
+  const isValid = oneDrivePatterns.some(pattern => pattern.test(link));
+  
+  if (!isValid) {
+    setOneDriveLinkError('Please enter a valid OneDrive link');
+    return false;
+  }
+
+  setOneDriveLinkError('');
+  return true;
+};
+
+const handleSendToCustomer = async () => {
+  if (!validateOneDriveLink(oneDriveLink)) {
+    return;
+  }
+
+  if (!splitId || !user?.id) {
+    toast.error('Missing order or user information');
+    return;
+  }
+
+  setIsSendingMDCC(true);
+
+  try {
+    // Send OneDrive link directly to customer
+    const result = await mdccService.sendOneDriveLinkToCustomer(
+      user.id,
+      splitId,
+      oneDriveLink
+    );
+console.log('result',result);
+    if (result.success) {
+      toast.success('OneDrive link sent to customer successfully!');
+      
+      // Add activity comment
+      await addActivityComment(
+        "MDCC Requested", 
+        `MDCC documents shared via OneDrive link for sub-order ${subOrderData?.subOrder.id}.`
+      );
+      
+      // Reset and close
+      setShowMDCCInput(false);
+      setOneDriveLink('');
+    } else {
+      throw new Error(result.message);
+    }
+  } catch (error: any) {
+    console.error('Failed to send MDCC request:', error);
+    toast.error(error.message || 'Failed to send OneDrive link to customer');
+  } finally {
+    setIsSendingMDCC(false);
+  }
+};
 
   if (isLoading) {
     return <div className="p-6">Loading suborder details...</div>;
@@ -4921,6 +5125,124 @@ export default function SubOrderFullDetails() {
       </div>
 
 
+ {currentSubOrder?.MDCCRequestSent && (
+  <div className="mt-4 bg-white p-4 rounded-md shadow-sm border border-gray-200">
+    <h4 className="font-medium text-[#0080F7] mb-3">MDCC Certificates</h4>
+    
+    {/* Filter MDCC certificates from documents array */}
+    {(() => {
+      // Filter documents to show only MDCC certificates
+      const mdccCertificates = currentSubOrder?.documents?.filter(doc => 
+        doc.fileName?.toLowerCase().includes('mdcc') || 
+        doc.fileName?.toLowerCase().includes('certificate') ||
+        // Add any other patterns that identify MDCC certificates
+        doc.mimeType === 'application/pdf' // or other criteria
+      ) || [];
+
+      console.log('MDCC Certificates found:', mdccCertificates);
+      
+      return mdccCertificates.length > 0 ? (
+        <div className="space-y-3">
+          {mdccCertificates.map((certificate) => (
+            <div key={certificate.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                   <img src={Document} alt="Document" className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-700">{certificate.fileName}</p>
+                  <p className="text-xs text-gray-500">
+                    Uploaded {new Date(certificate.uploadedAt).toLocaleDateString()}
+                  </p>
+                </div>
+                 <img 
+                    src={View} 
+                    alt="View" 
+                    className="w-4 h-4 cursor-pointer" 
+                    onClick={() => handleOpenPdf(certificate.fileUrl)} 
+                  />
+                   <button
+                  onClick={() => handleRemoveCertificate(certificate.id)}
+                  disabled={removingCertificate}
+                  className="px-3 py-1 text-sm bg-red-100 text-red-700 rounded hover:bg-red-200 disabled:opacity-50"
+                >
+                  {removingCertificate ? 'Removing...' : 'Remove'}
+                </button>
+              </div>
+             
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+          <input
+            type="file"
+            className="hidden"
+            id="mdccCertificateUpload"
+            accept=".pdf,.jpg,.jpeg,.png"
+            onChange={handleCertificateUpload}
+            disabled={uploadingCertificate}
+          />
+          <label
+            htmlFor="mdccCertificateUpload"
+            className={`cursor-pointer flex flex-col items-center justify-center ${uploadingCertificate ? 'opacity-50' : ''}`}
+          >
+            {uploadingCertificate ? (
+              <>
+                <svg className="animate-spin h-8 w-8 text-blue-600 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <span className="text-sm text-gray-600">Uploading Certificate...</span>
+              </>
+            ) : (
+              <>
+                <svg className="w-10 h-10 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                <span className="text-sm font-medium text-gray-700">Upload MDCC Certificate</span>
+                <span className="text-xs text-gray-500 mt-1">PDF, JPG, PNG files accepted</span>
+                <span className="text-xs text-gray-400 mt-2">Click or drag and drop to upload</span>
+              </>
+            )}
+          </label>
+        </div>
+      );
+    })()}
+    
+    {/* Upload button when certificates exist */}
+    {currentSubOrder?.documents?.filter(doc => 
+      doc.fileName?.toLowerCase().includes('mdcc') || 
+      doc.fileName?.toLowerCase().includes('certificate')
+    ).length > 0 && (
+      <div className="mt-4">
+        <input
+          type="file"
+          className="hidden"
+          id="additionalMdccCertificateUpload"
+          accept=".pdf,.jpg,.jpeg,.png"
+          onChange={handleCertificateUpload}
+          disabled={uploadingCertificate}
+        />
+        <label
+          htmlFor="additionalMdccCertificateUpload"
+          className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+          Upload Another Certificate
+        </label>
+      </div>
+    )}
+
+    {/* PDF Viewer */}
+    {isPdfOpen && signedUrl && (
+      <PDFViewerSidebar fileUrl={signedUrl} onClose={() => setIsPdfOpen(false)} />
+    )}
+  </div>
+)}
+
       {/* Delivery Details */}
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-center mb-4">
@@ -5552,23 +5874,94 @@ export default function SubOrderFullDetails() {
             )}
 
             {showMDCCButton && (
-              <button
-                onClick={() => {
-                  setSelectedCustomerEmail(subOrderData?.subOrder.customer || '');
-                  setShowMDCCUpload(true);
-                }}
-                className="px-4 py-2 text-sm rounded bg-green-600 text-white hover:bg-green-700"
-              >
-                Request MDCC
-              </button>
+  <div className="flex flex-col gap-2">
+    {!showMDCCInput ? (
+      <button
+        onClick={handleRequestMDCC}
+        className="px-4 py-2 text-sm rounded bg-green-600 text-white hover:bg-green-700"
+      >
+        Request MDCC
+      </button>
+    ) : (
+      <div className="bg-white p-4 rounded-md shadow-sm border border-gray-200">
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            OneDrive Link *
+          </label>
+          <input
+            type="url"
+            value={oneDriveLink}
+            onChange={(e) => {
+              setOneDriveLink(e.target.value);
+              if (oneDriveLinkError) {
+                validateOneDriveLink(e.target.value);
+              }
+            }}
+            placeholder="https://your-domain.sharepoint.com/..."
+            className={`w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              oneDriveLinkError ? 'border-red-500' : 'border-gray-300'
+            }`}
+            disabled={isSendingMDCC}
+          />
+          {oneDriveLinkError && (
+            <div className="text-red-500 text-sm mt-1">{oneDriveLinkError}</div>
+          )}
+          <div className="text-xs text-gray-500 mt-1">
+            Please provide a valid OneDrive or SharePoint link
+          </div>
+        </div>
+        
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={handleCancelMDCC}
+            disabled={isSendingMDCC}
+            className="px-3 py-2 text-sm border border-gray-300 rounded text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSendToCustomer}
+            disabled={!oneDriveLink.trim() || isSendingMDCC || !!oneDriveLinkError}
+            className={`px-4 py-2 text-sm rounded text-white ${
+              !oneDriveLink.trim() || isSendingMDCC || !!oneDriveLinkError
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-green-600 hover:bg-green-700'
+            }`}
+          >
+            {isSendingMDCC ? (
+              <>
+                <svg
+                  className="animate-spin h-4 w-4 text-white mr-2"
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    className="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                  ></circle>
+                  <path
+                    className="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                  ></path>
+                </svg>
+                Sending...
+              </>
+            ) : (
+              'Send to Customer'
             )}
+          </button>
+        </div>
+      </div>
+    )}
+  </div>
+)}
 
-            {showMDCCUpload && (
-              <MDCCUpload
-                onClose={() => setShowMDCCUpload(false)}
-                splitOrderId={splitId} // Use the splitOrderId from your component
-              />
-            )}
 
 
           </div>

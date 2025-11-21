@@ -1,29 +1,198 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { OneDriveService } from '../onedrive/onedrive.services';
-import { MDCCDocument } from '../mdcc/mdcc-document.entity';
-import { MDCCRequest } from '../mdcc/mdcc-request.entity';
 import { OrderSplit } from '../order/entity/sub.order.entity';
+import { MailService } from '../../util/mail/mail.service';
+import { DocumentService } from '../order/services/document.service';
 import { getCustomerData } from '../../util/extended/User/api.user';
+import * as handlebars from 'handlebars';
+import { MDCC_EMAIL_TEMPLATE } from '../../util/mail/templates/mdcc';
+
+interface CustomerInfo {
+  email: string;
+  name: string;
+}
 
 @Injectable()
 export class MDCCDocumentService {
+  private readonly mdccTemplate: HandlebarsTemplateDelegate;
+
   constructor(
-    @InjectRepository(MDCCDocument)
-    private readonly mdccDocumentRepository: Repository<MDCCDocument>,
-    @InjectRepository(MDCCRequest)
-    private readonly mdccRequestRepository: Repository<MDCCRequest>,
     @InjectRepository(OrderSplit)
     private readonly orderSplitRepository: Repository<OrderSplit>,
-    private readonly oneDriveService: OneDriveService,
-  ) {}
+    private readonly documentService : DocumentService,
+    private readonly mailService: MailService,
+  ) {
+    // Compile the imported template
+    this.mdccTemplate = handlebars.compile(MDCC_EMAIL_TEMPLATE);
+  }
 
-  async createMDCCRequest(userId: string, splitOrderId: string): Promise<MDCCRequest> {
-    console.log(`🔄 Creating MDCC request for user: ${userId}, splitOrder: ${splitOrderId}`);
-    
+  private async getCustomerInfoFromOrder(orderSplit: OrderSplit): Promise<CustomerInfo> {
     try {
-      // Get the order split to extract customer information
+      // FIRST PRIORITY: Try to get from soldTo party (like proforma invoice service)
+      const soldToParty = orderSplit.originalOrder?.quote_Id;
+      console.log('soldToParty', soldToParty);
+      
+      if (soldToParty) {
+        try {
+          const customerData = await getCustomerData(soldToParty);
+          if (customerData && Array.isArray(customerData) && customerData.length > 0) {
+            const { soldToParty: soldToAddress } = this.extractCustomerAddresses(customerData);
+            
+            if (soldToAddress?.email && soldToAddress?.name) {
+              return {
+                email: soldToAddress.email,
+                name: soldToAddress.name
+              };
+            }
+
+            const customerWithInfo = customerData.find(customer => {
+              const email = customer.customer_1_email_address || customer.customer_2_email_address;
+              const name = customer.Name || customer.Customer2_Name;
+              return email && email.includes('@') && name;
+            });
+
+            if (customerWithInfo) {
+              return {
+                email: customerWithInfo.customer_1_email_address || customerWithInfo.customer_2_email_address,
+                name: customerWithInfo.Name || customerWithInfo.Customer2_Name
+              };
+            }
+          }
+        } catch (sapError) {
+          console.warn(`Failed to fetch customer data for soldTo ${soldToParty}:`, sapError.message);
+        }
+      }
+
+      // SECOND PRIORITY: Check account email and name
+      const account = orderSplit.originalOrder?.opportunity?.account;
+      if (account) {
+        const possibleEmailFields = [
+          'email', 'account_email', 'customer_email', 'contact_email',
+          'primary_email', 'email_address', 'accountEmail'
+        ];
+
+        const possibleNameFields = [
+          'name', 'account_name', 'customer_name', 'contact_name',
+          'primary_contact', 'accountName', 'customerName'
+        ];
+
+        let customerEmail = '';
+        let customerName = '';
+
+        for (const field of possibleEmailFields) {
+          if (account[field]) {
+            customerEmail = account[field];
+            break;
+          }
+        }
+
+        for (const field of possibleNameFields) {
+          if (account[field]) {
+            customerName = account[field];
+            break;
+          }
+        }
+
+        if (customerEmail && customerName) {
+          return { email: customerEmail, name: customerName };
+        }
+      }
+
+      // THIRD PRIORITY: Try shipTo party as fallback
+      const shipToParty = orderSplit.shipTo || orderSplit.originalOrder?.ship_to;
+      if (shipToParty && shipToParty !== soldToParty) {
+        try {
+          const customerData = await getCustomerData(shipToParty);
+          if (customerData && Array.isArray(customerData) && customerData.length > 0) {
+            const customerWithInfo = customerData.find(customer => {
+              const email = customer.customer_1_email_address || customer.customer_2_email_address;
+              const name = customer.Name || customer.Customer2_Name;
+              return email && email.includes('@') && name;
+            });
+
+            if (customerWithInfo) {
+              return {
+                email: customerWithInfo.customer_1_email_address || customerWithInfo.customer_2_email_address,
+                name: customerWithInfo.Name || customerWithInfo.Customer2_Name
+              };
+            }
+          }
+        } catch (shipToError) {
+          // Continue to final fallback
+        }
+      }
+
+      // FINAL FALLBACK: Use default values
+      return {
+        email: 'haribalbharadwaj@gmail.com',
+        name: 'Valued Customer'
+      };
+
+    } catch (error) {
+      console.error('Error in getCustomerInfoFromOrder:', error);
+      return {
+        email: 'haribalbharadwaj@gmail.com',
+        name: 'Valued Customer'
+      };
+    }
+  }
+
+  private extractCustomerAddresses(customerData: any[]): { 
+    soldToParty: any; 
+    shipToParty: any; 
+  } {
+    let soldToParty: any = null;
+    let shipToParty: any = null;
+    let billToParty: any = null;
+
+    customerData.forEach((customer) => {
+      const addressData = {
+        name: customer.Name || customer.Customer2_Name,
+        street: customer.Street || customer.Customer2_Street,
+        city: customer.City || customer.Customer2_City,
+        postalCode: customer.Postal_Code || customer.Customer2_Postal_Code,
+        region: customer.Region || customer.Customer2_Region,
+        country: customer.Country || customer.Customer2_Country,
+        telephone: customer.Telephone || customer.Customer2_Telephone,
+        pan: customer.PAN,
+        gstn: customer.GST_NO,
+        email: customer.customer_1_email_address || customer.customer_2_email_address || '',
+      };
+
+      switch (customer.CUS_CODE) {
+        case 'Bill To Party':
+          soldToParty = addressData;
+          break;
+        case 'Ship To Party':
+          shipToParty = addressData;
+          break;
+        case 'Payee':
+          billToParty = addressData;
+          break;
+      }
+    });
+
+    return {
+      soldToParty: soldToParty || billToParty || shipToParty,
+      shipToParty: shipToParty || soldToParty || billToParty,
+    };
+  }
+
+  async sendOneDriveLinkToCustomer(
+    userId: string,
+    splitOrderId: string,
+    oneDriveLink: string
+  ): Promise<{ success: boolean; message: string }> {
+    if (!oneDriveLink) {
+      throw new Error('OneDrive link is required');
+    }
+
+    if (!this.isValidOneDriveLink(oneDriveLink)) {
+      throw new Error('Invalid OneDrive link format');
+    }
+
+    try {
       const orderSplit = await this.orderSplitRepository.findOne({
         where: { id: splitOrderId },
         relations: ['originalOrder', 'originalOrder.opportunity', 'originalOrder.opportunity.account']
@@ -33,309 +202,161 @@ export class MDCCDocumentService {
         throw new Error('Order split not found');
       }
 
-      console.log('✅ Order split found:', orderSplit.id);
+      const customerInfo = await this.getCustomerInfoFromOrder(orderSplit);
+      
+      await this.sendMDCCEmailWithTemplate(customerInfo, oneDriveLink, splitOrderId);
 
-      // Extract customer email from order data
-      const customerEmail = await this.getCustomerEmailFromOrder(orderSplit);
-      console.log('✅ Customer email extracted:', customerEmail);
-
-      // **FIX: Create OneDrive folder FIRST before saving the request**
-      console.log('📁 Creating OneDrive folder...');
-      const folderId = await this.oneDriveService.createUserFolder(userId, splitOrderId);
-      console.log('✅ OneDrive folder created:', folderId);
-
-      // Now create the MDCC request with the folder ID
-      const mdccRequest = this.mdccRequestRepository.create({
-        userId,
-        splitOrderId,
-        customerEmail,
-        status: 'pending',
-        oneDriveFolderId: folderId, // This will NOT be null now
-        shareLink: null,
+        await this.orderSplitRepository.update(splitOrderId, {
+        MDCCRequestSent: true,
+        MDCCRequestSentAt: new Date(),
+        MDCCRequestedBy: userId
       });
 
-      const savedRequest = await this.mdccRequestRepository.save(mdccRequest);
-      console.log('✅ MDCC request saved with folder ID:', savedRequest.oneDriveFolderId);
-      
-      return savedRequest;
+      return { 
+        success: true, 
+        message: `MDCC email sent successfully to ${customerInfo.name} (${customerInfo.email})` 
+      };
     } catch (error) {
-      console.error('❌ Error creating MDCC request:', error);
-      throw new Error(`Failed to create MDCC request: ${error.message}`);
+      throw new Error(`Failed to send MDCC email: ${error.message}`);
     }
   }
 
-  private async getCustomerEmailFromOrder(orderSplit: OrderSplit): Promise<string> {
-    try {
-      console.log('🔍 Extracting customer email from order:', {
-        splitOrderId: orderSplit.id,
-        hasOriginalOrder: !!orderSplit.originalOrder,
-        hasOpportunity: !!orderSplit.originalOrder?.opportunity,
-        hasAccount: !!orderSplit.originalOrder?.opportunity?.account
-      });
-
-      // Method 1: Try to get from account data (check available properties)
-      const account = orderSplit.originalOrder?.opportunity?.account;
-      if (account) {
-        console.log('📋 Account properties:', Object.keys(account));
-        
-        // Try common email property names
-        const possibleEmailFields = [
-          'email', 'account_email', 'customer_email', 'contact_email', 
-          'primary_email', 'email_address', 'accountEmail'
-        ];
-        
-        for (const field of possibleEmailFields) {
-          if (account[field]) {
-            console.log(`✅ Found email in account.${field}:`, account[field]);
-            return account[field];
-          }
-        }
-        
-        // If no email field found, check if we can construct from name
-        if (account.account_name) {
-          const generatedEmail = this.generateEmailFromName(account.account_name);
-          console.log(`📧 Generated email from account name:`, generatedEmail);
-          return generatedEmail;
-        }
-      }
-
-      // Method 2: Try to get from SAP customer data using shipTo party
-      const shipToParty = orderSplit.shipTo || orderSplit.originalOrder?.ship_to;
-      if (shipToParty) {
-        console.log(`🔍 Fetching customer data for shipToParty: ${shipToParty}`);
-        try {
-          const customerData = await getCustomerData(shipToParty);
-          console.log('📋 Customer data response:', customerData);
-          
-          if (customerData && Array.isArray(customerData) && customerData.length > 0) {
-            // Look for email in customer data
-            const customerWithEmail = customerData.find(customer => {
-              const email = customer.customer_1_email_address || customer.customer_2_email_address;
-              return email && email.includes('@');
-            });
-            
-            if (customerWithEmail) {
-              const email = customerWithEmail.customer_1_email_address || customerWithEmail.customer_2_email_address;
-              console.log(`✅ Found email in SAP customer data:`, email);
-              return email;
-            }
-          }
-        } catch (sapError) {
-          console.warn('❌ SAP customer data fetch failed:', sapError);
-          // Don't throw, continue to other methods
-        }
-      }
-
-      // Method 3: Try to get from opportunity data
-      const opportunity = orderSplit.originalOrder?.opportunity;
-      if (opportunity) {
-        console.log('📋 Opportunity properties:', Object.keys(opportunity));
-        
-        // Check common opportunity email fields
-        const oppEmailFields = ['contact_email', 'customer_email', 'email', 'primary_contact_email'];
-        for (const field of oppEmailFields) {
-          if (opportunity[field]) {
-            console.log(`✅ Found email in opportunity.${field}:`, opportunity[field]);
-            return opportunity[field];
-          }
-        }
-        
-        // Try opportunity owner (might be internal sales person, but could have email)
-        if (opportunity.opportunity_owner && opportunity.opportunity_owner.includes('@')) {
-          console.log(`✅ Using opportunity owner as email:`, opportunity.opportunity_owner);
-          return opportunity.opportunity_owner;
-        }
-      }
-
-      // Method 4: Final fallback - use customer name from various sources
-      const customerName = 
-        account?.account_name || 
-        opportunity?.opportunity_name || 
-        orderSplit.originalOrder?.quote_name || 
-        'Customer';
-      
-      const fallbackEmail = this.generateEmailFromName(customerName);
-      console.log(`📧 Using fallback generated email:`, fallbackEmail);
-      return fallbackEmail;
-      
-    } catch (error) {
-      console.error('❌ Error fetching customer email:', error);
-      // Ultimate fallback
-      const fallbackEmail = 'customer@vikramsolar.com';
-      console.log(`📧 Using ultimate fallback email:`, fallbackEmail);
-      return fallbackEmail;
-    }
-  }
-
-  private generateEmailFromName(name: string): string {
-    if (!name) return 'customer@vikramsolar.com';
-    
-    // Clean the name and generate email
-    const cleanName = name
-      .toLowerCase()
-      .replace(/\s+/g, '.')
-      .replace(/[^a-z0-9.]/g, '')
-      .substring(0, 30); // Limit length
-    
-    return `${cleanName}@vikramsolar.com`;
-  }
-
-  async uploadDocument(
-    mdccRequestId: string,
-    folderType: string,
+    async uploadMDCCCertificate(
+    splitOrderId: string,
     file: Express.Multer.File,
-    userId: string,
-  ): Promise<MDCCDocument> {
-    console.log(`📤 Uploading document for request: ${mdccRequestId}, type: ${folderType}`);
-    
-    const mdccRequest = await this.mdccRequestRepository.findOne({
-      where: { id: mdccRequestId, userId },
-    });
-
-    if (!mdccRequest) {
-      throw new Error('MDCC request not found');
-    }
-
-    console.log('📁 MDCC request found, folder ID:', mdccRequest.oneDriveFolderId);
-
-    // Validate that folder ID exists
-    if (!mdccRequest.oneDriveFolderId) {
-      throw new Error('OneDrive folder not created for this request. Please recreate the MDCC request.');
-    }
-
+    userId: string
+  ): Promise<{ success: boolean; message: string; document?: any }> {
     try {
-      // Upload to OneDrive
-      const fileId = await this.oneDriveService.uploadFileToFolder(
-        mdccRequest.oneDriveFolderId,
-        file.originalname,
-        file.buffer,
-        folderType
+      const orderSplit = await this.orderSplitRepository.findOne({
+        where: { id: splitOrderId }
+      });
+
+      if (!orderSplit) {
+        throw new Error('Order split not found');
+      }
+
+      if (!orderSplit.MDCCRequestSent) {
+        throw new Error('MDCC request must be sent before uploading certificate');
+      }
+
+      // Use existing document service to upload the certificate
+      const uploadDto = {
+        orderSplitId: splitOrderId,
+        userId: userId
+      };
+
+      const { documents } = await this.documentService.uploadFiles([file], uploadDto);
+
+      // You can add specific metadata for MDCC certificates if needed
+      // For now, we'll rely on the document type or file name to identify MDCC certificates
+
+      return {
+        success: true,
+        message: 'MDCC certificate uploaded successfully',
+        document: documents[0]
+      };
+    } catch (error) {
+      throw new Error(`Failed to upload MDCC certificate: ${error.message}`);
+    }
+  }
+
+  async getMDCCCertificates(splitOrderId: string): Promise<any[]> {
+    try {
+      // Get all documents for this order split
+      const allDocuments = await this.documentService.getDocumentsByOrderSplit(splitOrderId);
+      
+      // Filter for MDCC certificates (you can implement logic based on file name, type, etc.)
+      const mdccCertificates = allDocuments.filter(doc => 
+        doc.fileName.toLowerCase().includes('mdcc') || 
+        doc.fileName.toLowerCase().includes('certificate') ||
+        doc.mimeType === 'application/pdf' // Assuming MDCC certificates are PDFs
       );
 
-      console.log('✅ File uploaded to OneDrive, file ID:', fileId);
-
-      // Create share link
-      const shareLink = await this.oneDriveService.createShareLink(fileId);
-      console.log('✅ Share link created');
-
-      // Save document record
-      const document = this.mdccDocumentRepository.create({
-        mdccRequestId,
-        fileName: file.originalname,
-        fileType: file.mimetype,
-        fileSize: file.size,
-        folderType,
-        oneDriveFileId: fileId,
-        shareLink,
-        uploadedBy: userId,
-      });
-
-      const savedDocument = await this.mdccDocumentRepository.save(document);
-      console.log('✅ Document record saved to database');
-      
-      return savedDocument;
+      return mdccCertificates;
     } catch (error) {
-      console.error('❌ Error uploading document:', error);
-      throw new Error(`Failed to upload document: ${error.message}`);
+      throw new Error(`Failed to get MDCC certificates: ${error.message}`);
     }
   }
 
-  async sendDocumentsToCustomer(mdccRequestId: string, userId: string): Promise<string> {
-    console.log(`📧 Sending documents to customer for request: ${mdccRequestId}`);
+
+
+async deleteMDCCCertificate(documentId: string): Promise<{ success: boolean; message: string }> {
+  try {
+    // Use the document service to delete the certificate
+    const result = await this.documentService.deleteDocument(documentId);
     
-    const mdccRequest = await this.mdccRequestRepository.findOne({
-      where: { id: mdccRequestId, userId },
-      relations: ['documents'],
-    });
+    return {
+      success: true,
+      message: 'MDCC certificate deleted successfully'
+    };
+  } catch (error) {
+    console.error('Error deleting MDCC certificate:', error);
+    throw new Error(`Failed to delete MDCC certificate: ${error.message}`);
+  }
+}
 
-    if (!mdccRequest) {
-      throw new Error('MDCC request not found');
-    }
 
-    console.log('📋 Documents count:', mdccRequest.documents.length);
-
-    if (mdccRequest.documents.length === 0) {
-      throw new Error('No documents uploaded');
-    }
-
-    // Validate folder ID exists
-    if (!mdccRequest.oneDriveFolderId) {
-      throw new Error('OneDrive folder not available for this request');
-    }
-
-    try {
-      // Create a folder-level share link for all documents
-      const folderShareLink = await this.oneDriveService.createFolderShareLink(mdccRequest.oneDriveFolderId);
-      console.log('✅ Folder share link created:', folderShareLink);
-
-      // Update request with share link
-      mdccRequest.shareLink = folderShareLink;
-      mdccRequest.status = 'sent';
-      await this.mdccRequestRepository.save(mdccRequest);
-
-      console.log('✅ MDCC request updated with share link');
-      return folderShareLink;
-    } catch (error) {
-      console.error('❌ Error sending documents to customer:', error);
-      throw new Error(`Failed to send documents: ${error.message}`);
-    }
+  private isValidOneDriveLink(link: string): boolean {
+    const oneDrivePatterns = [
+      /https:\/\/(.*\.)?sharepoint\.com/,
+      /https:\/\/(.*\.)?live\.com/,
+      /https:\/\/onedrive\.live\.com/,
+      /https:\/\/(.*\.)?sharepoint\.com.*personal/,
+    ];
+    
+    return oneDrivePatterns.some(pattern => pattern.test(link));
   }
 
-  async getMDCCRequestDocuments(mdccRequestId: string, userId: string): Promise<MDCCDocument[]> {
-    return await this.mdccDocumentRepository.find({
-      where: { 
-        mdccRequestId,
-        mdccRequest: { userId } 
-      },
-      order: { createdAt: 'DESC' },
-    });
-  }
+  private async sendMDCCEmailWithTemplate(
+    customerInfo: CustomerInfo,
+    oneDriveLink: string,
+    splitOrderId: string
+  ): Promise<void> {
+    const emailSubject = `Request for MDCC – ${customerInfo.name}`;
+    
+    // Generate HTML using imported template
+    const templateData = {
+      customerName: customerInfo.name,
+      oneDriveLink: oneDriveLink,
+      splitOrderId: splitOrderId
+    };
 
-  async deleteDocument(documentId: string, userId: string): Promise<void> {
-    const document = await this.mdccDocumentRepository.findOne({
-      where: { id: documentId },
-      relations: ['mdccRequest'],
-    });
+    const htmlContent = this.mdccTemplate(templateData);
 
-    if (!document || document.mdccRequest.userId !== userId) {
-      throw new Error('Document not found or access denied');
-    }
+    // Plain text version
+    const emailText = `
+Dear Sir,
 
-    // Delete from OneDrive
-    await this.oneDriveService.deleteFile(document.oneDriveFileId);
+Greetings of the day.
 
-    // Delete from database
-    await this.mdccDocumentRepository.delete(documentId);
-  }
+Please find attached the following documents for ${customerInfo.name}:
 
-  // Get MDCC request by split order ID
-  async getRequestBySplitOrder(splitOrderId: string, userId: string): Promise<MDCCRequest | null> {
-    return await this.mdccRequestRepository.findOne({
-      where: { splitOrderId, userId },
-      relations: ['documents'],
-    });
-  }
+• PDI Data
+• Final FTR
+• Final Pallet List
+• JIR
+• Other supporting documents (OneDrive link included)
 
-  // NEW METHOD: Fix existing requests with null folderId
-  async fixNullFolderRequests(): Promise<void> {
-    const requestsWithNullFolder = await this.mdccRequestRepository.find({
-      where: { oneDriveFolderId: null }
-    });
+For your convenience, a summary sheet is also provided below/attached.
 
-    console.log(`🔄 Found ${requestsWithNullFolder.length} requests with null folder ID`);
+OneDrive Link: ${oneDriveLink}
 
-    for (const request of requestsWithNullFolder) {
-      try {
-        console.log(`🔧 Fixing request: ${request.id}`);
-        const folderId = await this.oneDriveService.createUserFolder(request.userId, request.splitOrderId);
-        
-        request.oneDriveFolderId = folderId;
-        await this.mdccRequestRepository.save(request);
-        
-        console.log(`✅ Fixed request ${request.id} with folder ID: ${folderId}`);
-      } catch (error) {
-        console.error(`❌ Failed to fix request ${request.id}:`, error);
-      }
-    }
+Kindly review the documents and issue the MDCC at the earliest, enabling us to proceed with the dispatch in a timely manner.
+
+Please let us know in case any additional information is required.
+
+Regards,
+Sales Portal – Auto Notification
+Vikram Solar
+    `;
+
+    const mailOptions: any = {
+      to: customerInfo.email,
+      subject: emailSubject,
+      text: emailText,
+      html: htmlContent,
+    };
+
+    await this.mailService.sendMail(mailOptions);
   }
 }

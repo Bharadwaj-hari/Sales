@@ -95,4 +95,16 @@ dispatchOrders: DispatchOrder[];
   @Column({ type: 'varchar', nullable: true })
   PDIRequestedBy: string;
 
+    @Column({ default: false })
+  MDCCRequestSent: boolean; 
+
+  @Column({ type: 'varchar', nullable: true })
+  MDCCCertificatePath: string; 
+
+  @Column({ type: 'timestamp', nullable: true })
+  MDCCRequestSentAt: Date;
+
+  @Column({ type: 'varchar', nullable: true })
+  MDCCRequestedBy: string;
+
 }

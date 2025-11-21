@@ -130,5 +130,42 @@ async updateExtractedData(updateDto: any) {
   return await this.documentRepository.save(doc);
 }
 
+async deleteDocument(documentId: string): Promise<{ success: boolean; message: string }> {
+  try {
+    // Convert string ID to number
+    const id = parseInt(documentId, 10);
+    
+    if (isNaN(id)) {
+      throw new BadRequestException(`Invalid document ID: ${documentId}`);
+    }
+
+    const document = await this.documentRepository.findOne({
+      where: { id: id },
+    });
+
+    if (!document) {
+      throw new NotFoundException(`Document not found with id ${documentId}`);
+    }
+
+    // Delete the file from S3 storage
+    if (document.fileUrl) {
+      await this.storageService.deleteFile(document.fileUrl);
+    }
+
+    // Delete the document record from database - use the numeric ID
+    await this.documentRepository.delete(id);
+
+    return {
+      success: true,
+      message: 'Document deleted successfully'
+    };
+  } catch (error) {
+    console.error('Error deleting document:', error);
+    if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      throw error;
+    }
+    throw new Error(`Failed to delete document: ${error.message}`);
+  }
+}
 
 }
