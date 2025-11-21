@@ -1,4 +1,4 @@
-import { useState, useEffect ,useRef} from "react";
+import { useState, useEffect, useRef } from "react";
 import Stepper from "./../components/common/Stepper/Stepper";
 import Loader from "./../components/common/Spinner/Spinner";
 import { useNavigate, useParams } from "react-router-dom";
@@ -13,6 +13,15 @@ import { useDocumentStore } from "../store/document.store";
 import { useApprovalStore } from "../store/approval.store";
 import { approvalService } from "Service/approval.service";
 import { useActivityStore } from "../store/activity.store";
+<<<<<<< Updated upstream
+=======
+import Activity from "../../src/assets/Activity.png"
+import Comment from "../../src/assets/Comment.png"
+import _ from "lodash";
+import axios from "axios";
+import { useProformaInvoiceStore } from "../store/performaInvoice.store";
+import ProformaInvoicePopup from "../pages/PerformaInvoicePopup";
+>>>>>>> Stashed changes
 
 interface Product {
   code: string;
@@ -47,11 +56,22 @@ interface OrderData {
   };
 }
 
+<<<<<<< Updated upstream
 function transformOrder(master: any): OrderData {
   const products = master.lineItems.map((item: any) => {
     const productCode = item?.material_code || "N/A";
     const productName = master.quote_name || "N/A";
     const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
+=======
+function transformOrder(master: any, prices: any[] = []): OrderData {
+  const products = master.lineItems.map((item: any) => {
+    const productCode = item?.material_code || "N/A";
+    const productName = master.quote_name || "N/A";
+    const matchedPrice = prices.find(p => p.material.toLowerCase() === productCode.toLowerCase());
+    //const wattPeak = master.total_watt_peak_order ? `${master.total_watt_peak_order} Wp` : "N/A";
+    const wattPeak = item?.wattPeak;
+    const materialDescription = item?.material_description || "N/A";
+>>>>>>> Stashed changes
     const quantity = Number(item?.quantity) || 0;
     const pricePerWp = Number(item?.sales_price_per_wp) || 0;
     const totalValue = quantity * pricePerWp;
@@ -65,7 +85,7 @@ function transformOrder(master: any): OrderData {
       totalValue: totalValue
     };
   });
-//
+  //
   const totalValue = products.reduce((sum: number, product: Product) => sum + product.totalValue, 0);
 
   return {
@@ -95,11 +115,23 @@ function transformOrder(master: any): OrderData {
 
 export default function OrderDetailsCard() {
   const [showModal, setShowModal] = useState(false);
+<<<<<<< Updated upstream
   const [account, setAccount] = useState({});
+=======
+  const [account, setAccount] = useState({
+    salesOffices: [],
+    salesGroups: [],
+    soldToParties: [],
+    billToParties: [],
+    shipToParties: [],
+    paymentTerms: [],
+    salesPerson: ""
+  });
+>>>>>>> Stashed changes
   const { id } = useParams();
   const navigate = useNavigate();
   const { getDataPerOrder, orderSelected: orderData } = useSalesStore();
-  const { uploadFile, uploading, extractedData,updateExtractedData } = useDocumentStore();
+  const { uploadFile, uploading, extractedData, updateExtractedData } = useDocumentStore();
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showExtractedData, setShowExtractedData] = useState(false);
@@ -109,35 +141,214 @@ export default function OrderDetailsCard() {
   const sendApprovalRequest = useApprovalStore((state) => state.sendApprovalRequest);
   const [approvalRequested, setApprovalRequested] = useState(false);
   const [comment, setComment] = useState("");
-  
+
   const [orderDataTransformed, setOrderDataTransformed] = useState<OrderData | null>(null);
   const [editData, setEditData] = useState<OrderData | null>(null);
   const [originalTotal, setOriginalTotal] = useState<number | null>(null);
   const [lineItemChanged, setLineItemChanged] = useState(false);
   const [totalValueChanged, setTotalValueChanged] = useState(false);
   const [approvalRequests, setApprovalRequests] = useState<any[]>([]);
+<<<<<<< Updated upstream
   const { approvals, loading, fetchApprovals } = useApprovalStore();
     const { activities, fetchActivities, addActivity } = useActivityStore();
     const [processedSuborders, setProcessedSuborders] = useState<Set<string>>(new Set());
     const lastProcessedCount = useRef(0);
+=======
+  const { approvals, loading, fetchApprovals, fetchPrices, prices } = useApprovalStore();
+  const { activities, fetchActivities, addActivity } = useActivityStore();
+  const [processedSuborders, setProcessedSuborders] = useState<Set<string>>(new Set());
+  const lastProcessedCount = useRef(0);
+  const { createInvoice, invoicesByOpportunity, fetchInvoicesByOpportunity, loading: invoicesLoading } = useProformaInvoiceStore();
+  const [showProformaPopup, setShowProformaPopup] = useState(false);
+  const [customerPO, setCustomerPO] = useState('');
+  const [poDate, setPoDate] = useState('');
+  const [hasExistingProformaInvoice, setHasExistingProformaInvoice] = useState(false);
+  const [existingPOData, setExistingPOData] = useState<{ customerPO: string; poDate: string } | null>(null);
+>>>>>>> Stashed changes
 
   useEffect(() => {
     if (id) getDataPerOrder(id);
   }, [id, showModal]);
 
   useEffect(() => {
-  if (orderData?.opportunity?.opportunity_id) {
-    fetchActivities(orderData.opportunity.opportunity_id);
-  }
-}, [orderData?.opportunity?.opportunity_id, fetchActivities]);
+    if (orderData?.opportunity?.opportunity_id) {
+      fetchActivities(orderData.opportunity.opportunity_id);
+    }
+  }, [orderData?.opportunity?.opportunity_id, fetchActivities]);
 
+<<<<<<< Updated upstream
   
+=======
+  useEffect(() => {
+    fetchPrices();
+  }, [fetchPrices]);
+
+
+  useEffect(() => {
+    const fetchProformaInvoices = async () => {
+      if (orderData?.opportunity?.opportunity_id) {
+        try {
+          await fetchInvoicesByOpportunity(orderData.opportunity.opportunity_id);
+        } catch (error) {
+          console.error('❌ Error fetching proforma invoices:', error);
+          console.error('Error details:', {
+            message: error.message,
+            stack: error.stack
+          });
+        }
+      } else {
+
+      }
+    };
+
+    fetchProformaInvoices();
+  }, [orderData?.opportunity?.opportunity_id, fetchInvoicesByOpportunity]);
+
+
+  useEffect(() => {
+    const fetchProformaInvoices = async () => {
+      if (orderData?.opportunity?.opportunity_id) {
+        try {
+          await fetchInvoicesByOpportunity(orderData.opportunity.opportunity_id);
+        } catch (error) {
+          console.error('❌ Error fetching proforma invoices:', error);
+          console.error('Error details:', {
+            message: error.message,
+            stack: error.stack
+          });
+        }
+      } else {
+        
+      }
+    };
+
+    fetchProformaInvoices();
+  }, [orderData?.opportunity?.opportunity_id, fetchInvoicesByOpportunity]);
+
+
+  useEffect(() => {
+    if (invoicesByOpportunity && invoicesByOpportunity.length > 0) {
+      const mainOrderInvoices = invoicesByOpportunity.filter(
+        invoice => invoice.splitOrderId === null
+      );
+
+      if (mainOrderInvoices.length > 0) {
+        setHasExistingProformaInvoice(true);
+        const firstVersion = mainOrderInvoices.reduce((earliest, current) =>
+          current.version < earliest.version ? current : earliest
+        );
+
+        if (firstVersion.invoiceData?.billingDetails) {
+          setExistingPOData({
+            customerPO: firstVersion.invoiceData.billingDetails.customerPO,
+            poDate: firstVersion.invoiceData.billingDetails.poDate
+          });
+        }
+      } else {
+        setHasExistingProformaInvoice(false);
+        setExistingPOData(null);
+      }
+    } else {
+      setHasExistingProformaInvoice(false);
+      setExistingPOData(null);
+    }
+  }, [invoicesByOpportunity]);
+
+
+  const handleGenerateProformaClick = () => {
+    if (invoicesByOpportunity && invoicesByOpportunity.length > 0) {
+      const mainOrderInvoices = invoicesByOpportunity.filter(
+        invoice => invoice.splitOrderId === null
+      );
+
+      if (mainOrderInvoices.length > 0) {
+        const latestInvoice = mainOrderInvoices.reduce((latest, current) =>
+          current.version > latest.version ? current : latest
+        );
+
+        navigate(`/performa-invoice/${latestInvoice.id}`);
+        return;
+      }
+    }
+    setShowProformaPopup(true);
+  };
+
+  // Update the ProformaInvoicePopup to handle both cases better
+  const handleGenerateProformaInvoice = async (customerPO: string, poDate: string) => {
+    try {
+      // Your existing invoice creation logic here
+      const productDetails = orderData?.lineItems.map((item: any) => {
+        return {
+          materialCode: item.material_code,
+          materialDescription: item.material_description || '',
+          wattPeak: item.wattPeak || '',
+          quantity: Number(item.quantity) || 0,
+          pricePerWp: Number(item.sales_price_per_wp) || 0,
+          totalValue: (Number(item.quantity) || 0) * (Number(item.sales_price_per_wp) || 0),
+          salesOrderItem: "000010",
+          reason: "",
+          isNew: false,
+          CRDD: orderData?.requested_delivery_date
+        };
+      }) || [];
+
+      const shipToParty = account?.shipToParties?.[0] || {
+        name: orderData?.opportunity?.account?.ship_to_name || '',
+        street: orderData?.opportunity?.account?.ship_to_street || '',
+        city: orderData?.opportunity?.account?.ship_to_city || '',
+        postalCode: orderData?.opportunity?.account?.ship_to_zip || '',
+        region: orderData?.opportunity?.account?.ship_to_state || '',
+        country: orderData?.opportunity?.account?.ship_to_country || 'IN',
+        telephone: orderData?.opportunity?.account?.telephone || '',
+        email: orderData?.opportunity?.account?.email || ''
+      };
+
+      const cleanShipToParty = {
+        name: shipToParty.name,
+        street: shipToParty.street,
+        city: shipToParty.city,
+        postalCode: shipToParty.postalCode,
+        region: shipToParty.region,
+        country: shipToParty.country,
+        telephone: shipToParty.telephone,
+        email: shipToParty.email
+      };
+
+      const payload = {
+        opportunityId: orderData?.opportunity?.opportunity_id,
+        splitOrderId: null,
+        invoiceData: {},
+        productDetails: productDetails,
+        shipToParty: cleanShipToParty,
+        customerPO: customerPO,
+        poDate: poDate,
+        createdBy: user.id,
+      };
+
+      const response = await createInvoice(payload);
+
+      if (response) {
+        toast.success("Proforma invoice generated successfully!");
+        setShowProformaPopup(false);
+        if (!hasExistingProformaInvoice) {
+          setCustomerPO('');
+          setPoDate('');
+        }
+
+        navigate(`/performa-invoice/${response.id}`);
+      }
+    } catch (error) {
+      console.error("❌ Failed to create Proforma Invoice:", error);
+      toast.error("Failed to generate proforma invoice");
+    }
+  };
+
+>>>>>>> Stashed changes
 
   useEffect(() => {
     const fetchOrderDetails = async () => {
       try {
         const response = await getAccountInformation(id.toString());
-        console.log('sales response',response)
         setAccount(response?.data);
       } catch (error) {
         console.error('Error fetching order details:', error);
@@ -146,38 +357,55 @@ export default function OrderDetailsCard() {
     fetchOrderDetails();
   }, [id]);
 
-  console.log('activities',activities);
   useEffect(() => {
     fetchApprovals();
   }, [fetchApprovals]);
 
   useEffect(() => {
-  if (extractedData) {
-    setEditExtractedData({ ...extractedData });
-  } else {
-    setEditExtractedData({
-      paymentType: "",
-      lcNumber: "",
-      dateOfIssue: "",
-      amount: 0,
-      latestShipmentDate: "",
-      pendingAmount: 0,
-    });
-  }
-}, [extractedData]);
+    if (extractedData) {
+      setEditExtractedData({ ...extractedData });
+    } else {
+      setEditExtractedData({
+        paymentType: "",
+        lcNumber: "",
+        dateOfIssue: "",
+        amount: 0,
+        latestShipmentDate: "",
+        pendingAmount: 0,
+      });
+    }
+  }, [extractedData]);
 
- 
 
+<<<<<<< Updated upstream
    const addActivityComment = async (activityName: string, comment: string,soNumber: string) => {
        if (!orderData?.opportunity?.opportunity_id || !user?.id) return;
         const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
+=======
+
+  const addActivityComment = async (activityName: string, comment: string, soNumber: string, splitOrderId?: string) => {
+    if (!orderData?.opportunity?.opportunity_id || !user?.id) return;
+    const latestSubOrder = orderData.splitOrders[orderData.splitOrders.length - 1];
+>>>>>>> Stashed changes
     try {
       await addActivity({
         activityUserId: user.id,
         activityName,
-         comment: `SO Number: ${soNumber} created` ,
+        comment: `SO Number: ${soNumber} created`,
         relationId: orderData.opportunity.opportunity_id,
       });
+<<<<<<< Updated upstream
+=======
+
+      if (splitOrderId) {
+        await addActivity({
+          activityUserId: user.id,
+          activityName,
+          comment: `SO Number: ${soNumber} created`,
+          relationId: splitOrderId, // This will make it appear in suborder details
+        });
+      }
+>>>>>>> Stashed changes
       fetchActivities(orderData.opportunity.opportunity_id);
     } catch (err) {
       console.error("Failed to add activity comment:", err);
@@ -186,18 +414,22 @@ export default function OrderDetailsCard() {
 
 
 
- 
- const paymentApprovals = approvals
-  .filter(a => a.orderId === orderDataTransformed?.order.id && a.requestType === "PAYMENT")
-  .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-const latestApproval = paymentApprovals[0]; // Most recent
+  const paymentApprovals = approvals
+    .filter(a => a.orderId === orderDataTransformed?.order.id && a.requestType === "PAYMENT")
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const latestApproval = paymentApprovals[0]; // Most recent
 
 
   useEffect(() => {
     if (orderData) {
+<<<<<<< Updated upstream
       const output = transformOrder(orderData);
       console.log('output',orderData);
+=======
+      const output = transformOrder(orderData, prices);
+>>>>>>> Stashed changes
       setOrderDataTransformed(output);
       setEditData(output);
     }
@@ -250,6 +482,7 @@ const latestApproval = paymentApprovals[0]; // Most recent
     setIsEditing(true);
   };
 
+<<<<<<< Updated upstream
   const handleSave = async () => {
     if (editData) {
       if (lineItemChanged && totalValueChanged) {
@@ -293,6 +526,80 @@ const latestApproval = paymentApprovals[0]; // Most recent
       toast.success("Changes saved successfully!");
     }
   };
+=======
+  const hasChanges = () => {
+    if (!editData || !orderDataTransformed) return false;
+
+    // Check tracked flags
+    if (lineItemChanged || totalValueChanged) return true;
+
+    // Deep compare original vs edited
+    return !_.isEqual(editData, orderDataTransformed);
+  };
+
+
+
+
+
+
+  const handleSave = async () => {
+    if (!editData) return;
+
+    // ✅ Check if any changes exist
+    if (!hasChanges()) {
+      toast.warning("No changes detected. Approval not created.");
+      setIsEditing(false);
+      return;
+    }
+
+    // Update local state
+    setOrderDataTransformed(editData);
+    setIsEditing(false);
+
+    try {
+      const mainLineItem = orderData?.lineItems?.[0] || {};
+
+      const extraDetails = {
+        opportunity_owner: orderData?.opportunity?.opportunity_owner || null,
+        requested_delivery_date: orderData?.requested_delivery_date || null,
+        quantity: mainLineItem?.quantity || null,
+        total_price: orderData?.total_price || null,
+        ship_from: editData?.delivery.shipFrom || null,
+        quote_Id: orderData?.quote_Id || null,
+        bill_to_zip: orderData?.opportunity?.bill_to_zip || null,
+        material_code: mainLineItem?.material_code || null,
+        sales_price_per_wp: mainLineItem?.sales_price_per_wp || null,
+        incoterms: editData?.delivery.incoterm || null,
+        shipTo: editData?.delivery.shipTo || "",
+      };
+
+      await sendApprovalRequest({
+        opportunityId: orderData.opportunity.opportunity_id,
+        requestType: "MAIN ORDER", // ✅ Always MAIN ORDER for any change
+        requestedBy: user.id,
+        status: "Pending",
+        customer: editData.order.customer,
+        orderAmount: editData.order.totalValue.toString(),
+        orderId: editData.order.id,
+        details: {
+          editedOrder: editData,
+          ...extraDetails,
+        },
+      });
+
+      toast.success("MAIN ORDER approval request created!");
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to send approval request");
+    }
+
+    // Reset flags
+    setLineItemChanged(false);
+    setTotalValueChanged(false);
+    setOriginalTotal(null);
+  };
+
+
+>>>>>>> Stashed changes
 
   const handleCancel = () => {
     setEditData(orderDataTransformed);
@@ -303,27 +610,26 @@ const latestApproval = paymentApprovals[0]; // Most recent
     toast.info("Changes discarded");
   };
 
-    const handleSend = async () => {
-      if (!comment.trim()) return;
-      try {
-        const newActivity = await addActivity({
-          activityUserId: user.id,
-          activityName: "Comment Added",
-          comment,
-          relationId: orderData.opportunity.opportunity_id,
-        });
-        fetchActivities(orderData.opportunity.opportunity_id).then((res) => {
-          console.log("Updated activities:", res);
-        });
-        setComment("");
-      } catch (err) {
-        console.error("Failed to add comment:", err);
-        toast.error("Failed to add comment");
-      }
-    };
+  const handleSend = async () => {
+    if (!comment.trim()) return;
+    try {
+      const newActivity = await addActivity({
+        activityUserId: user.id,
+        activityName: "Comment Added",
+        comment,
+        relationId: orderData.opportunity.opportunity_id,
+      });
+      fetchActivities(orderData.opportunity.opportunity_id).then((res) => {
+      });
+      setComment("");
+    } catch (err) {
+      console.error("Failed to add comment:", err);
+      toast.error("Failed to add comment");
+    }
+  };
 
-   
 
+<<<<<<< Updated upstream
 
   
 
@@ -359,31 +665,39 @@ const handleExtractedSave = async () => {
     toast.error("No extracted data to save");
     return;
   }
+=======
+>>>>>>> Stashed changes
 
-  try {
-    const savedData = {
-      ...editExtractedData,
-      opportunityId: orderData?.opportunity?.opportunity_id,
-      orderId: orderDataTransformed?.order.id,
-    };
+  const handleExtractedSave = async () => {
+    if (!editExtractedData) {
+      toast.error("No extracted data to save");
+      return;
+    }
 
-    // Save to backend
-    await updateExtractedData(savedData);
+    try {
+      const savedData = {
+        ...editExtractedData,
+        opportunityId: orderData?.opportunity?.opportunity_id,
+        orderId: orderDataTransformed?.order.id,
+      };
 
-    // ✅ Update local state
-    setEditExtractedData(savedData);
+      // Save to backend
+      await updateExtractedData(savedData);
 
-    // ✅ Update the store so showExtractedData reads updated values
-    updateExtractedData(savedData); // this should update `extractedData` inside your store
+      // ✅ Update local state
+      setEditExtractedData(savedData);
 
-    setIsEditingExtracted(false);
-    setShowExtractedData(true);
-    toast.success("Extracted data saved successfully!");
-  } catch (error) {
-    toast.error("Failed to save extracted data");
-    console.error("Save error:", error);
-  }
-};
+      // ✅ Update the store so showExtractedData reads updated values
+      updateExtractedData(savedData); // this should update `extractedData` inside your store
+
+      setIsEditingExtracted(false);
+      setShowExtractedData(true);
+      toast.success("Extracted data saved successfully!");
+    } catch (error) {
+      toast.error("Failed to save extracted data");
+      console.error("Save error:", error);
+    }
+  };
 
 
 
@@ -441,20 +755,20 @@ const handleExtractedSave = async () => {
       if (section === 'order' && field === 'totalValue') {
         setTotalValueChanged(true);
       }
-      
+
       if (section === 'order' && field.startsWith('products.')) {
         const parts = field.split('.');
         const productIndex = parseInt(parts[1]);
         const productField = parts[2];
-        
+
         const updatedProducts = [...prev.order.products];
         updatedProducts[productIndex] = {
           ...updatedProducts[productIndex],
           [productField]: value
         };
-        
+
         const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
-        
+
         return {
           ...prev,
           order: {
@@ -468,7 +782,7 @@ const handleExtractedSave = async () => {
           }
         };
       }
-      
+
       return {
         ...prev,
         [section]: {
@@ -479,11 +793,15 @@ const handleExtractedSave = async () => {
     });
   };
 
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
   const handleAddLineItem = () => {
     setLineItemChanged(true);
     setEditData(prev => {
       if (!prev) return prev;
-      
+
       const newProduct: Product = {
         code: "",
         name: "",
@@ -492,10 +810,10 @@ const handleExtractedSave = async () => {
         pricePerWp: 0,
         totalValue: 0
       };
-      
+
       const updatedProducts = [...prev.order.products, newProduct];
       const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
-      
+
       return {
         ...prev,
         order: {
@@ -515,12 +833,12 @@ const handleExtractedSave = async () => {
     setLineItemChanged(true);
     setEditData(prev => {
       if (!prev) return prev;
-      
+
       const updatedProducts = [...prev.order.products];
       updatedProducts.splice(index, 1);
-      
+
       const totalValue = updatedProducts.reduce((sum, product) => sum + product.totalValue, 0);
-      
+
       return {
         ...prev,
         order: {
@@ -554,38 +872,38 @@ const handleExtractedSave = async () => {
       </div>*/}
 
       {/* Order Details */}
-      
+
       <div className="bg-white p-4 rounded-md shadow-sm">
         <div className="flex justify-between items-start mb-4">
-          
-         <div className="flex items-center gap-3">
-      <button
-            onClick={() => window.history.back()}
-            className="flex items-center text-gray-600 hover:text-gray-800"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5 mr-1"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => window.history.back()}
+              className="flex items-center text-gray-600 hover:text-gray-800"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-      <h3 className="font-medium text-[#0080F7]">Order Details</h3>
-    </div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 mr-1"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h3 className="font-medium text-[#0080F7]">Order Details</h3>
+          </div>
           <div className="flex gap-2">
             {isEditing ? (
               <>
-                <button 
+                <button
                   onClick={handleSave}
                   className="px-3 py-1 text-sm bg-[#0080F7] text-white rounded hover:bg-[#1177FF]"
                 >
                   Save
                 </button>
-                <button 
+                <button
                   onClick={handleCancel}
                   className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
                 >
@@ -594,11 +912,19 @@ const handleExtractedSave = async () => {
               </>
             ) : (
               <>
+<<<<<<< Updated upstream
                 <button 
                   onClick={handleEdit}
                   className="px-3 py-1 text-sm border rounded text-gray-600 hover:bg-gray-50"
                 >
                   Edit
+=======
+                <button
+                  onClick={handleGenerateProformaClick}
+                  className="px-3 py-1 text-sm border rounded text-[#1177FF] border-[#1177FF]"
+                >
+                  Generate Proforma Invoice
+>>>>>>> Stashed changes
                 </button>
                 <button className="px-4 py-2 text-sm font-medium text-white bg-[#1177FF] rounded hover:bg-blue-700" onClick={() => setShowModal(true)}>
                   + Split order
@@ -607,7 +933,7 @@ const handleExtractedSave = async () => {
             )}
           </div>
         </div>
-        
+
         <div className="flex divide-x divide-gray-300 rounded-md mb-4 ml-1">
           <div className="pl-0 pr-6">
             <p className="text-sm text-gray-600">Opportunity ID</p>
@@ -623,7 +949,12 @@ const handleExtractedSave = async () => {
           </div>
           <div className="pl-4 pr-6">
             <p className="text-sm text-gray-600">Total Value</p>
+<<<<<<< Updated upstream
             {isEditing ? (
+=======
+            <p className="text-sm text-gray-600">₹{orderData.total_price}</p>
+            {/*isEditing ? (
+>>>>>>> Stashed changes
               <input
                 type="text"
                 value={editData?.order.totalValue || 0}
@@ -668,8 +999,8 @@ const handleExtractedSave = async () => {
                   className="border rounded p-1 w-full"
                 />
               ) : (
-                <p 
-                  className="text-sm text-[#1906C4] font-medium underline cursor-pointer" 
+                <p
+                  className="text-sm text-[#1906C4] font-medium underline cursor-pointer"
                   onClick={() => navigateToBom(product.code)}
                 >
                   {product.code}
@@ -747,8 +1078,18 @@ const handleExtractedSave = async () => {
         ))}
       </div>
 
+<<<<<<< Updated upstream
       {orderData.splitOrders.length > 0 && 
         <SubOrdersDashboard subOrders={orderData.splitOrders}></SubOrdersDashboard>
+=======
+      {orderData.splitOrders.length > 0 &&
+        <SubOrdersDashboard
+          subOrders={orderData?.splitOrders || []}
+          masterStatus={orderData?.status}
+          approvals={orderData?.approvals}
+        />
+
+>>>>>>> Stashed changes
       }
 
       {/* Delivery Details */}
@@ -843,9 +1184,73 @@ const handleExtractedSave = async () => {
         </div>
 
         {/* Totals */}
-       
+
       </div>
 
+      <div className="bg-white rounded-md shadow-sm p-4">
+        {/* Header */}
+        <div className="flex items-center gap-2 mb-4">
+          <img src={Activity} alt="Activity Icon" className="w-5 h-5" />
+          <h2 className="font-medium text-[#252C32] text-lg">Activity</h2>
+        </div>
+
+        {/* Activity List */}
+        <div className="space-y-4 bg-[#FFFFFF]">
+          {activities?.filter(Boolean).map((act) => {
+            const userEmail = act?.user?.email || "Unknown User";
+            let displayName = userEmail.includes("@") ? userEmail.split("@")[0] : userEmail;
+            displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+
+            return (
+              <div key={act?.id} className="flex items-start justify-between gap-3 relative">
+                <div className="flex items-start gap-3 flex-1">
+                  <div className="rounded-full p-2 mt-1 z-10">
+                    <img src={Comment} />
+                  </div>
+                  <div className="font-medium text-[#6B757E] text-[17px]">
+                    <span className="text-[#000000] mr-2">{displayName}:</span>
+                    {act?.comment || act?.activityName || "No comment"}
+                  </div>
+                </div>
+
+                <div className="text-xs text-gray-500 whitespace-nowrap">
+                  {act?.dateTime
+                    ? (() => {
+                      const date = new Date(act.dateTime);
+                      const day = String(date.getDate()).padStart(2, "0");
+                      const month = String(date.getMonth() + 1).padStart(2, "0");
+                      const year = date.getFullYear();
+                      return `${day}/${month}/${year}`;
+                    })()
+                    : "No date"}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Comment Input */}
+        <div className="mt-6 pt-4  border-gray-200">
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Type your comment..."
+              className="flex-1 border border-gray-300 bg-[#F6F6F6] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+            <button
+              onClick={handleSend}
+              className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              Send
+            </button>
+          </div>
+        </div>
+      </div>
+
+<<<<<<< Updated upstream
         <div className="bg-white rounded-md shadow-sm p-4">
         <h2 className="font-medium text-[#0080F7]">
           Activity
@@ -897,29 +1302,32 @@ const handleExtractedSave = async () => {
         {/* Totals */}
        
       </div>
+=======
+>>>>>>> Stashed changes
 
       {/*<div className="flex justify-between py-1">
         <ActivityTimeline items={items} newestAtBottom className="bg-white p-4"/>
       </div>*/}
 
       {showModal && (
-  <>
-    {/* Backdrop overlay */}
-    <div
-       className="fixed inset-0 bg-gray bg-opacity-200 z-10"
-      onClick={() => setShowModal(false)}
-    ></div>
+        <>
+          {/* Backdrop overlay */}
+          <div
+            className="fixed inset-0 bg-gray bg-opacity-200 z-10"
+            onClick={() => setShowModal(false)}
+          ></div>
 
-    {/* Modal */}
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="relative bg-white rounded-lg shadow-lg w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
-        <button
-          onClick={() => setShowModal(false)}
-          className="absolute top-3 right-3 text-gray-600 hover:text-gray-800"
-        >
-          X
-        </button>
+          {/* Modal */}
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
+            <div className="relative bg-white rounded-lg shadow-lg w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
+              <button
+                onClick={() => setShowModal(false)}
+                className="absolute top-3 right-3 text-gray-600 hover:text-gray-800"
+              >
+                X
+              </button>
 
+<<<<<<< Updated upstream
         <OrderSplitModal
           orderId={orderData.quote_Id}
           customerName={orderData.opportunity.account.account_name}
@@ -944,12 +1352,59 @@ const handleExtractedSave = async () => {
       soNumber
           );
           setShowModal(false);
+=======
+              <OrderSplitModal
+                orderId={orderData.quote_Id}
+                customerName={orderData.opportunity.account.account_name}
+                salesPerson={orderData?.opportunity?.opportunity_owner}
+                orderDate={new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}
+                originalMaterials={orderData.lineItems.map((v) => {
+                  return {
+                    materialCode: v.material_code,
+                    quantity: v.quantity,
+                    grand_total: orderData.grand_total,
+                    pricePerWp: v.sales_price_per_wp,
+                  };
+                })}
+                onClose={() => setShowModal(false)}
+                accountInfo={account}
+                isOpen={showModal}
+                onSuborderCreated={(soNumber: string, splitOrderId: string) => {
+                  addActivityComment(
+                    "Suborder Created",
+                    // `Suborder Sales Order ${suborderId} has been created.`
+                    "Suborder Sales Order",
+                    soNumber,
+                    splitOrderId
+                  );
+                  setShowModal(false);
+                }}
+              />
+
+
+            </div>
+          </div>
+        </>
+      )}
+
+      <ProformaInvoicePopup
+        isOpen={showProformaPopup}
+        onClose={() => {
+          setShowProformaPopup(false);
+          if (!hasExistingProformaInvoice) {
+            setCustomerPO('');
+            setPoDate('');
+          }
+>>>>>>> Stashed changes
         }}
-        />
-      </div>
-    </div>
-  </>
-)}
+        onGenerate={handleGenerateProformaInvoice}
+        customerPO={hasExistingProformaInvoice ? (existingPOData?.customerPO || '') : customerPO}
+        setCustomerPO={hasExistingProformaInvoice ? () => { } : setCustomerPO}
+        poDate={hasExistingProformaInvoice ? (existingPOData?.poDate || '') : poDate}
+        setPoDate={hasExistingProformaInvoice ? () => { } : setPoDate}
+        isFirstVersion={!hasExistingProformaInvoice}
+        existingPOData={existingPOData}
+      />
 
     </div>
   );
